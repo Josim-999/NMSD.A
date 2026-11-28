@@ -2544,7 +2544,7 @@ class ScenePainter(
         const val FINISH_PAD = 16f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
-        private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "")
+        private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "")
         fun wantsBackdrop(type: String) = type.lowercase(Locale.ROOT) in BACKDROP_TYPES
 
         /** How long a text entrance takes, in seconds. */

@@ -140,7 +140,7 @@ For every scene choose ONE visual from this list (the app animates them), and fi
 - {"type":"map","place":"exact English country name","lat":0.0,"lon":0.0,"text":"2-5 words"}   (a place matters: the map zooms to it; lat/lon of the city or spot if relevant, else 0)
 - {"type":"outro","text":"the comment question, short (on screen only)","emoji":"one emoji"}  (last scene; its spoken line is the complete loop line)
 Vary the visuals; never use the same type more than twice in a row. On-screen text must be short.
-Real pictures are found automatically: use "photo" for 2 or 3 scenes where a real image helps (people, places, objects, events), with a concrete visual query${if (stockFootage) "; these can play as real stock video" else ""}.
+Real pictures are found automatically: use "photo" for 3 to 5 scenes that show the real subjects of the MAIN TOPIC (the actual products, apps, people, places, objects, events), with a concrete visual query and the exact Wikipedia title in "wiki" whenever the subject has an article${if (stockFootage) "; these can play as real stock video" else ""}.
 ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script that breaks one is rejected):
 - Stay on the exact topic in EVERY scene. Never drift to another company, product or subject unless that one sentence directly explains the topic. The ending is about the topic too.
 - Write as a storyteller with one concrete, real example. Never copy encyclopedia sentences ("X, Inc. is an American company based in...").

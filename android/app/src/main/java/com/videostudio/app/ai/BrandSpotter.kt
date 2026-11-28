@@ -53,11 +53,14 @@ object BrandSpotter {
     )
 
     /** Marks unmarked brand scenes; returns how many it marked. */
-    fun mark(scenes: List<Scene>): Int {
+    fun mark(scenes: List<Scene>, context: String = ""): Int {
         var n = 0
         for ((i, s) in scenes.withIndex()) {
             if (s.type == "logo" || s.brand.isNotBlank()) continue
             val hit = find(s.text) ?: find(s.say) ?: continue
+            // Names that are also everyday words (Apple, Amazon, Meta, Gemini...) get a logo only when the video's
+            // topic is about that brand; the script itself can still mark them.
+            if (hit.first in AMBIGUOUS && !context.contains(hit.first, ignoreCase = true)) continue
             s.brand = hit.first
             s.domain = hit.second
             n++

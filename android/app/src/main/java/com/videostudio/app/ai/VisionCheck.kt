@@ -22,7 +22,24 @@ class VisionCheck(apiKey: String, private val notice: (String) -> Unit = {}) {
         }.getOrNull()
     }
 
+    /** true only when the picture is clearly the brand's official logo or app icon. */
+    fun isOfficialLogo(image: File, brand: String, domain: String): Boolean? {
+        val jpeg = small(image) ?: return null
+        return runCatching {
+            val r = gemini.generate(logoPrompt(brand, domain), chain.first(), fallbacks = chain.drop(1).take(2), image = jpeg, temperature = 0.0)
+            answer(r.text)
+        }.getOrNull()
+    }
+
     companion object {
+        fun logoPrompt(brand: String, domain: String) = """
+You check logos for a short educational video. A wrong logo damages the channel's reputation.
+Is this image the official logo or official app icon of "$brand"${if (domain.isNotBlank()) " (official website $domain)" else ""}?
+Answer with exactly one word.
+YES: it is clearly that brand's real logo or icon (its current or a recent official version), sharp enough to recognise.
+NO: it is another company's or product's logo, a generic symbol, a letter placeholder, a photo, a fan-made or very old version, or too blurry to recognise.
+""".trim()
+
         fun prompt(query: String, line: String) = """
 You check background pictures for a short educational video, so viewers never see something unrelated.
 The narrator says: "${line.take(300)}"

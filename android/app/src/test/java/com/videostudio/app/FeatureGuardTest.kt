@@ -170,7 +170,8 @@ class FeatureGuardTest {
         assertTrue("built-in writer saves a draft only and never makes a video", pipeline.contains("p.writer = BUILT_IN") && pipeline.contains("throw GeminiQuotaError(\"No AI could write a checked script"))
         assertTrue("no pasted Wikipedia sentences to pad the length", !pipeline.contains("BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())\n            .map"))
         assertTrue("Gemini premium studio is used", pipeline.contains("GeminiStudio(settings.geminiKey"))
-        assertTrue("backdrops only from the script's own search", pipeline.contains("MediaFinder.isAbstract(query)") && !pipeline.contains("scene.query.ifBlank { MediaFinder.keywords("))
+        assertTrue("backdrops from the script's own search, else the main topic (checked by Gemini); never words guessed from a line",
+            pipeline.contains("MediaFinder.isAbstract(own)") && !pipeline.contains("MediaFinder.keywords(scene"))
         assertTrue("every picture checked", pipeline.contains("checkedPhoto(") && pipeline.contains("VisionCheck("))
         val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
         assertTrue("years do not count up", painter.contains("val isYear"))
@@ -206,5 +207,17 @@ class FeatureGuardTest {
         assertEquals("gemini-3.8-flash", settings.researchModel)
         val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
         assertTrue(pipeline.contains("preferred = listOf(settings.researchModel, settings.scriptModel)"))
+    }
+
+    @Test fun accurateLogosAndMorePictures() {
+        // 3.13: the owner never wants to see a wrong logo again; 5-10 relevant pictures per video.
+        val finder = File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText()
+        assertTrue("every logo candidate is checked", finder.contains("verify: ((Logo, File) -> Boolean)? = null") && finder.contains("if (accept(v))") && finder.contains("wd != null && accept(wd)") && finder.contains("if (accept(r))"))
+        assertTrue("no blurry logos", finder.contains("opt.outWidth >= 128") && finder.contains(">= 200"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("vision?.isOfficialLogo(f, name, scene.domain)") && pipeline.contains("null -> l is Logo.Vector || f.name.startsWith(\"wdlogo_\")"))
+        assertTrue(pipeline.contains("BrandSpotter.mark(p.scenes, p.topic + \" \" + p.title)"))
+        assertTrue("pictures of the main topic when a scene has no search", pipeline.contains("vision != null && topicQuery.isNotBlank() -> topicQuery"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("use \"photo\" for 3 to 5 scenes"))
     }
 }

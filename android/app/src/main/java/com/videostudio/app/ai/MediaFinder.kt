@@ -123,21 +123,32 @@ class MediaFinder(
      * 3. The site icon of the official domain, only when that domain is confirmed to be the brand's.
      * No match: no logo (the scene shows the name in clean type) instead of a wrong one.
      */
-    fun logo(brand: String, domain: String, wiki: String = ""): Logo? {
+    fun logo(brand: String, domain: String, wiki: String = "", verify: ((Logo, File) -> Boolean)? = null): Logo? {
         if (brand.isBlank() && domain.isBlank()) return null
         val d = cleanHost(domain)
         val reg = registrable(d)
+        // Every candidate can be looked at (Gemini) before it is used; a rejected one moves on to the next source.
+        fun accept(l: Logo): Boolean {
+            if (verify == null) return true
+            val img = when (l) { is Logo.Raster -> l.file; is Logo.Vector -> renderVector(l) } ?: return false
+            val ok = runCatching { verify(l, img) }.getOrDefault(false)
+            if (!ok) log("Logo rejected by the check: ${l.title} is not clearly the official ${brand.ifBlank { d }} logo.")
+            return ok
+        }
         findIcon(brand, d)?.let { icon ->
             val svg = text("${endpoints.simpleIcons}/icons/${icon.slug}.svg")
             val path = svg?.let { Regex("""\sd="([^"]+)"""").find(it)?.groupValues?.get(1) }
             if (path != null) {
                 val color = runCatching { android.graphics.Color.parseColor("#" + icon.hex) }.getOrDefault(android.graphics.Color.WHITE)
-                log("Logo: ${icon.title} (Simple Icons, matched ${if (d.isNotBlank()) "name and website" else "exact name"}).")
-                return Logo.Vector(icon.title, path, color)
+                val v = Logo.Vector(icon.title, path, color)
+                if (accept(v)) {
+                    log("Logo: ${icon.title} (Simple Icons, matched ${if (d.isNotBlank()) "name and website" else "exact name"}${if (verify != null) ", checked" else ""}).")
+                    return v
+                }
             }
         }
         val wd = runCatching { wikidataLogo(brand, d, wiki) }.getOrNull()
-        if (wd != null) return wd
+        if (wd != null && accept(wd)) return wd
         // Site icon only for a domain we know belongs to the brand.
         val confirmed = when {
             reg.isBlank() -> confirmedDomain ?: ""
@@ -155,10 +166,13 @@ class MediaFinder(
                     f.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }
                     val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(f.absolutePath, opt)
-                    opt.outWidth >= 96 // Google's "unknown site" globe is 16 px; tiny icons look blurry
+                    opt.outWidth >= 128 // Google's "unknown site" globe is 16 px; small icons look blurry on screen
                 }
             }.getOrDefault(false)
-            if (ok) { log("Logo: ${brand.ifBlank { confirmed }} (site icon of $confirmed)."); return Logo.Raster(brand.ifBlank { confirmed }, f) }
+            if (ok) {
+                val r = Logo.Raster(brand.ifBlank { confirmed }, f)
+                if (accept(r)) { log("Logo: ${brand.ifBlank { confirmed }} (site icon of $confirmed)."); return r }
+            }
         }
         log("No verified logo for \"$brand\"${if (d.isNotBlank()) " ($d)" else ""}: showing the name instead of a guess.")
         return null
@@ -238,12 +252,27 @@ class MediaFinder(
         return null
     }
 
-    /** Logos are often small or wide; accept anything at least 120 px on its long side. */
+    /** A vector logo drawn as a 256 px picture (for the logo check). */
+    private fun renderVector(l: Logo.Vector): File? = runCatching {
+        val path = androidx.core.graphics.PathParser.createPathFromPathData(l.pathData)
+        val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val light = (0.2126 * android.graphics.Color.red(l.color) + 0.7152 * android.graphics.Color.green(l.color) + 0.0722 * android.graphics.Color.blue(l.color)) > 200
+        c.drawColor(if (light) android.graphics.Color.rgb(24, 24, 28) else android.graphics.Color.WHITE)
+        c.translate(32f, 32f); c.scale(192f / 24f, 192f / 24f)
+        c.drawPath(path, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = l.color })
+        val f = File(cacheDir, "logocheck_${key(l.title)}.jpg")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+        bmp.recycle()
+        f
+    }.getOrNull()
+
+    /** Logos are often small or wide; anything under 200 px on its long side looks blurry on screen. */
     private fun looksLikeLogo(f: File): Boolean {
         if (!f.exists()) return false
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.absolutePath, o)
-        return maxOf(o.outWidth, o.outHeight) >= 120
+        return maxOf(o.outWidth, o.outHeight) >= 200
     }
 
     private fun claimStrings(claims: JSONObject, prop: String): List<String> {

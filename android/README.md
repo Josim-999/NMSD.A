@@ -238,6 +238,22 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.13: checked logos, more pictures
+
+- **Logos:**
+  - Every candidate (Simple Icons, Wikidata, the official site icon) must already match the brand's official website. Now Gemini also looks at each one and must confirm "this is the official logo of <brand> (<website>)".
+  - Wrong, generic, fan-made, very old or blurry logos are rejected and the next source is tried. If none passes, the scene shows the brand name in clean type.
+  - Without Gemini (offline or no quota), only an exact Simple Icons match or a Wikidata logo confirmed by the official website is used.
+  - Minimum sizes: site icons 128 px, Wikidata logos 200 px.
+- **Brand spotter:** names that are also everyday words (Apple, Amazon, Meta, Gemini...) get a logo only when the video's topic is about that brand.
+- **Pictures (aim 5-10 per video):**
+  - the script asks for 3-5 photo scenes of the main topic's real subjects, with Wikipedia titles
+  - talking scenes without their own picture search get a picture of the main topic, checked by Gemini against what the scene says
+  - long scenes get a second picture
+  - the outro gets a background too
+  - with a free Pixabay (or Pexels) key, many of these play as short real video clips
+  - the log counts the pictures and clips in each video
+
 ## 3.12: the same Gemini models as the original app
 
 - The owner's original app (the APK shared at the start) researched and wrote with `gemini-3.8-flash` (Google Search for research), with `gemini-3.1-flash-lite` and `gemini-2.5-flash` as backups.

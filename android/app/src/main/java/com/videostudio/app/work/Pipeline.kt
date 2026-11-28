@@ -392,9 +392,11 @@ class Pipeline(
         val logos = LinkedHashMap<Int, Logo>()
         val credits = java.util.Collections.synchronizedList(ArrayList<String>())
         // Brand names the script forgot to mark still get their logo (checked against the official site).
-        val autoBrands = BrandSpotter.mark(p.scenes)
+        val autoBrands = BrandSpotter.mark(p.scenes, p.topic + " " + p.title)
         if (autoBrands > 0) { log("Found $autoBrands brand name(s) in the script without a logo; adding them."); store.save(p) }
         val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" }
+        // The main subject of the video, for scenes that need a picture but have no search of their own.
+        val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().take(3).joinToString(" ")
         val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() }
         // Text scenes get a relevant picture or clip behind the words (darkened so the text stays readable).
         val backdropScenes = if (settings.backdrops) p.scenes.withIndex().filter { it.index > 0 && ScenePainter.wantsBackdrop(it.value.type) } else emptyList()
@@ -479,15 +481,30 @@ class Pipeline(
             if (cancelled()) return@submit
             // Only the script's own filmable search; never words guessed from a spoken line (that gave guitars
             // and sarcophagi behind "the part most people miss"). Abstract searches get no picture.
-            val query = scene.query.trim()
-            if (query.isBlank() || MediaFinder.isAbstract(query)) return@submit
+            // No usable search of its own: a picture of the video's main topic, but only when Gemini can look at
+            // it (so it is checked against what the scene says).
+            val own = scene.query.trim()
+            val query = when {
+                own.isNotBlank() && !MediaFinder.isAbstract(own) -> own
+                vision != null && topicQuery.isNotBlank() -> topicQuery
+                else -> return@submit
+            }
             val seconds = est[i]
             if (stock && clipFor(i, query, seconds, scene.say)) { backdrops.incrementAndGet(); return@submit }
             val f = File(dir, "photo_$i.jpg")
             checkedPhoto(query, "", f, "", scene.say)?.let { hit ->
                 credits.add(hit.credit)
                 backdrops.incrementAndGet()
-                found[i] = SceneMedia.Lazy { loadBitmap(f)?.let { SceneMedia.Photo(it) } }
+                // Long scenes get a second picture, so the image changes every couple of seconds.
+                val files = arrayListOf(f)
+                if (seconds >= 4.5) {
+                    val g = File(dir, "photo_${i}_1.jpg")
+                    checkedPhoto(query, "", g, "", scene.say)?.let { more -> credits.add(more.credit); files.add(g) }
+                }
+                found[i] = SceneMedia.Lazy {
+                    val bmps = files.mapNotNull { loadBitmap(it) }
+                    when { bmps.size > 1 -> SceneMedia.Slideshow(bmps); bmps.size == 1 -> SceneMedia.Photo(bmps[0]); else -> null }
+                }
             }
         }
         // Logos in one task (the logo check keeps state between steps), alongside the pictures.
@@ -496,7 +513,16 @@ class Pipeline(
             for ((i, scene) in brandScenes) {
                 if (cancelled()) return@submit
                 val name = scene.brand.ifBlank { scene.text }
-                val logo = logoCache.getOrPut(MediaFinder.key(name + scene.domain)) { runCatching { finder.logo(name, scene.domain, if (scene.type == "logo") scene.wiki else "") }.getOrNull() }
+                // Gemini looks at every logo candidate. If it cannot answer (offline/quota), only the two strongest
+                // sources pass: an exact Simple Icons match or a Wikidata logo confirmed by the official website.
+                val verify: (Logo, File) -> Boolean = { l, f ->
+                    when (vision?.isOfficialLogo(f, name, scene.domain)) {
+                        true -> true
+                        false -> false
+                        null -> l is Logo.Vector || f.name.startsWith("wdlogo_")
+                    }
+                }
+                val logo = logoCache.getOrPut(MediaFinder.key(name + scene.domain)) { runCatching { finder.logo(name, scene.domain, if (scene.type == "logo") scene.wiki else "", verify) }.getOrNull() }
                 if (logo != null) synchronized(logos) { logos[i] = logo }
             }
         }
@@ -553,6 +579,7 @@ class Pipeline(
         if (photoScenes.isNotEmpty()) log("Pictures: ${clips.get()} video clip(s), ${pictures.get()} photo(s) for ${photoScenes.size} photo scene(s).")
         if (backdropScenes.isNotEmpty()) log("Backgrounds: ${backdrops.get()} of ${backdropScenes.size} talking scenes got a matching picture or clip.")
         if (vision != null) log("Picture check: ${rejected.get()} unrelated picture(s) or clip(s) thrown away.")
+        log("Pictures and clips in this video: ${found.size} scene(s) with real pictures or clips (aim: 5-10).")
         if (brandScenes.isNotEmpty()) log("Logos: ${logosFinal.size} of ${brandScenes.size} brand scene(s).")
 
         // A look of its own for every video (captions, transitions, background), different from the last one.

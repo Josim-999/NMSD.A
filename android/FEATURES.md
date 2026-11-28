@@ -102,7 +102,7 @@ change, ask the owner first (with options), then update this file and the test i
 | Gemini premium studio: best Gemini Pro on the key (Flash backup), live Google Search research, writer, editor/fact-checker | 3.9 | `ai/GeminiStudio.kt`, Settings `geminiPremium` |
 | Content gate before every render: no built-in script, no cut-off cards (questions and sentences count as complete), complete last line, no repeats, never off-topic (stems + title; softer drift is editor advice), no encyclopedia/company-bio sentences, only sourced numbers | 3.9 / 3.10 | `ai/ContentGate.kt`, Pipeline |
 | Stricter writing rules in every prompt (topic, story, grammar, complete phrases, no repeats, stat only for quantities, filmable query) | 3.9 | `Prompts`, `ClaudeStudio` |
-| Pictures: only the script's own filmable search (never words guessed from a line); abstract searches get none; Gemini looks at every picture and clip and rejects unrelated ones | 3.9 | `MediaFinder.isAbstract`, `ai/VisionCheck.kt` |
+| Pictures: the script's own filmable search, else (3.13) the video's main topic checked by Gemini; never words guessed from a line; Gemini looks at every picture and clip and rejects unrelated ones | 3.9 | `MediaFinder.isAbstract`, `ai/VisionCheck.kt` |
 | Years never count up on screen; every text colour checked for WCAG 4.5:1 contrast | 3.9 | `ScenePainter.stat/readable` |
 | Acronyms spelled for the voice (RLHF -> R-L-H-F) | 3.9 | `voice/Speech.kt` |
 | Self-repair: "Make the video" fixes a failing script by itself (premium editor, then any AI with quota) before rendering | 3.10 | `Pipeline.fixScript`, `Pipeline.render` |
@@ -111,4 +111,7 @@ change, ask the owner first (with options), then update this file and the test i
 | Settings → "Test my Gemini key": one request to the best Pro model; shows the model, or Google's exact reason, free-tier status and the key's project number | 3.11 | `Gemini.test/quotaDetail`, `SettingsScreen` |
 | Gemini premium quality: research 0.2, writer 0.75, editor 0.35 temperature; a new key clears old quota marks | 3.11 | `GeminiStudio`, `Settings.geminiKey` |
 | Gemini model order like the original app: the Settings models first (gemini-3.8-flash with Google Search), then newest generation first (Pro before Flash within a generation), named preview families last | 3.12 | `Gemini.premiumChain`, `GeminiStudio(preferred)` |
+| Logos: every candidate (Simple Icons, Wikidata, site icon) is looked at by Gemini and must be the brand's official logo; rejected ones move to the next source; offline only exact Simple Icons or website-confirmed Wikidata pass; no blurry icons (site icons >=128 px, Wikidata >=200 px) | 3.13 | `MediaFinder.logo(verify)`, `VisionCheck.isOfficialLogo` |
+| Brand spotter: everyday-word brands (Apple, Amazon, Meta...) only when the topic is about them | 3.13 | `BrandSpotter.mark(context)` |
+| More relevant pictures (aim 5-10): 3-5 photo scenes of the main topic's real subjects with Wikipedia titles; talking scenes without a search get a checked picture of the main topic; long scenes get a second picture; the outro gets a background too | 3.13 | `Prompts`, `Pipeline`, `ScenePainter.BACKDROP_TYPES` |
 
