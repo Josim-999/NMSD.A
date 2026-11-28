@@ -66,6 +66,8 @@ class ScenePainter(
     private var palette: Palette = when {
         look.glass -> Palettes.GLASS_LIGHT
         look.paper -> Palettes.PAPER
+        look.background == 11 -> Palettes.GLASS_LIGHT
+        look.light -> Palettes.PAPER
         else -> palette
     }
 
@@ -75,6 +77,8 @@ class ScenePainter(
 
     private fun paletteFor(index: Int): Palette = when {
         look.paper -> Palettes.PAPER
+        look.background == 11 -> Palettes.GLASS_LIGHT
+        look.light -> Palettes.PAPER
         !look.glass -> basePalette
         darkScene(index) -> Palettes.GLASS_DARK
         else -> Palettes.GLASS_LIGHT
@@ -381,7 +385,7 @@ class ScenePainter(
         palette = paletteFor(span.index)
         chrome(c, t, span.index)
         if (profiling) { val nt = System.nanoTime(); prof["overlays+chrome"] = (prof["overlays+chrome"] ?: 0L) + nt - pt0; pt0 = nt }
-        if (!look.paper && (!look.glass || darkScene(span.index))) {
+        if (!look.paper && !look.light && (!look.glass || darkScene(span.index))) {
             // Vignette and grain baked into one picture; a small jitter keeps the grain alive.
             val f = finish()
             c.drawBitmap(f, -((t * 97) % FINISH_PAD).toFloat(), -((t * 61) % FINISH_PAD).toFloat(), null)
@@ -489,7 +493,7 @@ class ScenePainter(
 
     // Smooth backgrounds (gradients, light blobs) are drawn at half size and scaled up: 4x fewer pixels,
     // no visible difference under the grain. The grid and paper looks have fine lines, so stay full size.
-    private val lowResBackground = !look.paper && look.background != 1
+    private val lowResBackground = !look.paper && look.background !in setOf(1, 6, 7, 8, 12, 13)
     private var bgLow: Bitmap? = null
     private var bgLowCanvas: Canvas? = null
     private var bgLowT = Double.NaN
@@ -509,6 +513,7 @@ class ScenePainter(
     }
 
     private fun backgroundFull(c: Canvas, t: Double) {
+        if (look.background >= 6) { styleBackground(c, t); return }
         if (look.glass) { glassBackground(c, t); return }
         if (look.paper) { paperBackground(c, t); return }
         if (look.kinetic) { kineticBackground(c, t); return }
@@ -537,6 +542,93 @@ class ScenePainter(
                 x += 90f
             }
             y += 90f
+        }
+    }
+
+    /** The 8 extra style families (3.14): each looks clearly different from the others. */
+    private fun styleBackground(c: Canvas, t: Double) {
+        fill.shader = null; stroke.shader = null
+        when (look.background) {
+            6 -> { // Blueprint: navy paper, fine and bold grid, drifting dimension marks
+                fill.shader = LinearGradient(0f, 0f, 0f, H, Color.rgb(12, 38, 82), Color.rgb(7, 24, 56), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+                val off = ((t * 10) % 60).toFloat()
+                stroke.strokeWidth = 1.5f; stroke.color = Color.argb(40, 200, 225, 255)
+                var x = -off; while (x < W) { c.drawLine(x, 0f, x, H, stroke); x += 60f }
+                var y = -off; while (y < H) { c.drawLine(0f, y, W, y, stroke); y += 60f }
+                stroke.strokeWidth = 3f; stroke.color = Color.argb(70, 200, 225, 255)
+                x = -off; while (x < W) { c.drawLine(x, 0f, x, H, stroke); x += 300f }
+                y = -off; while (y < H) { c.drawLine(0f, y, W, y, stroke); y += 300f }
+                stroke.color = Color.argb(110, 255, 255, 255); stroke.strokeWidth = 2.5f
+                c.drawLine(80f, 220f, W - 80f, 220f, stroke); c.drawLine(80f, 205f, 80f, 235f, stroke); c.drawLine(W - 80f, 205f, W - 80f, 235f, stroke)
+                c.drawCircle(W - 150f, H - 330f, 90f + 6f * sin(t).toFloat(), stroke)
+            }
+            7 -> { // Synthwave: magenta sky, striped sun, neon grid floor rushing forward
+                val horizon = H * 0.62f
+                fill.shader = LinearGradient(0f, 0f, 0f, horizon, Color.rgb(32, 6, 52), Color.rgb(255, 46, 136), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, horizon, fill)
+                fill.shader = LinearGradient(0f, horizon, 0f, H, Color.rgb(28, 4, 40), Color.rgb(8, 2, 16), Shader.TileMode.CLAMP); c.drawRect(0f, horizon, W, H, fill); fill.shader = null
+                fill.shader = LinearGradient(0f, horizon - 520f, 0f, horizon, Color.rgb(255, 214, 90), Color.rgb(255, 70, 140), Shader.TileMode.CLAMP)
+                c.save(); path.reset(); path.addCircle(W / 2, horizon - 40f, 300f, Path.Direction.CW); c.clipPath(path)
+                var sy = horizon - 340f; var gap = 6f
+                while (sy < horizon) { c.drawRect(0f, sy, W, sy + 34f, fill); sy += 34f + gap; gap += 3f }
+                c.restore(); fill.shader = null
+                stroke.strokeWidth = 3f; stroke.color = Color.argb(200, 255, 70, 200)
+                val off = ((t * 0.6) % 1.0).toFloat()
+                for (i in 0 until 12) { val f = (i + off) / 12f; val yy = horizon + (H - horizon) * f * f; c.drawLine(0f, yy, W, yy, stroke) }
+                for (i in -8..8) c.drawLine(W / 2 + i * 30f, horizon, W / 2 + i * 220f, H, stroke)
+            }
+            8 -> { // Newsprint: off-white paper, halftone shading, column rules and a masthead line
+                fill.color = Color.rgb(243, 239, 230); c.drawRect(0f, 0f, W, H, fill)
+                var y = 0f
+                while (y < H) { var x = if ((y / 22).toInt() % 2 == 0) 0f else 11f; val r = 1f + 4.5f * (y / H)
+                    fill.color = Color.argb(34, 40, 40, 40); while (x < W) { c.drawCircle(x, y, r, fill); x += 22f }; y += 22f }
+                stroke.strokeWidth = 2f; stroke.color = Color.argb(70, 30, 30, 30)
+                c.drawLine(60f, 150f, W - 60f, 150f, stroke); c.drawLine(60f, 162f, W - 60f, 162f, stroke)
+                c.drawLine(W / 3, 200f, W / 3, H - 120f, stroke); c.drawLine(W * 2 / 3, 200f, W * 2 / 3, H - 120f, stroke)
+            }
+            9 -> { // Chalkboard: green slate, chalk dust clouds, wooden frame
+                fill.shader = RadialGradient(W / 2, H * 0.45f, H * 0.8f, Color.rgb(44, 82, 62), Color.rgb(20, 44, 32), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+                for (i in 0 until 6) { val x = (i * 313 % 1000 + 40).toFloat() + (20 * sin(t * 0.2 + i)).toFloat(); val y = (i * 571 % 1800 + 60).toFloat()
+                    fill.shader = RadialGradient(x, y, 180f + i * 20, intArrayOf(Color.argb(26, 255, 255, 255), 0), null, Shader.TileMode.CLAMP); c.drawCircle(x, y, 180f + i * 20, fill) }
+                fill.shader = null; fill.color = Color.rgb(120, 78, 44)
+                c.drawRect(0f, 0f, W, 26f, fill); c.drawRect(0f, H - 26f, W, H, fill); c.drawRect(0f, 0f, 26f, H, fill); c.drawRect(W - 26f, 0f, W, H, fill)
+            }
+            10 -> { // Cinema: black stage, warm spotlight, letterbox bars, anamorphic flare
+                fill.color = Color.rgb(6, 6, 8); c.drawRect(0f, 0f, W, H, fill)
+                fill.shader = RadialGradient(W / 2 + (60 * sin(t * 0.3)).toFloat(), H * 0.4f, H * 0.6f, intArrayOf(Color.argb(120, 255, 190, 120), Color.argb(30, 255, 150, 80), 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+                val fy = H * 0.4f
+                fill.shader = LinearGradient(0f, fy - 3f, W, fy + 3f, intArrayOf(0, Color.argb(90, 120, 190, 255), 0), null, Shader.TileMode.CLAMP); c.drawRect(0f, fy - 3f, W, fy + 3f, fill); fill.shader = null
+                fill.color = Color.BLACK; c.drawRect(0f, 0f, W, 110f, fill); c.drawRect(0f, H - 110f, W, H, fill)
+            }
+            11 -> { // Minimal light: clean off-white, one soft accent shape and long shadow
+                fill.shader = LinearGradient(0f, 0f, 0f, H, Color.rgb(250, 249, 246), Color.rgb(232, 232, 236), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+                val x = W * 0.78f + (30 * sin(t * 0.25)).toFloat(); val y = H * 0.2f
+                fill.shader = RadialGradient(x, y, 420f, intArrayOf(withAlpha(palette.accent, 60), 0), null, Shader.TileMode.CLAMP); c.drawCircle(x, y, 420f, fill); fill.shader = null
+                stroke.strokeWidth = 2f; stroke.color = Color.argb(40, 0, 0, 0); c.drawLine(110f, H - 260f, W - 110f, H - 260f, stroke)
+            }
+            12 -> { // Comic pop: yellow burst rays and halftone dots
+                fill.color = Color.rgb(255, 214, 51); c.drawRect(0f, 0f, W, H, fill)
+                c.save(); c.rotate((t * 6).toFloat(), W / 2, H * 0.42f)
+                for (i in 0 until 16) { path.reset(); val a0 = Math.toRadians(i * 22.5); val a1 = Math.toRadians(i * 22.5 + 11)
+                    path.moveTo(W / 2, H * 0.42f); path.lineTo(W / 2 + (2000 * cos(a0)).toFloat(), H * 0.42f + (2000 * sin(a0)).toFloat()); path.lineTo(W / 2 + (2000 * cos(a1)).toFloat(), H * 0.42f + (2000 * sin(a1)).toFloat()); path.close()
+                    fill.color = Color.argb(70, 255, 120, 30); c.drawPath(path, fill) }
+                c.restore()
+                var y = 0f; while (y < H) { var x = if ((y / 28).toInt() % 2 == 0) 0f else 14f; fill.color = Color.argb(40, 220, 40, 40); while (x < W) { c.drawCircle(x, y, 4f, fill); x += 28f }; y += 28f }
+            }
+            13 -> { // Tech HUD: dark teal, rotating rings, tick marks and a scan line
+                fill.shader = RadialGradient(W / 2, H * 0.42f, H * 0.75f, Color.rgb(8, 40, 46), Color.rgb(3, 10, 14), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+                val cx = W / 2; val cy = H * 0.42f
+                for ((k, r) in listOf(380f, 460f, 540f).withIndex()) {
+                    stroke.strokeWidth = if (k == 1) 6f else 2f; stroke.color = Color.argb(60 + 30 * k, 80, 230, 220)
+                    rect.set(cx - r, cy - r, cx + r, cy + r); val start = (t * (20 + 15 * k) * (if (k % 2 == 0) 1 else -1)).toFloat()
+                    c.drawArc(rect, start, 110f, false, stroke); c.drawArc(rect, start + 180f, 70f, false, stroke)
+                }
+                stroke.strokeWidth = 2f; stroke.color = Color.argb(70, 80, 230, 220)
+                for (i in 0 until 60) { val a = Math.toRadians(i * 6.0); val r0 = 590f; val r1 = if (i % 5 == 0) 625f else 605f
+                    c.drawLine(cx + (r0 * cos(a)).toFloat(), cy + (r0 * sin(a)).toFloat(), cx + (r1 * cos(a)).toFloat(), cy + (r1 * sin(a)).toFloat(), stroke) }
+                val sy = ((t * 260) % H).toFloat()
+                fill.shader = LinearGradient(0f, sy - 60f, 0f, sy, intArrayOf(0, Color.argb(50, 80, 230, 220)), null, Shader.TileMode.CLAMP); c.drawRect(0f, sy - 60f, W, sy, fill); fill.shader = null
+            }
         }
     }
 

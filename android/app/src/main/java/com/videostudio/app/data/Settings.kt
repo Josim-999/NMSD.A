@@ -212,7 +212,7 @@ class Settings(context: Context) {
     /** The looks of the last videos, newest first (so no look repeats soon). */
     var styleHistory: List<Int>
         get() = str("style_history", "").split(',').mapNotNull { it.trim().toIntOrNull() }
-        set(v) = put("style_history", v.take(12).joinToString(","))
+        set(v) = put("style_history", v.take(16).joinToString(","))
 
     /** The colour palettes of the last videos, newest first. */
     var paletteHistory: List<String>

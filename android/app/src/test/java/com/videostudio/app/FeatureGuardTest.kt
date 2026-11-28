@@ -31,8 +31,8 @@ class FeatureGuardTest {
     private val settings = Settings(ApplicationProvider.getApplicationContext())
 
     @Test fun looksStylesAndMotionLibraryStayComplete() {
-        assertEquals("6 style families (soft light, grid, aurora, liquid glass, paper, kinetic)", 6, Look.BACKGROUNDS)
-        assertEquals(96, Look.COUNT)
+        assertEquals("14 style families (3.14: blueprint, synthwave, newsprint, chalkboard, cinema, minimal, comic, HUD added)", 14, Look.BACKGROUNDS)
+        assertEquals(224, Look.COUNT)
         assertTrue("at least 8 colour palettes", Palettes.all.size >= 8)
         assertTrue("115+ motion techniques", MotionPlan.TOTAL >= 115)
         assertEquals(21, MotionPlan.TRANSITIONS.size)
@@ -219,5 +219,13 @@ class FeatureGuardTest {
         assertTrue(pipeline.contains("BrandSpotter.mark(p.scenes, p.topic + \" \" + p.title)"))
         assertTrue("pictures of the main topic when a scene has no search", pipeline.contains("vision != null && topicQuery.isNotBlank() -> topicQuery"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("use \"photo\" for 3 to 5 scenes"))
+    }
+
+    @Test fun scriptPathAndStyleRotation() {
+        // 3.14: the proven script path always gets its own full time; a free-tier key skips the premium studio.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("Gemini.keyOnFreeTier != true) studios += GeminiStudio("))
+        assertTrue("the proven path resets its time limit", Regex("The proven path gets its own full time limit[\\s\\S]{0,120}scriptDeadline = System.currentTimeMillis\\(\\) \\+ SCRIPT_LIMIT_MS").containsMatchIn(pipeline))
+        assertTrue("style memory covers all 14 families", File("src/main/java/com/videostudio/app/data/Settings.kt").readText().contains("v.take(16)"))
     }
 }

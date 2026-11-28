@@ -238,6 +238,17 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.14: scripts work like before, 14 style families
+
+- **Script fix:** the Gemini premium studio (3.9) ran first, and on a free-tier key its failed attempts used up the whole 150 s script time limit. So the proven path (Gemini research + the free AI chain, the one that always worked) found no time left and stopped with "too slow".
+  - The proven path now always gets its own full time limit.
+  - A key known to be on the free tier skips the premium studio.
+  - With a paid key, the premium studio still writes first.
+- **Styles:** 8 new, clearly different style families (14 in total): blueprint, synthwave, newsprint, chalkboard, cinema, minimal light, comic pop and tech HUD, alongside soft light, grid, aurora, liquid glass, paper sketch and kinetic type.
+  - The least recently used family comes next, so every 14 videos use all 14.
+  - With 8 caption styles, 21 transitions, 12 motifs and 8 palettes on top, no two videos look alike.
+  - Light families automatically use dark text.
+
 ## 3.13: checked logos, more pictures
 
 - **Logos:**

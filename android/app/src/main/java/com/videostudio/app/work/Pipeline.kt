@@ -79,7 +79,9 @@ class Pipeline(
         // Gemini premium (Pro models on the Gemini key). The free chain is only the backup.
         val studios = ArrayList<ScriptStudio>()
         if (settings.premiumScript && settings.anthropicKey.isNotBlank()) studios += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
-        if (settings.geminiPremium && settings.geminiKey.isNotBlank()) studios += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
+        // A key known to be on the free tier skips the premium studio (it only burns the time limit) and goes
+        // straight to the proven path below: Gemini research + the free AI chain, exactly like before 3.9.
+        if (settings.geminiPremium && settings.geminiKey.isNotBlank() && Gemini.keyOnFreeTier != true) studios += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
         for (studio in studios) {
             val done = runCatching { studioScript(p, feedback, studio) }.onFailure {
                 if (cancelled()) throw it
@@ -88,6 +90,8 @@ class Pipeline(
             }.getOrDefault(false)
             if (done) return
         }
+        // The proven path gets its own full time limit (premium attempts above must never use it up).
+        scriptDeadline = System.currentTimeMillis() + SCRIPT_LIMIT_MS
         if (p.research && p.researchNotes.isBlank()) {
             step("Researching the topic (Google Search)", null)
             log("Researching with ${settings.researchModel}…")

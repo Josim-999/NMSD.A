@@ -69,7 +69,7 @@ class V31Test {
             history.add(0, id)
         }
         for (start in 0..(30 - Look.BACKGROUNDS)) {
-            assertEquals("every 6 videos use all 6 families: ${fams.subList(start, start + 6)}", Look.BACKGROUNDS, fams.subList(start, start + 6).toSet().size)
+            assertEquals("every ${Look.BACKGROUNDS} videos use all families: ${fams.subList(start, start + Look.BACKGROUNDS)}", Look.BACKGROUNDS, fams.subList(start, start + Look.BACKGROUNDS).toSet().size)
         }
     }
 

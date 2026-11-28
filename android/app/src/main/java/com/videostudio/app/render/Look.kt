@@ -11,6 +11,8 @@ data class Look(val captions: Int, val transition: Int, val background: Int) {
     val glass: Boolean get() = background == GLASS
     val paper: Boolean get() = background == PAPER
     val kinetic: Boolean get() = background == KINETIC
+    /** Light backgrounds (dark text): newsprint, minimal, comic pop. */
+    val light: Boolean get() = background in LIGHT
 
     val description: String
         get() = if (glass) "Liquid glass (light frosted UI, ${TRANSITION_NAMES[transition]} transitions)"
@@ -21,12 +23,17 @@ data class Look(val captions: Int, val transition: Int, val background: Int) {
     companion object {
         const val CAPTIONS = 4
         const val TRANSITIONS = 4
-        const val BACKGROUNDS = 6
+        const val BACKGROUNDS = 14
         const val COUNT = CAPTIONS * TRANSITIONS * BACKGROUNDS
 
         val CAPTION_NAMES = listOf("chip", "colour-pop", "boxed", "glow")
         val TRANSITION_NAMES = listOf("3D push-blur", "slide-up", "whip-pan", "iris")
-        val BACKGROUND_NAMES = listOf("soft-light", "grid", "aurora", "liquid-glass", "paper-sketch", "kinetic-type")
+        val BACKGROUND_NAMES = listOf(
+            "soft-light", "grid", "aurora", "liquid-glass", "paper-sketch", "kinetic-type",
+            "blueprint", "synthwave", "newsprint", "chalkboard", "cinema", "minimal-light", "comic-pop", "tech-HUD",
+        )
+        /** Families with a light background (they use dark text). */
+        val LIGHT = setOf(8, 11, 12)
 
         /** The "liquid glass" family: light frosted UI, theme switches, blur-in captions. */
         const val GLASS = 3
@@ -54,7 +61,7 @@ data class Look(val captions: Int, val transition: Int, val background: Int) {
             val families = (0 until BACKGROUNDS).filter { b ->
                 when (mode) {
                     "glass" -> b == GLASS; "paper" -> b == PAPER; "kinetic" -> b == KINETIC
-                    "classic" -> b < GLASS
+                    "classic" -> b < GLASS || (b >= 6 && b !in LIGHT)
                     else -> true
                 }
             }
@@ -79,7 +86,7 @@ data class Look(val captions: Int, val transition: Int, val background: Int) {
                     "glass" -> l.background == GLASS
                     "paper" -> l.background == PAPER
                     "kinetic" -> l.background == KINETIC
-                    "classic" -> l.background < GLASS
+                    "classic" -> l.background < GLASS || (l.background >= 6 && l.background !in LIGHT)
                     else -> true
                 }
             }

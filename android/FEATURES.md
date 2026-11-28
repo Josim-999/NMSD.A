@@ -39,9 +39,9 @@ change, ask the owner first (with options), then update this file and the test i
 | Feature | Since | Where |
 |---|---|---|
 | Hook readable on frame 1, then hook intro effects for 5 s (sunburst, flash, glitch, confetti, sticker, stripe wipe) | 1.7 / 2.4 | `ScenePainter.hookBackdrop/hookOverlay` |
-| 6 style families (soft light, grid, aurora, liquid glass, paper sketch, kinetic type) x 4 captions x 4 transitions = 96 looks | 1.7-2.3 | `render/Look.kt` |
+| 14 style families (soft light, grid, aurora, liquid glass, paper sketch, kinetic type + 3.14: blueprint, synthwave, newsprint, chalkboard, cinema, minimal light, comic pop, tech HUD) x 4 captions x 4 transitions = 224 looks | 1.7-2.3 / 3.14 | `render/Look.kt`, `ScenePainter.styleBackground` |
 | 8+ palettes, "Auto" palette rotation | 1.6 / 3.1 | `Palettes` |
-| Look rotation: every family in 6 videos, no look repeated in 12 | 3.1 | `Look.pickFresh` |
+| Look rotation: every family in 14 videos (least recently used first), no look repeated in 16 | 3.1 / 3.14 | `Look.pickFresh`, Settings `styleHistory` |
 | Motion library: 115 techniques (20 entrances, 21 transitions, 15 hits, 12 motifs, 11 overlays, 10 cameras, 8 caption styles, 12 data graphics), no back-to-back repeats | 3.1 | `render/MotionPlan.kt` |
 | Scenes: hook, stat, list, steps, compare, emoji, question, photo, logo, chart (bars/donut/line), timeline, quote, tier, document, map, outro, kinetic | 1.0-3.1 | `ScenePainter` |
 | Visual change every ~2 s, cut-ins, slideshows, seamless loop | 1.7 | `ScenePainter` |
@@ -114,4 +114,5 @@ change, ask the owner first (with options), then update this file and the test i
 | Logos: every candidate (Simple Icons, Wikidata, site icon) is looked at by Gemini and must be the brand's official logo; rejected ones move to the next source; offline only exact Simple Icons or website-confirmed Wikidata pass; no blurry icons (site icons >=128 px, Wikidata >=200 px) | 3.13 | `MediaFinder.logo(verify)`, `VisionCheck.isOfficialLogo` |
 | Brand spotter: everyday-word brands (Apple, Amazon, Meta...) only when the topic is about them | 3.13 | `BrandSpotter.mark(context)` |
 | More relevant pictures (aim 5-10): 3-5 photo scenes of the main topic's real subjects with Wikipedia titles; talking scenes without a search get a checked picture of the main topic; long scenes get a second picture; the outro gets a background too | 3.13 | `Prompts`, `Pipeline`, `ScenePainter.BACKDROP_TYPES` |
+| Script step: the proven path (Gemini research + free AI chain, as before 3.9) always gets its own full time; a key known to be free-tier skips the premium studio | 3.14 | `Pipeline.writeScript` |
 
