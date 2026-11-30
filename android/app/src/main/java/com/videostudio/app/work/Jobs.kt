@@ -47,6 +47,9 @@ class Jobs(private val context: Context, private val store: ProjectStore, privat
         if (isRunning(projectId)) return
         _state.update { it + (projectId to JobState(projectId, kind)) }
         startService()
+        // 3.19: a new script always finishes, even if the app is swiped away or killed (see BackgroundJob.scheduleResume).
+        val guard = kind == "script" && store.get(projectId)?.status != com.videostudio.app.data.Status.SCRIPTED
+        if (guard) runCatching { BackgroundJob.scheduleResume(context, projectId) }
         scope.launch {
             val pipeline = Pipeline(
                 context, store, settings,
@@ -57,10 +60,12 @@ class Jobs(private val context: Context, private val store: ProjectStore, privat
             try {
                 work(pipeline)
                 val stopped = _state.value[projectId]?.cancelRequested == true
+                if (guard) runCatching { BackgroundJob.cancel(context, projectId, BackgroundJob.KIND_SCRIPT) }
                 edit(projectId) { it.copy(step = if (stopped) "Stopped" else "Done", progress = null, running = false, cancelRequested = false) }
             } catch (t: Throwable) {
                 val stopped = _state.value[projectId]?.cancelRequested == true
                 var msg = if (stopped) null else (t.message ?: t.toString())
+                if (guard) runCatching { BackgroundJob.cancel(context, projectId, BackgroundJob.KIND_SCRIPT) }
                 // Never stuck: when every free model is used up, the script is written again by itself after the reset.
                 if (!stopped && t is GeminiQuotaError && kind == "script") {
                     val at = BackgroundJob.scheduleScript(context, projectId)

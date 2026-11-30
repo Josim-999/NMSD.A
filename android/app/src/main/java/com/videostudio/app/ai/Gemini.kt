@@ -38,11 +38,13 @@ class Gemini(
     private val listUrl: String = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
     /** Only the given model and fallbacks (premium: never drop to a cheaper model on its own). */
     private val strict: Boolean = false,
+    /** Longest single answer in seconds (3.19: the script studio uses 60 s; a stuck call moves to the next model). */
+    private val callTimeoutSec: Long = 100,
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
-        .callTimeout(100, TimeUnit.SECONDS)
+        .callTimeout(callTimeoutSec, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
@@ -118,6 +120,8 @@ class Gemini(
                 ).execute().use { it.code to (it.body?.string() ?: "") }
             } catch (e: Exception) {
                 lastError = "network: ${e.message}"
+                // A call that ran out of time: the next model answers instead of waiting the same time again.
+                if (e is java.io.InterruptedIOException && callTimeoutSec < 100) throw ModelMissing("$model took longer than $callTimeoutSec s")
                 if (++networkTries > 3) throw GeminiError("Could not reach Gemini ($lastError). Check the internet connection.")
                 Thread.sleep(longArrayOf(2000, 6000, 15000)[networkTries - 1])
                 continue

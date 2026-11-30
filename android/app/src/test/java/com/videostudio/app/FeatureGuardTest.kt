@@ -252,7 +252,8 @@ class FeatureGuardTest {
         assertTrue("3.18: every step thinks \"low\" (measured fastest, same quality)", studio.contains("thinking = \"low\"") && !studio.contains("thinking = \"high\""))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("fun thinkingConfig("))
         val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
-        assertTrue("advice alone never costs an editor round", pipeline.contains("val needsEdit = check.score < 80 || hard.isNotEmpty()"))
+        assertTrue("topic advice alone never costs an editor round (3.19: a missing judge poll/verdict does)",
+            Regex("val needsEdit = hard.isNotEmpty\\(\\) \\|\\| JudgeMode.advice\\(p\\).isNotEmpty\\(\\) \\|\\| \\(check.score < 80").containsMatchIn(pipeline) && !Regex("val needsEdit[^\\n]*ContentGate.advice").containsMatchIn(pipeline))
         assertTrue("timings in the log", pipeline.contains("Script time: "))
         assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("Section(\"3D animation\")"))
         assertEquals("3d-word", com.videostudio.app.render.Scene3D.SHOTS[10])
@@ -268,5 +269,15 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/ai/ContentGate.kt").readText().contains("out += JudgeMode.advice(p)"))
         val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
         assertTrue(prompts.contains("REQUIRED in every video: make the viewer the JUDGE") && prompts.contains("like a fair trial"))
+    }
+
+    @Test fun lockedScriptSpeedAndBackgroundFinish() {
+        // 3.19: owner: the script must be as fast as possible, stay fast in every later update, and finish when the app is closed.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("ContentGate.dropRepeats(p)") && pipeline.contains("LENGTH_TOLERANCE"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("fun scheduleResume("))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("fun BackgroundWorkCard()"))
+        assertTrue("the live speed test exists", File("src/test/java/com/videostudio/app/LiveScriptSpeedTest.kt").readText().contains("SPEED_LIMIT_S = 90"))
+        assertTrue("speed rule in the ledger", File("../FEATURES.md").readText().contains("SCRIPT SPEED IS LOCKED"))
     }
 }

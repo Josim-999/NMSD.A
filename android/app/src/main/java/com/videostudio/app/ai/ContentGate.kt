@@ -63,6 +63,33 @@ object ContentGate {
         return out
     }
 
+    /**
+     * Speed (3.19): a repeated scene is removed on the spot instead of costing a full AI round (measured: 22 s).
+     * Never the hook or the last scene. Returns how many scenes were removed.
+     */
+    fun dropRepeats(p: Project): Int {
+        var removed = 0
+        loop@ while (p.scenes.size > 4) {
+            val scenes = p.scenes
+            for (i in scenes.indices) for (j in i + 1 until scenes.size) {
+                val a = scenes[i]; val b = scenes[j]
+                val sameText = a.text.isNotBlank() && norm(a.text) == norm(b.text)
+                val wa = words(a.say.lowercase(Locale.ROOT)).toSet(); val wb = words(b.say.lowercase(Locale.ROOT)).toSet()
+                val overlap = if (wa.size >= 5 && wb.size >= 5) wa.intersect(wb).size.toDouble() / wa.union(wb).size else 0.0
+                if (!sameText && overlap < 0.8) continue
+                // Never the hook, the last scene or the judge poll (the audience-as-judge rule outranks speed).
+                fun keep(k: Int) = k == 0 || k == scenes.lastIndex || (scenes[k].type == "question" && scenes[k].items.size >= 2)
+                val drop = when { !keep(j) -> j; !keep(i) -> i; else -> -1 }
+                if (drop < 0) continue
+                p.scenes = scenes.toMutableList().also { it.removeAt(drop) }
+                removed++
+                continue@loop
+            }
+            break
+        }
+        return removed
+    }
+
     /** Every rule the script breaks, in plain words (empty = ready to make). */
     fun check(p: Project, writer: String = p.writer, builtIn: String = "built-in writer"): List<String> {
         val issues = ArrayList<String>()

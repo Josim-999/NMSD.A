@@ -8,6 +8,9 @@
 - After each change: add the new feature to `FEATURES.md` and `FeatureGuardTest`, bump `versionName`,
   run `cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease`,
   check the signer SHA-256 is `2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14`, and send the APK.
+- Script speed is locked (~35-65 s on the paid Gemini key): never add AI rounds, raise thinking levels or put a slower
+  model/studio first. Before shipping changes to ai/ or Pipeline, run `LIVE_GEMINI_KEY=<key> LIVE_TOPICS='a|b|c' gradle
+  :app:testDebugUnitTest --tests '*LiveScriptSpeedTest.manyTopics'` (key from the owner, never committed).
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.

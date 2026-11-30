@@ -176,6 +176,7 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     Switch(research, { research = it })
                 }
             }
+            BackgroundWorkCard()
             Section("3D animation") {
                 // 3.16: the 3D choice sits where videos are made, not only in Settings.
                 Hint("Pictures and motion graphics on top, a live 3D animation below for every scene (3D numbers, globe, coins, DNA, 3D charts...).")
@@ -242,3 +243,28 @@ fun Dropdown(label: String, value: String, options: List<String>, onPick: (Strin
         }
     }
 }
+
+/**
+ * 3.19: battery savers cut the internet of apps in the background, which stalls the script when the app is closed.
+ * One tap asks Android to let Video Studio finish its work; the card disappears once allowed.
+ */
+@Composable
+fun BackgroundWorkCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+    var allowed by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(ctx.packageName) != false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = pm?.isIgnoringBatteryOptimizations(ctx.packageName) != false
+        onPauseOrDispose { }
+    }
+    if (allowed) return
+    Section("Finish when the app is closed") {
+        Hint("Your phone's battery saver can pause the script when you leave the app. Allow it once and scripts and videos finish by themselves.")
+        Button(onClick = {
+            runCatching {
+                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + ctx.packageName)))
+            }.onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+        }) { Text("Allow background work") }
+    }
+}
+

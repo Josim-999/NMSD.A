@@ -79,10 +79,11 @@ class Pipeline(
         // Premium studios first (live research, writer, editor/fact-checker): Claude with its own key, then
         // Gemini premium (Pro models on the Gemini key). The free chain is only the backup.
         val studios = ArrayList<ScriptStudio>()
-        if (settings.premiumScript && settings.anthropicKey.isNotBlank()) studios += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
         // A key known to be on the free tier skips the premium studio (it only burns the time limit) and goes
         // straight to the proven path below: Gemini research + the free AI chain, exactly like before 3.9.
         if (settings.geminiPremium && settings.geminiKey.isNotBlank() && Gemini.keyOnFreeTier != true) studios += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
+        // 3.19: Claude (web search, minutes per script) only after the owner's paid Gemini, never in front of it.
+        if (settings.premiumScript && settings.anthropicKey.isNotBlank()) studios += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
         for (studio in studios) {
             val done = runCatching { studioScript(p, feedback, studio) }.onFailure {
                 if (cancelled()) throw it
@@ -169,6 +170,7 @@ class Pipeline(
         }
         ensureLength(p, reply.model != BUILT_IN)
         // Content gate: anything that would embarrass the channel goes back to the AI once more.
+        ContentGate.dropRepeats(p).takeIf { it > 0 }?.let { log("Removed $it repeated scene(s) instantly.") }
         val gate = ContentGate.check(p, reply.model, BUILT_IN)
         if (gate.isNotEmpty()) {
             log("Checking accuracy and craft: ${gate.size} point(s); fixing them…")
@@ -251,8 +253,10 @@ class Pipeline(
         // The editor pass runs only when the checks find something (unsourced numbers, craft problems, a low
         // score); a clean draft goes straight on, which saves a full AI round.
         // Speed (3.16): soft advice alone no longer costs a full editor round; one editor pass gets every problem at once.
+        // 3.19: repeats are fixed on the spot first (no AI round), and a slow draft skips the editor unless a hard rule fails.
+        ContentGate.dropRepeats(p).takeIf { it > 0 }?.let { log("Removed $it repeated scene(s) instantly.") }
         val hard = ContentGate.check(p, "studio", BUILT_IN)
-        val needsEdit = check.score < 80 || hard.isNotEmpty()
+        val needsEdit = hard.isNotEmpty() || JudgeMode.advice(p).isNotEmpty() || (check.score < 80 && System.currentTimeMillis() - t0 < STUDIO_EDIT_BUDGET_MS)
         if (!needsEdit) log("Draft passed every check (${check.score}/100); no editor pass needed.")
         if (needsEdit) step("Editing and fact-checking (premium)", null)
         val te = System.currentTimeMillis()
@@ -270,6 +274,7 @@ class Pipeline(
         // Content gate: one more fix only for a hard rule that is still broken (accuracy, cut-off text, off-topic);
         // a used-up editor hands over to the next AI.
         for (round in 1..1) {
+            ContentGate.dropRepeats(p).takeIf { it > 0 }?.let { log("Removed $it repeated scene(s) instantly.") }
             val gate = ContentGate.check(p, "studio", BUILT_IN)
             if (gate.isEmpty() || cancelled()) break
             val tf = System.currentTimeMillis()
@@ -298,7 +303,8 @@ class Pipeline(
      */
     private fun ensureLength(p: Project, ai: Boolean) {
         val range = Prompts.wordRange(p.lengthSec)
-        if (words(p) >= range.first) return
+        // 3.19: a few words short is fine (the voice is a second shorter); only a clearly short script costs an AI round.
+        if (words(p) >= (range.first * LENGTH_TOLERANCE).toInt()) return
         if (ai) runCatching {
             val have = words(p)
             log("The script has $have words; a 50-60 s video needs ${range.first}-${range.last}. Asking for a longer version…")
@@ -395,6 +401,7 @@ class Pipeline(
     fun render(p: Project) {
         val makeStart = System.currentTimeMillis()
         // Content gate: nothing that breaks the accuracy and craft rules is ever made into a video.
+        if (ContentGate.dropRepeats(p) > 0) store.save(p)
         var gate = ContentGate.check(p, p.writer, BUILT_IN)
         // Self-repair: the AI fixes what the check found (up to twice) before anything is given up.
         var round = 0
@@ -847,6 +854,10 @@ class Pipeline(
         const val GATHER_LIMIT_MS = 75_000L
         /** Longest the free AI services get to write a script before the built-in writer takes over. */
         const val SCRIPT_LIMIT_MS = 150_000L
+        /** 3.19: past this, a draft that passed every hard rule goes straight on (no editor round). */
+        const val STUDIO_EDIT_BUDGET_MS = 60_000L
+        /** 3.19: within 10% of the minimum length counts as long enough (no extra AI round for 3 missing words). */
+        const val LENGTH_TOLERANCE = 0.9
         const val STUDIO_MARK = "[Live research by the premium studio]"
 
         /**

@@ -41,6 +41,11 @@ class BackgroundJob : android.app.job.JobService() {
                 try {
                     when (kind) {
                         KIND_SCRIPT -> {
+                            // 3.19 resume guard: the in-app job is still writing (app open) -> check again later;
+                            // already finished -> nothing to do; otherwise the app was closed mid-script, so finish it here.
+                            if (app.jobs.isRunning(id)) { scheduleResume(this, id); jobFinished(params, false); return@thread }
+                            if (p.status == com.videostudio.app.data.Status.SCRIPTED && p.scenes.isNotEmpty() && p.error.isBlank()) { jobFinished(params, false); return@thread }
+                            notify(this, id, "Finishing your script: ${p.displayTitle()}", "The app was closed, so Video Studio is writing it in the background.")
                             pipeline.writeScript(p)
                             notify(this, id, "Script ready: ${p.displayTitle()}", "Open it to make the video.")
                         }
@@ -97,6 +102,13 @@ class BackgroundJob : android.app.job.JobService() {
             schedule(context, id, KIND_SCRIPT, tries, at - System.currentTimeMillis())
             return at
         }
+
+        /**
+         * 3.19: started with every new script. If the app is closed or killed mid-script, Android runs this about
+         * 90 s later and finishes the script with the same rules; the in-app job cancels it when it ends.
+         */
+        fun scheduleResume(context: Context, id: String) = schedule(context, id, KIND_SCRIPT, 0, RESUME_AFTER_MS)
+        const val RESUME_AFTER_MS = 90_000L
 
         /** Uploads as soon as there is a connection (after a back-off when it is a retry). */
         fun scheduleUpload(context: Context, id: String, tries: Int = 0) =

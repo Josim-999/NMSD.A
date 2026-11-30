@@ -238,6 +238,18 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.19: script speed locked, and scripts finish when the app is closed
+
+- These were measured live on the owner's paid key with the app's real code, on 6 topics: **35–64 s per script** (before: 33–75 s). The changes:
+  - A repeated scene is removed instantly (it used to cost a 22 s AI round).
+  - A script 3 words short no longer gets rewritten.
+  - The editor runs only for real problems.
+  - Each Gemini call has 60 s, then the next model answers.
+  - Research asks for less text.
+  - The paid Gemini key goes before Claude.
+- The speed is a locked rule (FEATURES.md, CLAUDE.md, MASTER_PROMPT.md). `LiveScriptSpeedTest` fails if any script takes over 90 s, loses the judge poll or verdict, or fails the content gate.
+- Scripts finish even if the app is swiped away: Android runs a resume job about 90 s later and finishes it with the same rules. A one-tap "Allow background work" card stops the battery saver from pausing scripts.
+
 ## 3.18: scripts in about 40 seconds
 
 These numbers were measured on the owner's paid Gemini key with the app's real prompts (gemini-3.8-flash):

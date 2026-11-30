@@ -161,12 +161,12 @@ Search the web now. Prefer sources from the last 12 months and primary sources (
 ANGLE: the one surprising, specific angle that would stop a scroll, in one sentence.
 NEW: what changed most recently about this topic (with the date), or "nothing new" if nothing did.
 STORY: one real, named moment (a person, place, date, event) that makes the topic human. Only if you found a source.
-FACTS: 8 to 12 lines, each exactly: FACT | as-of date | source title | URL
+FACTS: 6 to 10 lines, each exactly: FACT | as-of date | source title | URL
   - A fact is one checkable claim with its number, unit and who measured it. Round nothing you can quote exactly.
   - If two good sources disagree, give both and say so.
 COMPARISONS: 2-3 ways to make the biggest numbers feel real (e.g. "that is every person in Texas"), each computed from the facts above.
 MYTHS: 1-3 things people wrongly believe here, with the fact that corrects each.
-HOOK SEEDS: 5 opening lines of under 12 words, each using a different technique (shocking number, contradiction, "you" stakes, mystery question, mini-story).
+HOOK SEEDS: 3 opening lines of under 12 words, each a different technique.
 
 Never invent a fact, number, quote, name or date. If you could not verify something, leave it out.
 """.trim()
@@ -201,6 +201,7 @@ Do this privately, then output only the final JSON:
 2. Check the craft rules: every scene on the exact topic (no drift to other subjects); no encyclopedia or corporate-bio sentences; on-screen "text" and items are complete short phrases (never cut off); no repeated lines; correct grammar, plurals and spelling (e.g. "AI winters", not "AI winners"); the last line is a complete sentence; "stat" only for quantities, not years; every scene has a concrete filmable "query". Fix every break.
 3. Score the draft from 1 to 10 on: hook strength in the first 2 seconds, curiosity running through the whole video, a real story or example, specific data made vivid, pacing (no line wasted), clarity for a 12-year-old, and an ending that loops into the start.
 4. Rewrite every part that scored under 9. Keep the same schema and field names, the same scene types where they still fit, and the length asked for.
+Keep the audience-as-judge structure: the mid-video "question" scene with its two "items" (A/B poll) and the "verdict" with the closing question; if the draft lacks them, add them from the story's real dilemma.
 Never add a fact that is not in the fact sheet."""
     }
 }

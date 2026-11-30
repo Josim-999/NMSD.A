@@ -14,7 +14,7 @@ class GeminiStudio(
     /** Models from Settings, tried first (like the original app: research and script on gemini-3.8-flash). */
     private val preferred: List<String> = emptyList(),
 ) : ScriptStudio {
-    private val gemini = Gemini(apiKey, notice = notice, strict = true, maxWaitMs = 15_000)
+    private val gemini = Gemini(apiKey, notice = notice, strict = true, maxWaitMs = 15_000, callTimeoutSec = 60)
     /** Pro first (newest), then Flash; never Flash-Lite or Gemma for scripts. */
     val chain: List<String> by lazy { Gemini.premiumChain(runCatching { gemini.available() }.getOrDefault(emptyList()), preferred) }
     private var used = ""

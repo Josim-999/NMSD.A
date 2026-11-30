@@ -17,7 +17,9 @@ change, ask the owner first (with options), then update this file and the test i
 - Never decode video or large media while rendering; prepare it before. Pictures are capped to the 1080x1920 frame.
 - One render at a time; a failed render retries itself once in safe mode before showing an error.
 - One tap makes the whole video. All internet work happens first, in parallel, with time limits; after that the video finishes even offline.
-- Speed target: script within ~2.5 min, downloads within 75 s, render on the graphics chip or every CPU core; never lower the quality to go faster.
+- Speed target: script within ~1 min (see the locked rule below), downloads within 75 s, render on the graphics chip or every CPU core; never lower the quality to go faster.
+- SCRIPT SPEED IS LOCKED (3.19, the owner's order): on the paid Gemini key a script takes ~35-65 s (measured live on 6 topics). No update may add an AI round, raise a thinking level, lengthen prompts much, or put a slower model or studio (Pro, Claude) in front of gemini-3.8-flash. Before shipping any change to ai/ or Pipeline, run LiveScriptSpeedTest with a key (every topic < 90 s, judge poll + verdict kept, gate passed).
+- A started script always finishes: switching apps, locking the phone or swiping the app away never loses it.
 - Every frame must look exactly the same whichever way it is rendered (GPU, parallel CPU, safe mode).
 
 ## Script
@@ -125,3 +127,5 @@ change, ask the owner first (with options), then update this file and the test i
 | Mid-video judge poll: a question scene with two answers shows A/B cards ("You be the judge"); hook, re-hook and comment-question rules in the prompt | 3.16 | `ScenePainter.abCards`, `Prompts` |
 | Audience is the judge in EVERY video: the prompt requires the mid-video A/B poll, the verdict and a fair-trial structure (evidence for A, then B); if the AI leaves one out, the app builds it from the script's own question (A/B from "X or Y?", else Yes/No; picture, logo and data scenes never change); editors are told what is missing | 3.17 | `ai/JudgeMode.kt`, `Pipeline.applyScript`, `ContentGate.advice`, `Prompts` |
 | Speed measured on the owner's paid key with the app's real prompts: research 19 s + script 17 s on gemini-3.8-flash (was up to 90 s + 61 s); Pro (39-46 s) stays a backup only | 3.18 | `Gemini.thinkingConfig`, `GeminiStudio` |
+| Script speed locked (35-64 s live on 6 topics): repeats removed instantly (no AI round), within 10% of the length is enough, editor only for hard rules, a missing judge poll/verdict or a weak draft inside 60 s, 60 s per Gemini call then the next model, lighter research sheet, Gemini studio before Claude; `LiveScriptSpeedTest` (needs LIVE_GEMINI_KEY) fails above 90 s or without the judge structure | 3.19 | `ContentGate.dropRepeats`, `Pipeline`, `Gemini(callTimeoutSec)`, `LiveScriptSpeedTest` |
+| Script finishes when the app is closed: a resume job (Android JobScheduler, ~90 s) finishes a script whose app was swiped away or killed, with the same rules, and notifies; one-tap "Allow background work" (battery saver exemption) on New video | 3.19 | `BackgroundJob.scheduleResume`, `Jobs.start`, `BackgroundWorkCard` |
