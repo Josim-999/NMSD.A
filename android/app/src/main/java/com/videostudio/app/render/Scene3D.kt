@@ -27,6 +27,7 @@ class Scene3D {
     private val ico1: Mesh by lazy { ico(1) }
     private val ring: Mesh by lazy { torus(1.75f, 0.04f, 40, 4) }
     private val donut: Mesh by lazy { torus(1f, 0.38f) }
+    private val lens: Mesh by lazy { torus(0.7f, 0.09f, 32, 6) }
     private val gyro: List<Mesh> by lazy { (0..2).map { k -> torus(1.2f + k * 0.18f, 0.05f, 36, 4) } }
 
     // ---------------- Meshes ----------------
@@ -422,6 +423,198 @@ class Scene3D {
                 }
                 edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
             }
+            22 -> { // neural network: three layers, signals pulsing along the links
+                val layers = listOf(4, 5, 3)
+                val nodes = layers.flatMapIndexed { L, n -> (0 until n).map { k -> floatArrayOf(-1.5f + L * 1.5f, (k - (n - 1) / 2f) * 0.55f, 0f) } }
+                val yw = 0.35f * sin(t * 0.5f); val pt = 0.15f
+                val pr = nodes.map { project(it, cx, cy, s, yw, pt) }
+                var base = 0
+                for (L in 0 until layers.size - 1) {
+                    val a0 = base; val b0 = base + layers[L]
+                    for (i in 0 until layers[L]) for (j in 0 until layers[L + 1]) {
+                        val a = pr[a0 + i]; val b = pr[b0 + j]
+                        edge.color = Color.argb(70, Color.red(a1), Color.green(a1), Color.blue(a1)); edge.strokeWidth = 2f
+                        c.drawLine(a[0], a[1], b[0], b[1], edge)
+                        val f = ((t * 0.9f + i * 0.17f + j * 0.29f + L * 0.5f) % 1f)
+                        fill.shader = null; fill.color = Color.WHITE
+                        if ((i + j) % 2 == 0) c.drawCircle(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, s * 0.035f, fill)
+                    }
+                    base += layers[L]
+                }
+                edge.strokeWidth = 1.2f
+                render(c, nodes.mapIndexed { k, n -> val pulse = 0.17f + 0.04f * sin(t * 4 + k)
+                    Item(sphere, floatArrayOf(pulse, pulse, pulse), n, if (k >= nodes.size - 3) a2 else a1) }, cx, cy, s, yw, pt, edges = false)
+            }
+            23 -> { // AI chip: die on a package, pins all round, light running along the circuit traces
+                val yw = 0.5f + 0.2f * sin(t * 0.5f); val pt = 0.75f
+                glow(c, cx, cy, s * 1.7f, a1)
+                val items = arrayListOf(Item(cube, floatArrayOf(1.05f, 0.08f, 1.05f), floatArrayOf(0f, 0f, 0f), Color.rgb(30, 34, 44)),
+                    Item(cube, floatArrayOf(0.5f, 0.1f, 0.5f), floatArrayOf(0f, 0.12f, 0f), shadeColor(a1, 0.85f)))
+                for (k in 0 until 7) { val o = -0.9f + k * 0.3f
+                    items += Item(cube, floatArrayOf(0.05f, 0.03f, 0.12f), floatArrayOf(o, -0.02f, 1.15f), Color.rgb(205, 180, 110))
+                    items += Item(cube, floatArrayOf(0.05f, 0.03f, 0.12f), floatArrayOf(o, -0.02f, -1.15f), Color.rgb(205, 180, 110))
+                    items += Item(cube, floatArrayOf(0.12f, 0.03f, 0.05f), floatArrayOf(1.15f, -0.02f, o), Color.rgb(205, 180, 110))
+                    items += Item(cube, floatArrayOf(0.12f, 0.03f, 0.05f), floatArrayOf(-1.15f, -0.02f, o), Color.rgb(205, 180, 110)) }
+                render(c, items, cx, cy, s, yw, pt, edges = false)
+                edge.strokeWidth = s * 0.025f
+                for (k in 0 until 8) { val ang = k * PI.toFloat() / 4
+                    val a = project(floatArrayOf(0.55f * cos(ang), 0.09f, 0.55f * sin(ang)), cx, cy, s, yw, pt)
+                    val b = project(floatArrayOf(1.0f * cos(ang), 0.09f, 1.0f * sin(ang)), cx, cy, s, yw, pt)
+                    edge.color = withA(a2, 120); c.drawLine(a[0], a[1], b[0], b[1], edge)
+                    val f = (t * 1.2f + k * 0.13f) % 1f; fill.shader = null; fill.color = Color.WHITE
+                    c.drawCircle(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, s * 0.04f, fill) }
+                edge.strokeWidth = 1.2f
+            }
+            24 -> { // data-centre server racks with blinking lights
+                val yw = 0.45f + 0.15f * sin(t * 0.4f); val pt = 0.2f
+                val items = (0 until 3).map { k -> Item(cube, floatArrayOf(0.38f, 1.0f, 0.5f), floatArrayOf(-0.9f + k * 0.9f, 0f, 0f), Color.rgb(32, 36, 48)) }
+                render(c, items, cx, cy, s, yw, pt)
+                fill.shader = null
+                for (k in 0 until 3) for (r in 0 until 9) for (q in 0 until 3) {
+                    val on = sin(t * (3 + q) + r * 1.7f + k * 2.3f) > 0.1f
+                    val pp = project(floatArrayOf(-0.9f + k * 0.9f - 0.2f + q * 0.2f, 0.85f - r * 0.21f, -0.51f), cx, cy, s, yw, pt)
+                    fill.color = if (on) (if ((r + q) % 4 == 0) a2 else Color.rgb(60, 255, 140)) else Color.rgb(40, 60, 50)
+                    c.drawCircle(pp[0], pp[1], pp[3] * 0.03f, fill)
+                }
+            }
+            25 -> { // cloud with data cubes rising into it
+                glow(c, cx, cy - s * 0.4f, s * 1.8f, a1)
+                for (k in 0 until 6) { val f = ((t * 0.6f + k / 6f) % 1f)
+                    render(c, listOf(Item(cube, floatArrayOf(0.1f, 0.1f, 0.1f), floatArrayOf(-0.75f + (k % 3) * 0.75f, -1.3f + f * 1.5f, 0f), if (k % 2 == 0) a1 else a2, spin = t * 2 + k)), cx, cy, s, 0f, 0.2f, alpha = (255 * (1 - f)).toInt()) }
+                val white = Color.rgb(236, 240, 248)
+                render(c, listOf(Item(sphere, floatArrayOf(0.55f, 0.5f, 0.5f), floatArrayOf(-0.6f, 0.4f, 0f), white),
+                    Item(sphere, floatArrayOf(0.75f, 0.7f, 0.6f), floatArrayOf(0.05f, 0.6f, 0f), white),
+                    Item(sphere, floatArrayOf(0.55f, 0.5f, 0.5f), floatArrayOf(0.7f, 0.4f, 0f), white),
+                    Item(cube, floatArrayOf(1.1f, 0.25f, 0.45f), floatArrayOf(0.05f, 0.2f, 0f), white)), cx, cy, s, 0.2f * sin(t * 0.5f), 0.15f, edges = false)
+            }
+            26 -> { // robot head turning, eyes glowing and blinking
+                val metal = Color.rgb(196, 202, 214)
+                val blink = if ((t % 2.6f) < 0.12f) 0.15f else 1f
+                val turn = 0.6f * sin(t * 0.8f)
+                glow(c, cx, cy, s * 1.6f, a1)
+                render(c, listOf(Item(cube, floatArrayOf(0.7f, 0.55f, 0.6f), floatArrayOf(0f, 0.25f, 0f), metal),
+                    Item(cube, floatArrayOf(0.22f, 0.15f, 0.22f), floatArrayOf(0f, -0.42f, 0f), Color.rgb(90, 96, 110)),
+                    Item(cube, floatArrayOf(0.85f, 0.35f, 0.5f), floatArrayOf(0f, -0.9f, 0f), shadeColor(a1, 0.7f)),
+                    Item(cube, floatArrayOf(0.03f, 0.22f, 0.03f), floatArrayOf(0f, 1.0f, 0f), metal),
+                    Item(sphere, floatArrayOf(0.09f, 0.09f, 0.09f), floatArrayOf(0f, 1.25f, 0f), a2),
+                    Item(cube, floatArrayOf(0.5f, 0.16f, 0.04f), floatArrayOf(0f, 0.35f, -0.6f), Color.rgb(16, 18, 26)),
+                    Item(cube, floatArrayOf(0.3f, 0.03f, 0.03f), floatArrayOf(0f, 0f, -0.62f), a2)), cx, cy, s, turn, 0.12f, edges = false)
+                // glowing eyes on the visor, drawn on top so both always show
+                for (ex in listOf(-0.24f, 0.24f)) { val e = project(floatArrayOf(ex, 0.35f, -0.66f), cx, cy, s, turn, 0.12f)
+                    fill.shader = RadialGradient(e[0], e[1], e[3] * 0.2f, Color.WHITE, withA(a1, 0), Shader.TileMode.CLAMP); c.drawCircle(e[0], e[1], e[3] * 0.2f, fill)
+                    fill.shader = null; fill.color = a1; c.save(); c.scale(1f, blink, e[0], e[1]); c.drawCircle(e[0], e[1], e[3] * 0.08f, fill); c.restore() }
+            }
+            27 -> { // chat: message bubbles stacking up, the last one typing
+                val items = ArrayList<Item>()
+                val n = (1 + lt * 1.4).toInt().coerceAtMost(3)
+                for (k in 0 until n) { val left = k % 2 == 0; val y = 0.7f - (n - 1 - k) * 0.0f - k * 0.62f + (n - 1) * 0.31f
+                    items += Item(cube, floatArrayOf(0.85f, 0.24f, 0.08f), floatArrayOf(if (left) -0.35f else 0.35f, y, 0f), if (left) Color.rgb(54, 58, 72) else a1)
+                    items += Item(cube, floatArrayOf(0.08f, 0.08f, 0.08f), floatArrayOf(if (left) -1.1f else 1.1f, y - 0.2f, 0f), if (left) Color.rgb(54, 58, 72) else a1) }
+                render(c, items, cx, cy, s, 0.3f * sin(t * 0.6f), 0.1f)
+                val ly = 0.7f - (n - 1) * 0.62f + (n - 1) * 0.31f; val left = (n - 1) % 2 == 0
+                fill.shader = null; fill.color = Color.WHITE
+                for (d in 0..2) { val pp = project(floatArrayOf((if (left) -0.35f else 0.35f) - 0.3f + d * 0.3f, ly + 0.06f * sin(t * 8 - d), -0.1f), cx, cy, s, 0.3f * sin(t * 0.6f), 0.1f)
+                    c.drawCircle(pp[0], pp[1], pp[3] * 0.07f, fill) }
+            }
+            28 -> { // laptop with code typing on its screen
+                val yw = 0.45f * sin(t * 0.4f) + 0.2f; val pt = 0.3f
+                render(c, listOf(Item(cube, floatArrayOf(1.1f, 0.05f, 0.72f), floatArrayOf(0f, -0.6f, -0.2f), Color.rgb(170, 176, 188)),
+                    Item(cube, floatArrayOf(1.1f, 0.72f, 0.04f), floatArrayOf(0f, 0.15f, 0.52f), Color.rgb(36, 40, 52))), cx, cy, s, yw, pt)
+                fun scr(u: Float, v: Float) = project(floatArrayOf(-1.0f + 2f * u, 0.8f - 1.3f * v, 0.47f), cx, cy, s, yw, pt)
+                val shown = (lt * 7).toInt()
+                edge.strokeWidth = s * 0.05f; edge.strokeCap = Paint.Cap.ROUND
+                for (k in 0 until minOf(9, shown)) { val ind = listOf(0f, 0.08f, 0.16f, 0.16f, 0.08f, 0.16f, 0.24f, 0.08f, 0f)[k]
+                    val len = 0.25f + ((k * 37) % 50) / 100f
+                    val a = scr(0.08f + ind, 0.08f + k * 0.1f); val b = scr((0.08f + ind + len).coerceAtMost(0.92f), 0.08f + k * 0.1f)
+                    edge.color = listOf(a1, a2, Color.rgb(140, 230, 140), Color.WHITE)[k % 4]; c.drawLine(a[0], a[1], b[0], b[1], edge) }
+                edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            }
+            29 -> { // wireless signal: rings rippling out from a beacon, strength bars filling
+                glow(c, cx, cy, s * 1.4f, a1)
+                for (k in 0 until 3) { val f = ((t * 0.7f + k / 3f) % 1f)
+                    render(c, listOf(Item(ring, floatArrayOf(0.25f + f * 0.9f, 1f, 0.25f + f * 0.9f), floatArrayOf(0f, 0f, 0f), a1)), cx, cy, s, 0f, 1.15f, alpha = (255 * (1 - f)).toInt(), edges = false) }
+                render(c, listOf(Item(sphere, floatArrayOf(0.22f, 0.22f, 0.22f), floatArrayOf(0f, 0f, 0f), a2)), cx, cy, s, 0f, 0f, edges = false)
+                val bars = (1 + (t * 2).toInt() % 4)
+                render(c, (0 until 4).map { k -> Item(cube, floatArrayOf(0.09f, 0.1f + k * 0.1f, 0.09f), floatArrayOf(1.35f + k * 0.25f, -0.9f + 0.1f + k * 0.1f, 0f), if (k < bars) a2 else Color.rgb(60, 64, 78)) }, cx, cy, s, 0.3f, 0.2f)
+            }
+            30 -> { // blockchain: blocks linked in a chain, verified one after another
+                val items = ArrayList<Item>(); val n = 5
+                for (k in 0 until n) { val ok = lt * 1.5 > k
+                    items += Item(cube, floatArrayOf(0.25f, 0.25f, 0.25f), floatArrayOf(-1.6f + k * 0.8f, 0.08f * sin(t * 2 + k), 0f), if (ok) a2 else Color.rgb(64, 68, 84), spin = 0.3f * sin(t + k))
+                    if (k < n - 1) items += Item(cube, floatArrayOf(0.15f, 0.04f, 0.04f), floatArrayOf(-1.2f + k * 0.8f, 0f, 0f), Color.rgb(180, 186, 200)) }
+                glow(c, cx, cy, s * 1.6f, a2)
+                render(c, items, cx, cy, s, 0.4f + 0.15f * sin(t * 0.5f), 0.35f)
+            }
+            31 -> { // computer vision: an eye looking around, a scan line sweeping
+                glow(c, cx, cy, s * 1.6f, a1)
+                render(c, listOf(Item(sphere, floatArrayOf(0.95f, 0.95f, 0.95f), floatArrayOf(0f, 0f, 0f), Color.rgb(238, 240, 246))), cx, cy, s, t * 0.2f, 0.1f, edges = false)
+                val lx = 0.38f * sin(t * 1.1f); val ly = 0.18f * sin(t * 0.7f)
+                val pp = project(floatArrayOf(lx, ly, -0.9f), cx, cy, s, 0f, 0f)
+                fill.shader = RadialGradient(pp[0], pp[1], pp[3] * 0.42f, a1, shadeColor(a1, 0.4f), Shader.TileMode.CLAMP)
+                c.drawCircle(pp[0], pp[1], pp[3] * 0.4f, fill); fill.shader = null
+                fill.color = Color.rgb(8, 8, 12); c.drawCircle(pp[0], pp[1], pp[3] * 0.18f, fill)
+                fill.color = Color.WHITE; c.drawCircle(pp[0] - pp[3] * 0.1f, pp[1] - pp[3] * 0.1f, pp[3] * 0.06f, fill)
+                val sy = cy + s * 1.2f * sin(t * 1.4f)
+                edge.color = withA(a2, 200); edge.strokeWidth = s * 0.03f; c.drawLine(cx - s * 1.5f, sy, cx + s * 1.5f, sy, edge); edge.strokeWidth = 1.2f
+            }
+            32 -> { // VR headset turning
+                val yw = 0.7f * sin(t * 0.6f)
+                glow(c, cx, cy, s * 1.6f, a1)
+                render(c, listOf(Item(cube, floatArrayOf(0.95f, 0.45f, 0.42f), floatArrayOf(0f, 0f, 0f), Color.rgb(230, 232, 238)),
+                    Item(cube, floatArrayOf(0.9f, 0.38f, 0.04f), floatArrayOf(0f, 0f, -0.44f), Color.rgb(14, 16, 24)),
+                    Item(cube, floatArrayOf(0.7f, 0.06f, 0.035f), floatArrayOf(0f, 0.12f, -0.46f), withA(a1, 255)),
+                    Item(cube, floatArrayOf(0.05f, 0.12f, 0.6f), floatArrayOf(-0.98f, 0f, 0.5f), Color.rgb(60, 64, 76)),
+                    Item(cube, floatArrayOf(0.05f, 0.12f, 0.6f), floatArrayOf(0.98f, 0f, 0.5f), Color.rgb(60, 64, 76))), cx, cy, s, yw, 0.15f)
+            }
+            33 -> { // battery charging up
+                val level = ((lt / 2.0) % 1.0).toFloat()
+                val col = if (level > 0.6f) Color.rgb(46, 220, 120) else if (level > 0.3f) Color.rgb(255, 196, 60) else Color.rgb(255, 82, 82)
+                render(c, listOf(Item(coin, floatArrayOf(0.5f, (0.95f * level).coerceAtLeast(0.03f), 0.5f), floatArrayOf(0f, -0.95f + 0.95f * level, 0f), col)), cx, cy, s, t * 0.4f, 0.25f, edges = false)
+                render(c, listOf(Item(coin, floatArrayOf(0.56f, 1.0f, 0.56f), floatArrayOf(0f, 0f, 0f), Color.rgb(150, 170, 200)),
+                    Item(coin, floatArrayOf(0.2f, 0.08f, 0.2f), floatArrayOf(0f, 1.06f, 0f), Color.rgb(170, 176, 188))), cx, cy, s, t * 0.4f, 0.25f, alpha = 90, edges = false)
+                path.reset(); val bx = cx; val by = cy
+                path.moveTo(bx + s * 0.1f, by - s * 0.5f); path.lineTo(bx - s * 0.2f, by + s * 0.05f); path.lineTo(bx + s * 0.02f, by + s * 0.05f)
+                path.lineTo(bx - s * 0.1f, by + s * 0.5f); path.lineTo(bx + s * 0.22f, by - s * 0.08f); path.lineTo(bx, by - s * 0.08f); path.close()
+                fill.shader = null; fill.color = Color.WHITE; c.drawPath(path, fill)
+            }
+            34 -> { // search: a magnifier sweeping over a row of pages
+                val mx = 1.1f * sin(t * 0.9f)
+                render(c, (0 until 5).map { k -> Item(cube, floatArrayOf(0.22f, 0.3f, 0.02f), floatArrayOf(-1.2f + k * 0.6f, -0.4f, 0.2f), if (kotlin.math.abs(-1.2f + k * 0.6f - mx) < 0.3f) a2 else Color.rgb(220, 224, 232)) }, cx, cy, s, 0f, 0.1f)
+                val lc = project(floatArrayOf(mx, -0.3f, -0.4f), cx, cy, s, 0f, 0f)
+                fill.shader = null; fill.color = Color.argb(60, 200, 230, 255); c.drawCircle(lc[0], lc[1], lc[3] * 0.62f, fill)
+                render(c, listOf(Item(lens, floatArrayOf(0.88f, 0.88f, 0.88f), floatArrayOf(0f, 0f, 0f), a1)), lc[0], lc[1], lc[3], 0f, 1.5f, edges = false)
+                edge.color = shadeColor(a1, 0.7f); edge.strokeWidth = s * 0.14f; edge.strokeCap = Paint.Cap.ROUND
+                c.drawLine(lc[0] + lc[3] * 0.5f, lc[1] + lc[3] * 0.5f, lc[0] + lc[3] * 1.05f, lc[1] + lc[3] * 1.05f, edge)
+                edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            }
+            35 -> { // gears turning together (process, workflow)
+                glow(c, cx, cy, s * 1.6f, a1)
+                gear(c, cx - s * 0.62f, cy + s * 0.1f, s * 0.75f, 12, t * 1.0f, a1)
+                gear(c, cx + s * 0.62f, cy - s * 0.45f, s * 0.52f, 8, -t * 1.5f + 0.2f, a2)
+                gear(c, cx + s * 0.7f, cy + s * 0.75f, s * 0.42f, 7, -t * 1.75f, shadeColor(a1, 0.75f))
+            }
+            36 -> { // quantum: a Bloch sphere with its state arrow precessing
+                glow(c, cx, cy, s * 1.6f, a1)
+                render(c, listOf(Item(sphere, floatArrayOf(1f, 1f, 1f), floatArrayOf(0f, 0f, 0f), shadeColor(a1, 0.5f))), cx, cy, s, t * 0.3f, 0.3f, alpha = 70)
+                render(c, listOf(Item(ring, floatArrayOf(0.58f, 1f, 0.58f), floatArrayOf(0f, 0f, 0f), a2)), cx, cy, s, t * 0.3f, 0.3f, edges = false)
+                val o = project(floatArrayOf(0f, 0f, 0f), cx, cy, s, t * 0.3f, 0.3f)
+                for (ax in listOf(floatArrayOf(0f, 1.2f, 0f), floatArrayOf(0f, -1.2f, 0f))) { val q = project(ax, cx, cy, s, t * 0.3f, 0.3f)
+                    edge.color = Color.argb(140, 255, 255, 255); edge.strokeWidth = 2f; c.drawLine(o[0], o[1], q[0], q[1], edge) }
+                val th = 0.8f + 0.3f * sin(t * 0.7f); val ph = t * 1.6f
+                val tip = project(floatArrayOf(sin(th) * cos(ph), cos(th), sin(th) * sin(ph)), cx, cy, s, t * 0.3f, 0.3f)
+                edge.color = Color.WHITE; edge.strokeWidth = s * 0.04f; c.drawLine(o[0], o[1], tip[0], tip[1], edge); edge.strokeWidth = 1.2f
+                fill.shader = null; fill.color = a2; c.drawCircle(tip[0], tip[1], s * 0.09f, fill)
+            }
+            37 -> { // data stream: digits flowing in perspective into a glowing core
+                textPaint.shader = null; textPaint.style = Paint.Style.FILL
+                for (k in 0 until 40) { val ang = k * 2.39996f; val f = ((t * 0.5f + (k * 0.6180339f) % 1f) % 1f)
+                    val r = 2.2f * (1 - f)
+                    val pp = project(floatArrayOf(r * cos(ang), r * sin(ang) * 0.6f, r * sin(ang) * 0.5f), cx, cy, s, 0f, 0f)
+                    textPaint.textSize = pp[3] * 0.32f; textPaint.color = withA(if (k % 3 == 0) a2 else a1, (60 + 195 * f).toInt())
+                    c.drawText(if ((k + (t * 3).toInt()) % 2 == 0) "1" else "0", pp[0], pp[1], textPaint) }
+                glow(c, cx, cy, s * 1.2f, a1)
+                render(c, listOf(Item(cube, floatArrayOf(0.35f, 0.35f, 0.35f), floatArrayOf(0f, 0f, 0f), a1, spin = t * 1.5f)), cx, cy, s, 0.6f, 0.5f)
+            }
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -483,6 +676,23 @@ class Scene3D {
         c.restore()
     }
 
+    private fun withA(c: Int, a: Int) = Color.argb(a.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
+
+    /** An extruded 3D gear (teeth, hub hole, thickness from stacked shaded layers), turned by [angle]. */
+    private fun gear(c: Canvas, x: Float, y: Float, r: Float, teeth: Int, angle: Float, col: Int) {
+        path.reset()
+        val n = teeth * 4
+        for (i in 0..n) { val a = angle + i * 2 * PI.toFloat() / n; val rr = if ((i / 2) % 2 == 0) r else r * 0.8f
+            if (i == 0) path.moveTo(x + rr * cos(a), y + rr * sin(a)) else path.lineTo(x + rr * cos(a), y + rr * sin(a)) }
+        path.close()
+        path.addCircle(x, y, r * 0.28f, Path.Direction.CCW)
+        path.fillType = Path.FillType.EVEN_ODD
+        fill.shader = null
+        for (k in 8 downTo 1) { fill.color = shadeColor(col, 0.35f + 0.04f * (8 - k)); c.save(); c.translate(k * r * 0.025f, k * r * 0.02f); c.drawPath(path, fill); c.restore() }
+        fill.shader = LinearGradient(x - r, y - r, x + r, y + r, Color.WHITE, col, Shader.TileMode.CLAMP); c.drawPath(path, fill); fill.shader = null
+        path.fillType = Path.FillType.WINDING
+    }
+
     private fun glow(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
         fill.shader = RadialGradient(x, y, r, Color.argb(70, Color.red(color), Color.green(color), Color.blue(color)), 0, Shader.TileMode.CLAMP)
         c.drawCircle(x, y, r, fill); fill.shader = null
@@ -492,10 +702,28 @@ class Scene3D {
     companion object {
         /** The 3D shots, one per scene; names for the log and tests. */
         val SHOTS = listOf("globe", "network", "coins", "helix", "bars", "blocks", "torus", "crystal", "orbit-cubes", "gyroscope", "3d-word",
-            "logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales")
+            "logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales",
+            "neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye",
+            "vr-headset", "battery", "search", "gears", "quantum", "data-stream")
 
         /** What each shot shows, matched against the scene's own words (spoken line, on-screen text, highlight, picture search). */
         private val TOPICS: List<Pair<Int, Regex>> = listOf(
+            22 to "neural|neural networks?|deep learning|training|trained|learns|machine learning|llms?|gpt|parameters|weights|models?",
+            23 to "chips?|gpus?|nvidia|processors?|semiconductors?|silicon|compute|tsmc|hardware",
+            24 to "servers?|data cent(?:er|re)s?|datacenters?|infrastructure|server farm",
+            25 to "cloud|clouds|upload|uploaded|uploads|backup|icloud|saas",
+            26 to "robots?|robotic|robotics|humanoids?|automation|automated|machines?",
+            27 to "chat|chats|chatbots?|chatgpt|assistants?|conversations?|prompts?|replied|messages?",
+            28 to "code|coding|coder|developers?|programmers?|software|programs?|programming|github|laptops?|computers?",
+            29 to "wi-?fi|5g|signal|wireless|bluetooth|broadband|connection|connections|connectivity",
+            30 to "blockchain|crypto|cryptocurrency|bitcoin|ethereum|tokens?|nfts?|ledger",
+            31 to "vision|cameras?|surveillance|tracking|tracked|facial|recognition|watching|scans?|scanned",
+            32 to "vr|virtual reality|metaverse|headsets?|augmented reality|vision pro|quest",
+            33 to "battery|batteries|charging|charge|power|energy|electricity|evs?|electric cars?",
+            34 to "search|searches|searching|search engines?|google search|seo",
+            35 to "process|processes|workflow|workflows|efficiency|productivity|mechanism|engine|engines",
+            36 to "quantum|qubits?",
+            37 to "data|datasets?|information|bytes|terabytes|gigabytes|streams?|streaming|downloads?|binary",
             2 to "money|price|prices|cost|costs|pay|paid|pays|paying|dollars?|cash|salary|bank|revenue|profit|income|earn|earned|fee|fees|budget|tax|\\$",
             3 to "dna|genes?|genetic|cells?|health|body|medicine|medical|disease|virus|vaccine|doctor|biology",
             12 to "phones?|smartphones?|iphone|apps?|mobile|screen|screens|texting|notification|tiktok|instagram|whatsapp|social media",
@@ -508,7 +736,7 @@ class Scene3D {
             19 to "company|companies|business|businesses|city|cities|factory|office|headquarters|industry|market|corporation|startup|brand|stores?",
             20 to "idea|ideas|invent|invented|invention|innovation|discovery|discovered|solution|genius|breakthrough|creative|smart move",
             0 to "world|global|globally|countries|country|planet|earth|worldwide|international|internet",
-            1 to "ai|artificial intelligence|data|network|model|models|agents?|cloud|servers?|computers?|chips?|robots?|algorithm|online|software|digital",
+            1 to "network|networks|internet|web|online|digital|agents?",
             7 to "diamonds?|gems?|crystal|rare|luxury|precious",
             6 to "loop|cycle|cycles|ring|circle|repeat",
             9 to "balance|balanced|stable|stability|physics|spin",
@@ -525,6 +753,23 @@ class Scene3D {
          * words name (money -> coins, phone -> phone, users -> people, growth -> trend up...), and otherwise the
          * scene's own key word in 3D. Never the same subject shot twice in a row (the key word in 3D instead).
          */
+        /** The AI family: a scene that only says "AI" gets one of these, a different one each time. */
+        val AI_FAMILY = listOf(22, 27, 26, 23, 37, 1, 24, 25)
+        private val AI_WORD = Regex("(?<![\\p{L}\\p{N}])(ai|a\\.i\\.|artificial intelligence|algorithms?|intelligent)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+
+        /**
+         * 3.21: like [pick], but across a whole video: each scene takes the most relevant shot NOT used yet in this
+         * video (so every scene looks different), and plain "AI" lines rotate through the AI family from a
+         * per-video starting point ([seed]).
+         */
+        fun pickFresh(type: String, words: String, index: Int, previous: Int, used: Set<Int>, seed: Int, hasLogo: Boolean = false, judge: Boolean = false): Int {
+            val base = pick(type, words, index, previous, hasLogo, judge)
+            if (base in setOf(11, 21, 4) || (base == 10 && type in setOf("stat", "question", "hook") && !AI_WORD.containsMatchIn(words))) return base
+            val ai = if (AI_WORD.containsMatchIn(words)) List(AI_FAMILY.size) { AI_FAMILY[(Math.floorMod(seed, AI_FAMILY.size) + index + it) % AI_FAMILY.size] } else emptyList()
+            val candidates = (matches(words) + ai).distinct()
+            return candidates.firstOrNull { it !in used && it != previous } ?: candidates.firstOrNull { it != previous } ?: base
+        }
+
         fun pick(type: String, words: String, index: Int, previous: Int, hasLogo: Boolean = false, judge: Boolean = false): Int {
             val wanted = when {
                 judge -> 21 // the A/B poll and the verdict: the viewer weighs both sides

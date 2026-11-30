@@ -67,6 +67,10 @@ class Jobs(private val context: Context, private val store: ProjectStore, privat
                 var msg = if (stopped) null else (t.message ?: t.toString())
                 if (guard) runCatching { BackgroundJob.cancel(context, projectId, BackgroundJob.KIND_SCRIPT) }
                 // Never stuck: when every free model is used up, the script is written again by itself after the reset.
+                if (!stopped && t is com.videostudio.app.voice.NoNaturalVoice) {
+                    val at = BackgroundJob.scheduleVideo(context, projectId)
+                    msg += " (Retry at ${BackgroundJob.localTime(at)}, your time.)"
+                }
                 if (!stopped && t is GeminiQuotaError && kind == "script") {
                     val at = BackgroundJob.scheduleScript(context, projectId)
                     msg += " Video Studio will write it again by itself at ${BackgroundJob.localTime(at)} (your time), even if the app is closed."

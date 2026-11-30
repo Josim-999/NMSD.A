@@ -61,11 +61,14 @@ class ScenePainter(
     /** The 3D shot of every scene, chosen by its type and words, never the same twice in a row. */
     private val shots: IntArray = IntArray(scenes.size).also { arr ->
         var prev = -1
+        val used = HashSet<Int>()
+        val seed = scenes.joinToString { it.say }.hashCode()
         scenes.forEachIndexed { i, sc ->
             // 3.20: the 3D follows what the scene says (its voice line, text, highlight and picture search) and its real logo.
-            arr[i] = Scene3D.pick(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, hasLogo = logos[i] != null,
+            // 3.21: and every scene gets a relevant shot not used yet in this video.
+            arr[i] = Scene3D.pickFresh(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, used, seed, hasLogo = logos[i] != null,
                 judge = sc.items.size >= 2 && sc.type.lowercase(Locale.ROOT) in setOf("question", "outro"))
-            prev = arr[i]
+            prev = arr[i]; used += arr[i]
         }
     }
     private val motion: MotionPlan = motionPlan ?: MotionPlan(scenes.joinToString { it.say }.hashCode(), scenes.map { it.type.lowercase(Locale.ROOT) }, look)

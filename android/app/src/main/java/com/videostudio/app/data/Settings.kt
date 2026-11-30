@@ -202,7 +202,11 @@ class Settings(context: Context) {
 
     /** Expressive Gemini voice (falls back to the Microsoft voice). */
     var expressiveVoice: Boolean
-        get() = p.getBoolean("expressive_voice", false)
+        get() {
+            // 3.21: the owner wants only natural human voices, so the natural Gemini voice is on for everyone once.
+            if (!p.getBoolean("natural_voice_v321", false)) p.edit().putBoolean("expressive_voice", true).putBoolean("natural_voice_v321", true).apply()
+            return p.getBoolean("expressive_voice", true)
+        }
         set(v) = p.edit().putBoolean("expressive_voice", v).apply()
 
     var expressiveVoiceName: String

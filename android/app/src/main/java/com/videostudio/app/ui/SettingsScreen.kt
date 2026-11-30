@@ -267,11 +267,11 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 var sfx by remember { mutableStateOf(s.soundEffects) }
                 ToggleRow("Sound effects", "A light whoosh on every scene change.", sfx) { sfx = it; s.soundEffects = it }
                 var ev by remember { mutableStateOf(s.expressiveVoice) }
-                ToggleRow("Expressive voice (Gemini)", "A livelier narrator with natural emphasis, using your free Gemini voice quota. Falls back to the Microsoft voice when the quota is used up.", ev) { ev = it; s.expressiveVoice = it }
+                ToggleRow("Natural human voice (Gemini)", "A real-sounding narrator from Gemini's voice library (on by default). If Gemini cannot answer, Microsoft's most natural voice is used. A robotic phone voice is never used.", ev) { ev = it; s.expressiveVoice = it }
                 if (ev) {
                     var vn by remember { mutableStateOf(s.expressiveVoiceName) }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (v in com.videostudio.app.voice.GeminiTts.VOICES) FilterChip(selected = vn == v, onClick = { vn = v; s.expressiveVoiceName = v }, label = { Text(v, fontSize = 12.sp) })
+                        for (v in com.videostudio.app.voice.GeminiTts.VOICES) FilterChip(selected = vn == v, onClick = { vn = v; s.expressiveVoiceName = v }, label = { Text(com.videostudio.app.voice.GeminiTts.label(v), fontSize = 12.sp) })
                     }
                 }
                 var st by remember { mutableStateOf(s.stutter12) }

@@ -291,4 +291,17 @@ class FeatureGuardTest {
         assertEquals("no subject named: the key word in 3D, never filler", "3d-word", shots[com.videostudio.app.render.Scene3D.pick("statement", "Nobody expected this", 2, -1)])
         assertTrue(File("../../CLAUDE.md").readText().contains("3D must match what the scene says"))
     }
+
+    @Test fun naturalVoicesAndAi3dLibrary() {
+        // 3.21, owner: only natural human voices (never robotic), and AI/digital 3D, always different and relevant.
+        assertEquals("gemini-3.8-flash-tts", com.videostudio.app.voice.GeminiTts.MODELS.first())
+        assertTrue("natural Gemini voice on by default", settings.expressiveVoice)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("never the phone's robotic voice", !pipeline.contains("DeviceTts.speak(") && pipeline.contains("throw NoNaturalVoice("))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("KIND_VIDEO -> {"))
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye", "vr-headset", "battery", "search", "gears", "quantum", "data-stream")) assertTrue(n, n in shots)
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.pickFresh("))
+        assertTrue(File("../../CLAUDE.md").readText().contains("Only natural human voices"))
+    }
 }

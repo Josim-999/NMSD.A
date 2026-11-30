@@ -41,7 +41,7 @@ class V320Test {
             "The company opened a new office in the city" to "skyline",
             "It was a genius idea" to "lightbulb",
             "SpaceX will launch the rocket" to "rocket",
-            "The AI model runs on a server" to "network",
+            "The internet and every online network" to "network",
             "Across the world, every country" to "globe",
         )
         for ((words, shot) in cases) assertEquals(words, shot, Scene3D.SHOTS[Scene3D.pick("statement", words, 3, -1)])

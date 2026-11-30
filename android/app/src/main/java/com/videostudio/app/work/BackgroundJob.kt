@@ -49,6 +49,12 @@ class BackgroundJob : android.app.job.JobService() {
                             pipeline.writeScript(p)
                             notify(this, id, "Script ready: ${p.displayTitle()}", "Open it to make the video.")
                         }
+                        KIND_VIDEO -> {
+                            // 3.21: no natural voice could be reached last time; record and make the video now.
+                            if (app.jobs.isRunning(id)) { jobFinished(params, false); return@thread }
+                            pipeline.render(p)
+                            notify(this, id, "Video ready: ${p.displayTitle()}", "Recorded with a natural voice.")
+                        }
                         KIND_UPLOAD -> {
                             pipeline.uploadScheduled(p)
                             notify(this, id, "Scheduled on YouTube: ${p.displayTitle()}", "It goes public at the time you chose.")
@@ -56,6 +62,8 @@ class BackgroundJob : android.app.job.JobService() {
                     }
                 } catch (e: GeminiQuotaError) {
                     reschedule = tries < 3
+                } catch (e: com.videostudio.app.voice.NoNaturalVoice) {
+                    reschedule = tries < 6
                 } catch (e: Exception) {
                     // A network drop during an upload: try again later (Android waits for a connection).
                     reschedule = kind == KIND_UPLOAD && tries < 5
@@ -63,7 +71,11 @@ class BackgroundJob : android.app.job.JobService() {
                 }
             }
             if (reschedule && p != null) {
-                if (kind == KIND_SCRIPT) scheduleScript(this, id, tries + 1) else scheduleUpload(this, id, tries + 1)
+                when (kind) {
+                    KIND_SCRIPT -> scheduleScript(this, id, tries + 1)
+                    KIND_VIDEO -> scheduleVideo(this, id, tries + 1)
+                    else -> scheduleUpload(this, id, tries + 1)
+                }
             }
             jobFinished(params, false)
         }
@@ -78,6 +90,7 @@ class BackgroundJob : android.app.job.JobService() {
         const val EXTRA_TRIES = "tries"
         const val KIND_SCRIPT = "script"
         const val KIND_UPLOAD = "upload"
+        const val KIND_VIDEO = "video"
         private const val CHANNEL = "background"
 
         private fun jobId(id: String, kind: String) = (kind + id).hashCode() and 0x3fffffff
@@ -109,6 +122,13 @@ class BackgroundJob : android.app.job.JobService() {
          */
         fun scheduleResume(context: Context, id: String) = schedule(context, id, KIND_SCRIPT, 0, RESUME_AFTER_MS)
         const val RESUME_AFTER_MS = 90_000L
+
+        /** 3.21: makes the video again (natural voice) after 5, 10, 20... minutes, once there is a connection. */
+        fun scheduleVideo(context: Context, id: String, tries: Int = 0): Long {
+            val wait = 5 * 60_000L * (1L shl tries.coerceAtMost(4))
+            schedule(context, id, KIND_VIDEO, tries, wait)
+            return System.currentTimeMillis() + wait
+        }
 
         /** Uploads as soon as there is a connection (after a back-off when it is a retry). */
         fun scheduleUpload(context: Context, id: String, tries: Int = 0) =

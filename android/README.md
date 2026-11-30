@@ -238,6 +238,16 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.21: natural human voices only, and a 3D library for AI and digital topics
+
+- **Voice:** only natural, human-sounding narrators.
+  - The Gemini voice is on by default and uses Google's newest voice model, gemini-3.8-flash-tts (tested live on the owner's key).
+  - The style ("warm storyteller talking to one friend") is sent separately, so the script is read word for word.
+  - There are 22 narrator voices from Gemini's voice library (storytellers, podcasters, radio hosts).
+  - Next come Microsoft's most natural Multilingual voices.
+  - The phone's robotic voice is never used: if no natural voice answers, the video is recorded again by itself a few minutes later, even with the app closed.
+- **3D:** 16 new AI and digital animations: neural network, AI chip, server racks, cloud, robot, chat bubbles, laptop with code, signal, blockchain, vision eye, VR headset, battery, search, gears, quantum sphere, and a data stream. Each comes from the scene's own words. Lines that just say "AI" rotate through the AI family, and every scene gets a relevant 3D shot not used yet in that video.
+
 ## 3.20: exact half/half split, and only relevant 3D
 
 - **Layout:** the top half (0–960 px) holds the scene at full size and full width (pictures, text, motion graphics). The bottom half (960–1920) is a 3D stage, centred clear of YouTube's title and buttons. Captions sit on the seam.

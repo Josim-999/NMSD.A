@@ -51,6 +51,7 @@ import com.videostudio.app.voice.DeviceTts
 import com.videostudio.app.voice.EdgeTts
 import com.videostudio.app.voice.Speech
 import com.videostudio.app.voice.GeminiTts
+import com.videostudio.app.voice.NoNaturalVoice
 import com.videostudio.app.voice.VoiceResult
 import com.videostudio.app.voice.Voices
 import com.videostudio.app.voice.Word
@@ -583,18 +584,30 @@ class Pipeline(
             log("Voice: expressive Gemini voice (${settings.expressiveVoiceName})…")
             GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
         }.onFailure { log("The expressive voice is not available right now (${it.message?.take(80)}); using the Microsoft voice.") }.getOrNull() else null
-        val voice: VoiceResult = expressive ?: try {
-            log("Voice: ${Voices.find(p.voice).label} (Microsoft online voice)…")
-            val first = EdgeTts.speak(script, p.voice, settings.voiceRate, File(dir, "voice.mp3"))
-            // Fit the chosen length (60 s by default): re-record slightly slower or faster, at most 12%.
-            val fit = fitRate(settings.voiceRate, first.seconds)
-            if (fit != null) {
-                log(String.format("Voice is %.0f s; re-recording at %s to land in 50-60 s.", first.seconds, fit))
-                runCatching { EdgeTts.speak(script, p.voice, fit, File(dir, "voice.mp3")) }.getOrDefault(first)
-            } else first
-        } catch (e: Exception) {
-            log("The Microsoft voice failed (${e.message}). Using the phone's own voice instead.")
-            DeviceTts.speak(context, script, Voices.find(p.voice).locale, Voices.rateFactor(settings.voiceRate), File(dir, "voice.wav"))
+        // 3.21, owner's rule: only natural human voices in videos. Gemini's natural narrator first, then Microsoft's most
+        // human voices (Multilingual neural first), each tried twice. The phone's built-in (robotic) voice is never used:
+        // if no natural voice answers, the video is recorded again by itself in a few minutes.
+        val voice: VoiceResult = expressive ?: run {
+            var lastErr = ""
+            for (attempt in 0..1) for (id in Voices.natural(p.voice)) {
+                if (cancelled()) throw IllegalStateException("Stopped")
+                try {
+                    log("Voice: ${Voices.find(p.voice).label} (Microsoft natural voice ${id.removePrefix("en-US-")})…")
+                    val first = EdgeTts.speak(script, id, settings.voiceRate, File(dir, "voice.mp3"))
+                    // Fit the chosen length (60 s by default): re-record slightly slower or faster, at most 12%.
+                    val fit = fitRate(settings.voiceRate, first.seconds)
+                    return@run if (fit != null) {
+                        log(String.format("Voice is %.0f s; re-recording at %s to land in 50-60 s.", first.seconds, fit))
+                        runCatching { EdgeTts.speak(script, id, fit, File(dir, "voice.mp3")) }.getOrDefault(first)
+                    } else first
+                } catch (e: Exception) { lastErr = e.message?.take(80) ?: e.toString() }
+                if (attempt == 1) Thread.sleep(3000)
+            }
+            if (settings.geminiKey.isNotBlank()) runCatching {
+                log("Trying the natural Gemini voice once more…")
+                return@run GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
+            }
+            throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). Video Studio never uses a robotic voice, so it will record this video again by itself in a few minutes.")
         }
         p.voiceUsed = voice.voice
         File(dir, "words.json").writeText(

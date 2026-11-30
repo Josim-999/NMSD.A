@@ -32,7 +32,8 @@ class V315Test {
         assertEquals(4, Scene3D.pick("chart", "", 3, -1))
         assertEquals(5, Scene3D.pick("list", "", 3, -1))
         assertEquals(2, Scene3D.pick("statement", "You pay 20 dollars a month for it", 3, -1))
-        assertEquals(1, Scene3D.pick("statement", "The AI model runs on a server", 3, -1))
+        assertTrue("3.21: AI lines get a specific AI shot", Scene3D.SHOTS[Scene3D.pick("statement", "The AI model runs on a server", 3, -1)] in setOf("neural-net", "server-racks"))
+        assertEquals(1, Scene3D.pick("statement", "Everything moved online to the internet", 3, -1))
         var prev = -1
         for (w in listOf("You pay more", "Prices went up again", "The bank charged a fee")) { val k = Scene3D.pick("statement", w, 0, prev); assertTrue("3.20: a subject shot never repeats back to back", k != prev || k == 10); prev = k }
     }
