@@ -260,4 +260,13 @@ class FeatureGuardTest {
         assertTrue("mid-video judge poll", painter.contains("You be the judge"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("Questions that pull comments"))
     }
+
+    @Test fun audienceIsJudgeInEveryVideo() {
+        // 3.17: owner: "Make audience as judge". Poll + verdict guaranteed, never an invented claim.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("JudgeMode.ensure(p)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/ContentGate.kt").readText().contains("out += JudgeMode.advice(p)"))
+        val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(prompts.contains("REQUIRED in every video: make the viewer the JUDGE") && prompts.contains("like a fair trial"))
+    }
 }

@@ -145,11 +145,12 @@ Real pictures are found automatically: use "photo" for 3 to 5 scenes that show t
 STORY, JUDGE AND VALUE (what makes viewers stay and comment):
 - ONE video = ONE story. Follow one real case, person, company or event from the first line to the last; every scene moves that same story forward. Never a list of unrelated facts, never two stories.
 - Story arc: the hook drops the viewer into the moment -> who is involved and what is at stake -> the twist or conflict -> the evidence -> the outcome -> what it means for the viewer.
-- Make the viewer the JUDGE: around the middle (40-60% of the way in), one "question" scene puts the dilemma to them fairly in one line ("Was that smart, or reckless?") with "items" holding the two opposite answers (shown as an A/B poll); then the strongest point for each side and the evidence. Never tell them what to think about the open question.
+- REQUIRED in every video: make the viewer the JUDGE. Around the middle (40-60% of the way in), one "question" scene puts the dilemma to them fairly in one line ("Was that smart, or reckless?") with "items" holding the two opposite answers (shown as an A/B poll); then the strongest point for each side and the evidence. Never tell them what to think about the open question.
 - Questions that pull comments: the hook opens a question the viewer cannot answer yet; a re-hook question about every 12 s ("So why did nobody stop it?"); the judge poll in the middle; the verdict at the end. Every question is specific to THIS story (never "What do you think?").
 - Hook craft: the first 5 words carry the shock (a number, a named person or brand, a contradiction, or the viewer's own stakes); the hook's on-screen text is 2-4 words that are NOT the same as the spoken line; scene 2 says within 3 seconds what the viewer gets by staying.
 - Real value: the payoff gives ONE concrete thing the viewer can use or check today (a step, a number to watch, a question to ask).
-- The verdict: "verdict" holds the closing question and two short, opposite answers, so viewers comment A or B. The outro's on-screen text is that question.
+- Present the case like a fair trial: the strongest evidence for side A, then for side B, each with a real, sourced fact; the viewer weighs it, the video never gives the verdict.
+- REQUIRED, the verdict: "verdict" holds the closing question and two short, opposite answers, so viewers comment A or B. The outro's on-screen text is that question.
 
 ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script that breaks one is rejected):
 - Stay on the exact topic in EVERY scene. Never drift to another company, product or subject unless that one sentence directly explains the topic. The ending is about the topic too.

@@ -238,6 +238,11 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.17: the audience is the judge in every video
+
+- The script must make the viewer the judge. It presents the case like a fair trial (the evidence for A, then for B) and never gives the verdict itself.
+- There's a guaranteed "You be the judge" A/B poll in the middle and an A/B verdict at the end ("Comment A or B 👇"). If the AI forgets one, the app builds it from the script's own question ("Smart move or big mistake?" becomes A Smart move / B Big mistake, otherwise Yes / No). Nothing is invented.
+
 ## 3.16: fast scripts, 3D in every video, judge poll
 
 - **Script speed:** newer Gemini models think at "high" by default, which made every step slow. Research and checks now think "low" (Google Search does the work) and the writer thinks "medium". The editor runs once, only when the draft has a real problem, and there's at most one fix round. The log shows the time each step took.

@@ -59,6 +59,7 @@ object ContentGate {
         val hits = topicHits(p)
         if (hits < kotlin.math.ceil(p.scenes.size * 0.3)) out += "Bring the topic (${st.take(3).joinToString("/")}) into more scenes: only $hits of ${p.scenes.size} mention it."
         if (p.scenes.drop(p.scenes.size * 2 / 3).none { mentions(it, st) }) out += "Bring the ending back to the topic (${st.take(3).joinToString("/")})."
+        out += JudgeMode.advice(p)
         return out
     }
 

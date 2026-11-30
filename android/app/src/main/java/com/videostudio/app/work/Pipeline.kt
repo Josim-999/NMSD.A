@@ -7,6 +7,7 @@ import com.videostudio.app.ai.VisionCheck
 import com.videostudio.app.ai.ScriptStudio
 import com.videostudio.app.ai.GeminiStudio
 import com.videostudio.app.ai.ContentGate
+import com.videostudio.app.ai.JudgeMode
 import com.videostudio.app.ai.BackupAi
 import com.videostudio.app.ai.BuiltInWriter
 import com.videostudio.app.ai.ScriptCheck
@@ -387,6 +388,8 @@ class Pipeline(
         p.ytTitle = p.titleOptions.firstOrNull() ?: p.title
         p.description = publish?.optString("description") ?: ""
         p.hashtags = strings(publish?.optJSONArray("hashtags")).map { it.removePrefix("#").replace(" ", "") }
+        // 3.17: the audience is the judge in every video (mid-video A/B poll + A/B verdict), even when the AI forgot one.
+        JudgeMode.ensure(p).takeIf { it.isNotEmpty() }?.let { log("Viewer as judge: added the ${it.joinToString(" and ")} from the script's own question.") }
     }
 
     fun render(p: Project) {
