@@ -238,6 +238,17 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.18: scripts in about 40 seconds
+
+These numbers were measured on the owner's paid Gemini key with the app's real prompts (gemini-3.8-flash):
+
+| Step | Default thinking | "medium" | "low" |
+|---|---|---|---|
+| Research + Google Search | 90 s | – | 19 s |
+| Script | 34 s | 61 s | 17 s |
+
+The quality at "low" was the same: one story, the judge question, sourced numbers, and the loop ending. So every step now uses "low". Pro models answer in 39–46 s and stay a backup only.
+
 ## 3.17: the audience is the judge in every video
 
 - The script must make the viewer the judge. It presents the case like a fair trial (the evidence for A, then for B) and never gives the verdict itself.

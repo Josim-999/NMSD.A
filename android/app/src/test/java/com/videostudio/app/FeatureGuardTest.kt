@@ -249,7 +249,7 @@ class FeatureGuardTest {
     @Test fun fastScriptsAnd3dEveryVideo() {
         // 3.16: the owner said scripts were still slow and no 3D appeared. Thinking levels, one editor pass, 3D on by default.
         val studio = File("src/main/java/com/videostudio/app/ai/GeminiStudio.kt").readText()
-        assertTrue(studio.contains("thinking = \"low\"") && studio.contains("thinking = \"medium\""))
+        assertTrue("3.18: every step thinks \"low\" (measured fastest, same quality)", studio.contains("thinking = \"low\"") && !studio.contains("thinking = \"high\""))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("fun thinkingConfig("))
         val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
         assertTrue("advice alone never costs an editor round", pipeline.contains("val needsEdit = check.score < 80 || hard.isNotEmpty()"))

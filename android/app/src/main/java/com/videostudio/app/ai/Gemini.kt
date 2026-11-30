@@ -262,7 +262,9 @@ class Gemini(
          */
         /**
          * Speed (3.16): Gemini 3 and newer think at "high" by default, which made every script step slow. Research and
-         * checks use "low" (Google Search does the work), the writer "medium". Gemini 2.5 takes a token budget instead.
+         * checks use "low" (Google Search does the work). 3.18, measured on the owner's paid key with the
+         * app's real prompts (gemini-3.8-flash): research 90 s at the default vs 19 s at "low"; script 34 s default,
+         * 61 s "medium", 17 s "low" with the same quality, so every step uses "low". Gemini 2.5 takes a token budget instead.
          */
         fun thinkingConfig(model: String, level: String?): JSONObject? {
             if (level == null) return null

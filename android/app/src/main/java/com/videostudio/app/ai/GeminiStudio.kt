@@ -34,7 +34,7 @@ class GeminiStudio(
 
     override fun write(scriptPrompt: String, today: LocalDate): ClaudeStudio.Reply {
         notice("Writing the draft with $name…")
-        return run(ClaudeStudio.WRITER_SYSTEM, "Today is $today.\n\n$scriptPrompt\n\n${ClaudeStudio.WRITER_ADDENDUM}", json = true, search = false, temperature = 0.75, thinking = "medium")
+        return run(ClaudeStudio.WRITER_SYSTEM, "Today is $today.\n\n$scriptPrompt\n\n${ClaudeStudio.WRITER_ADDENDUM}", json = true, search = false, temperature = 0.75, thinking = "low")
     }
 
     override fun edit(draftJson: String, factSheet: String, issues: List<String>, words: IntRange, today: LocalDate): ClaudeStudio.Reply {

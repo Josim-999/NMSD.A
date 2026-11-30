@@ -340,7 +340,7 @@ class Pipeline(
             try {
                 val g = Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels,
                     maxWaitMs = if (usable.isNotEmpty()) 0 else 65_000)
-                return g.generate(prompt, settings.researchModel, json = true, fallbacks = listOf(settings.scriptModel), thinking = "medium")
+                return g.generate(prompt, settings.researchModel, json = true, fallbacks = listOf(settings.scriptModel), thinking = "low")
             } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Gemini could not write it (${e.message?.take(60)}); switching to the next AI…") }
             if (quota != null) log("Gemini is out of quota; switching to the next AI…")
         }
