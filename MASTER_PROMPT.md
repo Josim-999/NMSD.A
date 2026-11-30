@@ -1,0 +1,99 @@
+# Video Studio: master prompt (state at version 3.18)
+
+The full app (every feature up to 3.18) lives in this repository:
+**github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
+A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
+tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
+
+## Before you start a new session
+
+1. Open Claude Code on the web (claude.ai/code) with the repository **Josim-999/NMSD.A**.
+2. Keep your two signing files somewhere safe: `videostudio-release.jks` and `signing-info.txt`.
+   - Without them, a new APK will **not** install over the app on your phone.
+   - Never put them in the repository or post them anywhere.
+3. In the new session, paste the prompt below, then **attach `videostudio-release.jks`** and **type the password from
+   `signing-info.txt`** in the same message.
+
+## The master prompt (copy everything in the box)
+
+```text
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.18). Do not start over.
+
+REPOSITORY AND BRANCH
+- Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
+  This branch has every feature up to 3.18. If it was merged into main, continue from the newest commit that contains
+  "3.18" in android/app/build.gradle.kts (versionName).
+- Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
+  version, newest first), MASTER_PROMPT.md (this file).
+
+SIGNING (updates must install over my phone's app)
+- I attached videostudio-release.jks and typed its password. Save the .jks in your scratchpad (never in the repo) and
+  create android/keystore.properties (it is git-ignored) with:
+    store.file=<absolute path of the .jks>
+    store.password=<password>
+    key.alias=videostudio
+    key.password=<same password>
+- Every release APK's signer SHA-256 must be 2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14
+  (the build checks this). If I did not attach the key, stop and ask me for it before building any APK.
+
+MY STANDING RULES (never break them)
+1. Never drop a feature. Every update keeps everything in FEATURES.md and adds the new request. FeatureGuardTest must pass.
+   If a ledger item truly has to change, ask me first with clickable options.
+2. When my request is unclear, ask with clickable options; otherwise keep the old behaviour and add the new one.
+3. Facts only: no invented numbers, names or claims in scripts. The content gate must stay strict.
+4. Keep the cost the same, except paid options I chose (my paid Gemini key; Claude key if I add one).
+5. Never add accessibility, SMS or notification-listener permissions.
+6. Keep the APK light (about 14-16 MB, now 13.7 MB): no heavy SDKs, no libraries that pull a newer Kotlin runtime;
+   call AI services over plain HTTPS with OkHttp.
+7. Renders must never fail or hang: keep RenderSafetyTest and ParallelRenderTest passing, never decode media during
+   rendering, pictures capped with MediaLoad.fit, one render at a time, safe-mode retry before any error.
+8. Never put my API keys in code, the repo or the APK; they go in the app's Settings only.
+9. Do not bring up logos again unless I ask (they are verified by Gemini since 3.13).
+
+AFTER EVERY CHANGE (the routine)
+- Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.18 -> 3.19).
+- Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
+  (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 155 tests at 3.18).
+- Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
+- For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
+- Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
+
+WHAT THE APP IS (3.18)
+Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
+- Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
+  pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 19 s, script 17 s
+  on gemini-3.8-flash; Pro is a backup only. Settings models: researchModel gemini-3.8-flash, scriptModel
+  gemini-3.1-flash-lite. Optional ClaudeStudio (own Anthropic key). Then the proven path (Gemini research + free AI
+  chain in BackupAi), then a built-in draft that is never made into a video. Prompts.kt rules:
+  - one video = one story
+  - a hook with the shock in the first 5 words
+  - re-hook questions about every 12 s
+  - the viewer as JUDGE: a fair trial (evidence for A, then B), a mid-video A/B poll, an A/B verdict ending; JudgeMode
+    guarantees both from the script's own question
+  - one concrete takeaway
+  - a loop ending
+  Checks: ScriptCheck score; ContentGate hard rules (topic, complete on-screen text of 9 words or fewer, no repeats,
+  only sourced numbers, no bio sentences) plus self-repair before render.
+- Visuals (render/): ScenePainter draws every frame on Canvas:
+  - 14 style families (Look, 224 looks, least-recently-used rotation over 16)
+  - about 115 motion techniques (MotionPlan)
+  - 3D split screen in every video by default: info card on top, a Canvas 3D engine (Scene3D, 11 shots including
+    extruded 3D text) below; the choice is on the New video screen and in Settings
+  - A/B judge cards
+  - backdrops, verified logos, 5-10 checked pictures and clips (MediaFinder + VisionCheck)
+- Rendering: GPU on Android 10+, else parallel CPU painters (up to 4), else one thread. Audio is encoded in parallel.
+  Online gathering takes at most 75 s, then everything works offline. RenderGate limits; safe-mode retry.
+- Voice (voice/): Gemini TTS / Edge TTS / device TTS. Captions, sound effects, music mix.
+- Posting (upload/): YouTube upload with US time-zone scheduling, Post everywhere via phone apps.
+- Background work (work/): Pipeline, jobs, keep-alive service, auto make (one tap from topic to video).
+
+NOW CONTINUE WITH MY NEXT REQUEST:
+<write your new request here>
+```
+
+## If the repository is ever lost
+
+Download a ZIP of the branch from GitHub now and then (Code → Download ZIP on branch `ccr-48b99180-tgx8af`) and keep it
+next to your signing files. With the ZIP and the signing key, any new session can continue: upload the ZIP to a new
+repository and use the same prompt.
