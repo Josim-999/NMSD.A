@@ -101,6 +101,7 @@ B2. FORMAT: pick the ONE proven format that fits the topic best and put its name
 - ranking: 3-5 items from weakest to strongest with one concrete reason each (use the tier visual), the top pick last.
 - explainer: the surprising question, the simple mechanism in 3 links, a real example, what it means for you.
 - story: one real event or person, the turning point, the lesson; facts only, no invented details.
+- judge: one real case with two sides (a company's decision, a person's choice, a rule); lay out both sides fairly, show the evidence, then let the viewer decide.
 C. LANGUAGE:
 - Write for a 12-year-old: sentences of 4 to 12 words, one idea each, active voice, present tense, "you" and "your".
 - Show, don't tell: every claim gets an example, a number or a name. At least 3 specific numbers, tools or names in the script.
@@ -141,6 +142,13 @@ For every scene choose ONE visual from this list (the app animates them), and fi
 - {"type":"outro","text":"the comment question, short (on screen only)","emoji":"one emoji"}  (last scene; its spoken line is the complete loop line)
 Vary the visuals; never use the same type more than twice in a row. On-screen text must be short.
 Real pictures are found automatically: use "photo" for 3 to 5 scenes that show the real subjects of the MAIN TOPIC (the actual products, apps, people, places, objects, events), with a concrete visual query and the exact Wikipedia title in "wiki" whenever the subject has an article${if (stockFootage) "; these can play as real stock video" else ""}.
+STORY, JUDGE AND VALUE (what makes viewers stay and comment):
+- ONE video = ONE story. Follow one real case, person, company or event from the first line to the last; every scene moves that same story forward. Never a list of unrelated facts, never two stories.
+- Story arc: the hook drops the viewer into the moment -> who is involved and what is at stake -> the twist or conflict -> the evidence -> the outcome -> what it means for the viewer.
+- Make the viewer the JUDGE: around the middle, put the dilemma to them fairly in one line ("Was that smart, or reckless?"), give the strongest point for each side, then the evidence. Never tell them what to think about the open question.
+- Real value: the payoff gives ONE concrete thing the viewer can use or check today (a step, a number to watch, a question to ask).
+- The verdict: "verdict" holds the closing question and two short, opposite answers, so viewers comment A or B. The outro's on-screen text is that question.
+
 ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script that breaks one is rejected):
 - Stay on the exact topic in EVERY scene. Never drift to another company, product or subject unless that one sentence directly explains the topic. The ending is about the topic too.
 - Write as a storyteller with one concrete, real example. Never copy encyclopedia sentences ("X, Inc. is an American company based in...").
@@ -156,7 +164,8 @@ Reply with one JSON object and nothing else, exactly this shape:
 {
   "title": "working title",
   "one_idea": "the single idea of the video, in one sentence",
-  "comment_question": "the question that invites comments",
+  "comment_question": "the question that invites comments (the same as verdict.question)",
+  "verdict": {"question": "the judge question, e.g. Smart move or big mistake?", "a": "2-4 word answer", "b": "2-4 word opposite answer"},
   "hook_options": [ {"text": "hook option", "formula": "which formula", "score": 8} ],
   "format": "what_if, myth_vs_fact, tutorial, ranking, explainer or story",
   "mood": "one of: energetic, calm, dramatic, playful (sets the music)",

@@ -238,6 +238,13 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.15: one story, viewer as judge, 3D split screen, faster scripts
+
+- **Story:** every script tells ONE story: hook, stakes, real case, twist, payoff. Mid-video the viewer is asked to judge, and the video gives one concrete takeaway. There's a new "judge" format that lays out both sides with evidence.
+- **Verdict ending:** the last scene asks the question with two A/B answer cards and "Comment A or B 👇", so viewers comment.
+- **3D split screen:** pictures, text and motion graphics sit in the top card, with a live 3D animation below. There are 10 shots, picked from each scene's words. It's a built-in Canvas 3D engine, so no library is added and the APK stays the same size. Settings → 3D split screen: Every other video (default), Every video, or Off.
+- **Faster script:** Gemini Flash (the original app's model) answers first, and the premium editor pass runs only when the draft fails a check.
+
 ## 3.14: scripts work like before, 14 style families
 
 - **Script fix:** the Gemini premium studio (3.9) ran first, and on a free-tier key its failed attempts used up the whole 150 s script time limit. So the proven path (Gemini research + the free AI chain, the one that always worked) found no time left and stopped with "too slow".

@@ -240,8 +240,12 @@ class Pipeline(
         var check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src())
         log("Draft score: ${check.score}/100.")
         if (cancelled()) return false
-        step("Editing and fact-checking (premium)", null)
-        runCatching {
+        // The editor pass runs only when the checks find something (unsourced numbers, craft problems, a low
+        // score); a clean draft goes straight on, which saves a full AI round.
+        val needsEdit = check.score < 85 || ContentGate.check(p, "studio", BUILT_IN).isNotEmpty() || ContentGate.advice(p).isNotEmpty()
+        if (!needsEdit) log("Draft passed every check (${check.score}/100); no editor pass needed.")
+        if (needsEdit) step("Editing and fact-checking (premium)", null)
+        if (needsEdit) runCatching {
             val edited = extractJson(studio.edit(draft.toString(1), p.researchNotes, check.issues, Prompts.wordRange(p.lengthSec)).text)
             val scenes = objects(edited.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
             if (scenes.size >= 3) {
@@ -313,17 +317,18 @@ class Pipeline(
         val usable = all.filter { it.usable }
         val first = BackupAi(usable.filter { it.id in BackupAi.BIG }, notice = log, deadline = scriptDeadline)
         val rest = BackupAi(usable.filter { it.id !in BackupAi.BIG }, notice = log, deadline = scriptDeadline)
-        first.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
+        // Fastest first (3.15): Gemini on the user's key (the newest Flash from Settings first, like the original app),
+        // then the big free services, then the rest. A used-up Gemini moves on at once.
         var quota: GeminiQuotaError? = null
         if (settings.geminiKey.isNotBlank() && System.currentTimeMillis() < scriptDeadline - 20_000) {
             try {
-                // With backups ready, never sit waiting on a Gemini per-minute limit: switch at once.
                 val g = Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels,
                     maxWaitMs = if (usable.isNotEmpty()) 0 else 65_000)
-                return g.generate(prompt, settings.scriptModel, json = true, fallbacks = listOf(settings.researchModel))
-            } catch (e: GeminiQuotaError) { quota = e }
-            log("Gemini is out of free quota; switching to the next free AI…")
+                return g.generate(prompt, settings.researchModel, json = true, fallbacks = listOf(settings.scriptModel))
+            } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Gemini could not write it (${e.message?.take(60)}); switching to the next AI…") }
+            if (quota != null) log("Gemini is out of quota; switching to the next AI…")
         }
+        first.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
         rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
         val missing = all.filter { !it.usable }.map { it.name }
         throw GeminiQuotaError(
@@ -344,6 +349,16 @@ class Pipeline(
             .filter { it.isNotBlank() && !it.equals(p.scenes.first().say.trim(), ignoreCase = true) }
             .take(4)
         p.commentQuestion = o.optString("comment_question")
+        // The verdict: two opposite answers shown as A/B cards on the last scene, so viewers comment their verdict.
+        o.optJSONObject("verdict")?.let { v ->
+            val q = v.optString("question").trim(); val va = v.optString("a").trim(); val vb = v.optString("b").trim()
+            if (q.isNotBlank() && p.commentQuestion.isBlank()) p.commentQuestion = q
+            val outro = p.scenes.lastOrNull()?.takeIf { it.type == "outro" }
+            if (outro != null && va.isNotBlank() && vb.isNotBlank()) {
+                outro.items = listOf(va.take(28), vb.take(28))
+                if (q.isNotBlank()) outro.text = q
+            }
+        }
         p.mood = o.optString("mood").lowercase().trim()
         o.optJSONObject("compliance")?.let { c ->
             p.sensitive = c.optString("sensitive").lowercase().trim().takeIf { it in setOf("health", "finance", "news", "elections") } ?: ""
@@ -668,9 +683,12 @@ class Pipeline(
         val motion = MotionPlan(p.id.hashCode(), p.scenes.map { it.type.lowercase(Locale.ROOT) }, look, settings.motionHistory)
         settings.motionHistory = listOf(motion.signature) + settings.motionHistory
         log("Motion plan: ${motion.describe()}")
+        // 3D split screen: every other video by default (stable per project, so a re-render keeps its layout).
+        val split3d = when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
+        if (split3d) log("Layout: 3D split screen (pictures and motion graphics on top, 3D animation below).")
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
-            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion,
+            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920

@@ -267,4 +267,9 @@ class Settings(context: Context) {
     var checkPictures: Boolean
         get() = str("check_pictures", "true") == "true"
         set(v) = put("check_pictures", v.toString())
+
+    /** 3D split screen: "mix" (every other video), "always" or "off". */
+    var split3dMode: String
+        get() = str("split3d_mode", "mix")
+        set(v) = put("split3d_mode", v)
 }

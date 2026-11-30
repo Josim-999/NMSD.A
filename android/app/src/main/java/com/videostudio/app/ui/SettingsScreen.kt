@@ -239,6 +239,15 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 ToggleRow("Smooth motion (60 fps)", "Silkier animations and transitions. Rendering takes about twice as long.", smooth) {
                     smooth = it; s.smooth60 = it
                 }
+                Text("3D split screen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Hint("Pictures and motion graphics on top, a live 3D animation for each scene below (globe, network, coins, DNA, 3D charts...).")
+                var split by remember { mutableStateOf(s.split3dMode) }
+                for ((id, label) in listOf("mix" to "Every other video (recommended)", "always" to "Every video", "off" to "Off")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = split == id, onClick = { split = id; s.split3dMode = id })
+                        Text(label, fontSize = 14.sp)
+                    }
+                }
                 var autoMake by remember { mutableStateOf(s.autoMake) }
                 ToggleRow("Make the video right after the script", "One tap on New video: the script, voice, pictures and the finished video, without waiting for you in between.", autoMake) {
                     autoMake = it; s.autoMake = it

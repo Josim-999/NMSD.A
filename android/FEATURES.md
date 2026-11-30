@@ -115,4 +115,7 @@ change, ask the owner first (with options), then update this file and the test i
 | Brand spotter: everyday-word brands (Apple, Amazon, Meta...) only when the topic is about them | 3.13 | `BrandSpotter.mark(context)` |
 | More relevant pictures (aim 5-10): 3-5 photo scenes of the main topic's real subjects with Wikipedia titles; talking scenes without a search get a checked picture of the main topic; long scenes get a second picture; the outro gets a background too | 3.13 | `Prompts`, `Pipeline`, `ScenePainter.BACKDROP_TYPES` |
 | Script step: the proven path (Gemini research + free AI chain, as before 3.9) always gets its own full time; a key known to be free-tier skips the premium studio | 3.14 | `Pipeline.writeScript` |
-
+| One video = one story: story arc, the viewer as judge mid-video, one concrete takeaway; new "judge" format (both sides, evidence, you decide) | 3.15 | `Prompts` |
+| Verdict ending: the closing question with two opposite A/B answer cards and "Comment A or B" | 3.15 | `Prompts` verdict, `Pipeline.applyScript`, `ScenePainter.verdictOutro` |
+| 3D split screen: info card (pictures, text, motion graphics) on top, live 3D animation below (10 shots: globe, network, coins, DNA, 3D bars, blocks, torus, crystal, orbit cubes, gyroscope), picked from each scene's words; Canvas engine, no library | 3.15 | `render/Scene3D.kt`, `ScenePainter.split3dPanel`, Settings `split3dMode` (mix/always/off) |
+| Faster script: Gemini Flash (Settings model) answers first with backups ready, and the premium editor pass runs only when the draft fails a check | 3.15 | `Pipeline.scriptReply/studioScript` |

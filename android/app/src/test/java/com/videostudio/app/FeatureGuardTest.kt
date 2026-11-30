@@ -228,4 +228,21 @@ class FeatureGuardTest {
         assertTrue("the proven path resets its time limit", Regex("The proven path gets its own full time limit[\\s\\S]{0,120}scriptDeadline = System.currentTimeMillis\\(\\) \\+ SCRIPT_LIMIT_MS").containsMatchIn(pipeline))
         assertTrue("style memory covers all 14 families", File("src/main/java/com/videostudio/app/data/Settings.kt").readText().contains("v.take(16)"))
     }
+
+    @Test fun storyJudgeSplit3dAndFastScript() {
+        // 3.15: one story per video, viewer as judge, A/B verdict ending, 3D split screen, faster script step.
+        val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(prompts.contains("STORY, JUDGE AND VALUE") && prompts.contains("ONE video = ONE story") && prompts.contains("\"verdict\""))
+        assertTrue("judge format", prompts.contains("- judge: one real case with two sides"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("verdict goes on the outro", pipeline.contains("optJSONObject(\"verdict\")"))
+        assertTrue("Gemini Flash first for the script", pipeline.contains("g.generate(prompt, settings.researchModel, json = true"))
+        assertTrue("editor only when the draft fails a check", pipeline.contains("needsEdit"))
+        assertTrue(pipeline.contains("split3d = split3d"))
+        assertEquals("mix", settings.split3dMode)
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("fun verdictOutro(") && painter.contains("fun split3dPanel("))
+        assertEquals(10, com.videostudio.app.render.Scene3D.SHOTS.size)
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("3D split screen"))
+    }
 }

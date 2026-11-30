@@ -52,7 +52,15 @@ class ScenePainter(
     stutter12: Boolean = false,
     /** Which motion techniques each scene uses; made from the scenes when not given. */
     motionPlan: MotionPlan? = null,
+    /** 3D split screen: pictures and motion graphics on top, a 3D animation for each scene below. */
+    private val split3d: Boolean = false,
 ) {
+    private val scene3d = Scene3D()
+    /** The 3D shot of every scene, chosen by its type and words, never the same twice in a row. */
+    private val shots: IntArray = IntArray(scenes.size).also { arr ->
+        var prev = -1
+        scenes.forEachIndexed { i, sc -> arr[i] = Scene3D.pick(sc.type.lowercase(Locale.ROOT), sc.say + " " + sc.text, i, prev); prev = arr[i] }
+    }
     private val motion: MotionPlan = motionPlan ?: MotionPlan(scenes.joinToString { it.say }.hashCode(), scenes.map { it.type.lowercase(Locale.ROOT) }, look)
     /** The scene being drawn and its local time (for text entrances). */
     private var curScene = -1
@@ -442,6 +450,14 @@ class ScenePainter(
         // An offscreen layer only when the scene is fading (it is the costliest thing on a frame).
         if (alpha >= 0.995f) c.save() else c.saveLayerAlpha(0f, 0f, W, H, (alpha * 255).toInt())
         c.translate(dx, dy)
+        if (split3d) {
+            // Top panel: the scene itself (pictures, motion graphics), scaled into its own rounded card.
+            splitCard(c, SPLIT_INFO)
+            c.save()
+            path.reset(); path.addRoundRect(SPLIT_INFO, 36f, 36f, Path.Direction.CW); c.clipPath(path)
+            // The scene's content zone (centred on zoneMid) lands in the middle of the top card.
+            c.translate(W / 2, SPLIT_INFO.centerY()); c.scale(SPLIT_SCALE, SPLIT_SCALE); c.translate(-W / 2, -zoneMid)
+        }
         c.scale(scale * drift, scale * drift, W / 2, H * 0.42f)
         cameraMove(c, motion.camera.getOrElse(index) { 0 }, lt, dur)
         val savedScene = curScene; val savedLt = curLt
@@ -470,6 +486,10 @@ class ScenePainter(
         }
         badge(c, scene, index, lt)
         sceneOverlay(c, motion.overlay.getOrElse(index) { 0 }, lt, dur)
+        if (split3d) {
+            c.restore()
+            split3dPanel(c, index, lt)
+        }
         curScene = savedScene; curLt = savedLt
         c.restore()
         palette = savedPalette
@@ -1219,6 +1239,65 @@ class ScenePainter(
         }
     }
 
+    /** A panel card for the split screen, in the look's own colours. */
+    private fun splitCard(c: Canvas, r: RectF) {
+        val dark = luminance(palette.bgTop) < 0.5
+        fill.shader = null; fill.color = if (dark) Color.argb(120, 0, 0, 0) else Color.argb(150, 255, 255, 255)
+        c.drawRoundRect(r, 36f, 36f, fill)
+        stroke.shader = null; stroke.strokeWidth = 3f; stroke.color = withAlpha(palette.accent, 110)
+        c.drawRoundRect(r, 36f, 36f, stroke)
+    }
+
+    /** Bottom panel: the scene's 3D animation, on a floor grid, with a soft light. */
+    private fun split3dPanel(c: Canvas, index: Int, lt: Double) {
+        splitCard(c, SPLIT_3D)
+        c.save()
+        path.reset(); path.addRoundRect(SPLIT_3D, 36f, 36f, Path.Direction.CW); c.clipPath(path)
+        fill.shader = LinearGradient(0f, SPLIT_3D.top, 0f, SPLIT_3D.bottom, Color.argb(160, 8, 10, 20), Color.argb(200, 2, 3, 8), Shader.TileMode.CLAMP)
+        c.drawRect(SPLIT_3D, fill); fill.shader = null
+        // Perspective floor grid sliding towards the viewer.
+        stroke.strokeWidth = 1.5f
+        val horizon = SPLIT_3D.top + SPLIT_3D.height() * 0.62f
+        val off = ((lt * 0.5) % 1.0).toFloat()
+        for (k in 0 until 8) { val f = (k + off) / 8f; val y = horizon + (SPLIT_3D.bottom - horizon) * f * f
+            stroke.color = withAlpha(palette.accent, (20 + 60 * f).toInt()); c.drawLine(SPLIT_3D.left, y, SPLIT_3D.right, y, stroke) }
+        for (k in -6..6) { stroke.color = withAlpha(palette.accent, 35); c.drawLine(W / 2 + k * 30f, horizon, W / 2 + k * 170f, SPLIT_3D.bottom, stroke) }
+        val sc = scenes[index]
+        val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
+        scene3d.shot(c, shots.getOrElse(index) { 0 }, lt, W / 2, SPLIT_3D.centerY() - 10f, SPLIT_3D.height() * 0.24f,
+            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3))
+        c.restore()
+    }
+
+    /** The viewer is the judge: the verdict question and two answer cards (A / B) to comment. */
+    private fun verdictOutro(c: Canvas, s: Scene, lt: Double) {
+        val e = s.emoji.ifBlank { "⚖️" }
+        emoji(c, e, W / 2, 430f + (sin(4 * lt) * 8).toFloat(), outBack(lt / 0.45).toFloat() * 170f)
+        drawBlock(c, block("verdictq", upper(s.text.ifBlank { s.say }), display, 96f, zoneW, 300f), W / 2, 680f, clamp((lt - 0.1) / 0.3).toFloat())
+        val cols = listOf(palette.accent, palette.accent2)
+        for (k in 0..1) {
+            val a = clamp((lt - 0.45 - k * 0.2) / 0.3).toFloat()
+            if (a <= 0f) continue
+            val pop = spring((lt - 0.45 - k * 0.2) / 0.5).toFloat()
+            val top = 860f + k * 150f
+            c.save(); c.scale(pop, pop, W / 2, top + 55f)
+            card(c, SIDE, top, W - SIDE, top + 116f, withAlpha(Color.rgb(20, 20, 28), (210 * a).toInt()), 30f)
+            fill.shader = null; fill.color = withAlpha(cols[k], (255 * a).toInt())
+            c.drawCircle(SIDE + 62f, top + 58f, 40f, fill)
+            tp.typeface = black; tp.textSize = 52f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(Color.BLACK, (255 * a).toInt())
+            c.drawText(if (k == 0) "A" else "B", SIDE + 62f, top + 76f, tp)
+            tp.typeface = bold; tp.textSize = 50f; tp.textAlign = Paint.Align.LEFT; tp.color = withAlpha(Color.WHITE, (255 * a).toInt())
+            c.drawText(TextUtils.ellipsize(s.items[k], tp, zoneW - 150f, TextUtils.TruncateAt.END).toString(), SIDE + 130f, top + 76f, tp)
+            c.restore()
+        }
+        val b = clamp((lt - 1.0) / 0.3).toFloat()
+        if (b > 0f) {
+            tp.typeface = bold; tp.textSize = 44f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(readable(palette.text), (255 * b).toInt())
+            c.drawText("Comment A or B 👇", W / 2, 1210f, tp)
+            tp.textAlign = Paint.Align.LEFT
+        }
+    }
+
     /** A matching picture or clip behind a talking scene, toned into the look so the words stay readable. */
     private fun backdrop(c: Canvas, index: Int, lt: Double, dur: Double) {
         val m = media[index]?.get(this) ?: return
@@ -1422,6 +1501,7 @@ class ScenePainter(
     }
 
     private fun outro(c: Canvas, s: Scene, lt: Double) {
+        if (s.items.size >= 2) { verdictOutro(c, s, lt); return }
         if (look.glass) { glassOutro(c, s, lt); return }
         val e = s.emoji.ifBlank { scenes.firstOrNull()?.emoji ?: "" }.ifBlank { "💬" }
         emoji(c, e, W / 2, 490f + (sin(4 * lt) * 10).toFloat(), outBack(lt / 0.45).toFloat() * 220f)
@@ -2634,6 +2714,11 @@ class ScenePainter(
         const val HOOK_CLICK = 0.75
         /** Extra size of the baked vignette/grain picture, so it can jitter without showing an edge. */
         const val FINISH_PAD = 16f
+
+        /** Split screen: the scene card on top, the 3D panel below; captions stay under both. */
+        val SPLIT_INFO = RectF(36f, 150f, 1044f, 812f)
+        val SPLIT_3D = RectF(36f, 830f, 1044f, 1255f)
+        const val SPLIT_SCALE = 0.74f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
         private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "")
