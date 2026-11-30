@@ -130,7 +130,7 @@ For every scene choose ONE visual from this list (the app animates them), and fi
 - {"type":"compare","left":"MYTH","leftText":"short","right":"FACT","rightText":"short"}
 - {"type":"statement","text":"5-10 words on screen","highlight":"one word from text"}
 - {"type":"emoji","emoji":"one emoji","text":"2-5 words"}
-- {"type":"question","text":"short question"}
+- {"type":"question","text":"short question"}   (the mid-video judge moment: add "items":["2-4 word answer A","opposite answer B"] to show an A/B poll)
 - {"type":"photo","query":"2-4 word photo search in English","wiki":"exact English Wikipedia title if it shows a named person/place/thing, else empty","text":"2-6 words","library":"nasa for space/planets/rockets/earth-from-space, museum for art/ancient history/artefacts, else empty"}
 - {"type":"logo","brand":"exact official brand name","domain":"its official website domain, e.g. openai.com, gemini.google.com","wiki":"its exact English Wikipedia article title","text":"2-6 words"}   (when a company, product or app is the subject)
 - {"type":"chart","text":"short title","items":["Label: number", "2-5 items, numbers only after the colon"]}   (comparing amounts or growth)
@@ -145,7 +145,9 @@ Real pictures are found automatically: use "photo" for 3 to 5 scenes that show t
 STORY, JUDGE AND VALUE (what makes viewers stay and comment):
 - ONE video = ONE story. Follow one real case, person, company or event from the first line to the last; every scene moves that same story forward. Never a list of unrelated facts, never two stories.
 - Story arc: the hook drops the viewer into the moment -> who is involved and what is at stake -> the twist or conflict -> the evidence -> the outcome -> what it means for the viewer.
-- Make the viewer the JUDGE: around the middle, put the dilemma to them fairly in one line ("Was that smart, or reckless?"), give the strongest point for each side, then the evidence. Never tell them what to think about the open question.
+- Make the viewer the JUDGE: around the middle (40-60% of the way in), one "question" scene puts the dilemma to them fairly in one line ("Was that smart, or reckless?") with "items" holding the two opposite answers (shown as an A/B poll); then the strongest point for each side and the evidence. Never tell them what to think about the open question.
+- Questions that pull comments: the hook opens a question the viewer cannot answer yet; a re-hook question about every 12 s ("So why did nobody stop it?"); the judge poll in the middle; the verdict at the end. Every question is specific to THIS story (never "What do you think?").
+- Hook craft: the first 5 words carry the shock (a number, a named person or brand, a contradiction, or the viewer's own stakes); the hook's on-screen text is 2-4 words that are NOT the same as the spoken line; scene 2 says within 3 seconds what the viewer gets by staying.
 - Real value: the payoff gives ONE concrete thing the viewer can use or check today (a step, a number to watch, a question to ask).
 - The verdict: "verdict" holds the closing question and two short, opposite answers, so viewers comment A or B. The outro's on-screen text is that question.
 

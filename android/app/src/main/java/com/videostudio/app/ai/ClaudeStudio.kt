@@ -55,7 +55,7 @@ class ClaudeStudio(
             .put("fallbacks", "default")
             .put("messages", messages)
         if (search) o.put("tools", JSONArray().put(
-            JSONObject().put("type", "web_search_20260209").put("name", "web_search").put("max_uses", 8)
+            JSONObject().put("type", "web_search_20260209").put("name", "web_search").put("max_uses", 5)
                 .put("user_location", JSONObject().put("type", "approximate").put("country", "US").put("timezone", "America/New_York")),
         ))
         return o
@@ -118,7 +118,7 @@ class ClaudeStudio(
     /** Pass 1: live research into a dated fact sheet. */
     override fun research(p: Project, today: LocalDate): Reply {
         notice("Researching the live web with ${label(model)}…")
-        return ask(RESEARCH_SYSTEM, researchPrompt(p, today), search = true)
+        return ask(RESEARCH_SYSTEM, researchPrompt(p, today), search = true, effort = "medium")
     }
 
     /** Pass 2: the draft, from the standard script prompt (which already carries the fact sheet). */
@@ -142,7 +142,7 @@ ${if (issues.isEmpty()) "" else "The automatic checker also flagged: " + issues.
 Length: ${words.first}-${words.last} spoken words in total across all "say" fields.
 Return the complete improved script as one JSON object in exactly the same schema as the draft, nothing else.
 """.trim()
-        return ask(EDITOR_SYSTEM, prompt, effort = "high")
+        return ask(EDITOR_SYSTEM, prompt, effort = "medium")
     }
 
     companion object {

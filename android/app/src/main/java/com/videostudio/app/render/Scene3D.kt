@@ -1,6 +1,8 @@
 package com.videostudio.app.render
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Typeface
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -171,7 +173,7 @@ class Scene3D {
      * Draws 3D shot [shot] for a scene [lt] seconds in. [values] are the scene's numbers (for bars),
      * [count] its number of items (for blocks), [a1]/[a2] the palette's two accent colours.
      */
-    fun shot(c: Canvas, shot: Int, lt: Double, cx: Float, cy: Float, size: Float, a1: Int, a2: Int, values: List<Double> = emptyList(), count: Int = 3) {
+    fun shot(c: Canvas, shot: Int, lt: Double, cx: Float, cy: Float, size: Float, a1: Int, a2: Int, values: List<Double> = emptyList(), count: Int = 3, label: String = "") {
         val t = lt.toFloat()
         val yaw = 0.6f * t + 0.4f
         val intro = (1 - (1 - (lt / 0.6).coerceIn(0.0, 1.0)).let { it * it * it }).toFloat()
@@ -261,6 +263,15 @@ class Scene3D {
                     items += Item(cube, floatArrayOf(0.2f, 0.2f, 0.2f), floatArrayOf(r * cos(a), 0.35f * sin(a * 2), r * sin(a)), a1, spin = t * 2 + k) }
                 render(c, items, cx, cy, s, 0.3f, 0.45f)
             }
+            10 -> { // extruded 3D word or number that swings in space, with cubes orbiting it
+                glow(c, cx, cy, s * 2.0f, a1)
+                val back = ArrayList<Item>(); val front = ArrayList<Item>()
+                for (k in 0 until 6) { val a = t * 0.9f + k * PI.toFloat() / 3
+                    (if (sin(a) < 0) back else front) += Item(cube, floatArrayOf(0.14f, 0.14f, 0.14f), floatArrayOf(2.1f * cos(a), 0.5f * sin(a * 2), 0.9f * sin(a)), a2, spin = t * 2 + k) }
+                if (back.isNotEmpty()) render(c, back, cx, cy, s, 0f, 0.2f)
+                extruded(c, label.ifBlank { "?" }, cx, cy, s * 1.5f, sin(t * 0.9f) * 0.55f, intro, a1, a2)
+                if (front.isNotEmpty()) render(c, front, cx, cy, s, 0f, 0.2f)
+            }
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -268,6 +279,41 @@ class Scene3D {
                     cx, cy, s, t * (0.7f + 0.4f * k), 0.5f + k * 0.9f + t * 0.3f * (k - 1), edges = false)
             }
         }
+    }
+
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+
+    /** Real-looking 3D text: stacked shaded layers for the depth, a lit gradient face and a bright rim; turns by [yaw]. */
+    private fun extruded(c: Canvas, text: String, cx: Float, cy: Float, height: Float, yaw: Float, intro: Float, a1: Int, a2: Int) {
+        val word = text.take(9)
+        textPaint.textSize = if (word.length <= 2) height * 1.4f else height
+        val w = textPaint.measureText(word).coerceAtLeast(1f)
+        val maxW = height * 4.2f
+        val fit = if (w > maxW) maxW / w else 1f
+        val base = cy + textPaint.textSize * 0.36f * fit
+        val depth = 26
+        val step = height * 0.012f
+        c.save()
+        c.translate(cx, cy)
+        // Perspective: narrower as it turns, a little skew and lift towards the far edge.
+        c.scale(fit * intro * (0.55f + 0.45f * cos(yaw)), fit * intro)
+        c.skew(0f, -0.18f * sin(yaw))
+        c.translate(-cx, -cy)
+        textPaint.shader = null
+        textPaint.style = Paint.Style.FILL
+        for (k in depth downTo 1) {
+            val shade = 0.25f + 0.45f * (1f - k / depth.toFloat())
+            textPaint.color = Color.rgb((Color.red(a2) * shade).toInt(), (Color.green(a2) * shade).toInt(), (Color.blue(a2) * shade).toInt())
+            c.drawText(word, cx - k * step * sin(yaw) * 2.2f + k * step * 0.6f, base + k * step, textPaint)
+        }
+        textPaint.shader = LinearGradient(0f, base - textPaint.textSize, 0f, base, Color.WHITE, a1, Shader.TileMode.CLAMP)
+        c.drawText(word, cx, base, textPaint)
+        textPaint.shader = null
+        textPaint.style = Paint.Style.STROKE; textPaint.strokeWidth = height * 0.018f
+        textPaint.color = Color.argb(200, 255, 255, 255)
+        c.drawText(word, cx, base, textPaint)
+        textPaint.style = Paint.Style.FILL
+        c.restore()
     }
 
     private fun glow(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
@@ -278,22 +324,25 @@ class Scene3D {
 
     companion object {
         /** The 3D shots, one per scene; names for the log and tests. */
-        val SHOTS = listOf("globe", "network", "coins", "helix", "bars", "blocks", "torus", "crystal", "orbit-cubes", "gyroscope")
+        val SHOTS = listOf("globe", "network", "coins", "helix", "bars", "blocks", "torus", "crystal", "orbit-cubes", "gyroscope", "3d-word")
 
         /** Which shot fits a scene: its type and words first, otherwise rotating so no two scenes in a row match. */
         fun pick(type: String, words: String, index: Int, previous: Int): Int {
             val w = words.lowercase()
             val wanted = when {
+                type == "hook" -> 10
+                type == "stat" && Regex("\\d").containsMatchIn(w) -> 10
                 type == "chart" || type == "stat" -> 4
                 type == "list" || type == "steps" || type == "tier" -> 5
-                type == "question" -> 7
+                type == "question" -> 10
                 Regex("\\b(money|price|cost|pay|paid|dollar|subscription|salary|bank|cash|revenue|profit)").containsMatchIn(w) -> 2
                 Regex("\\b(dna|gene|health|body|cell|brain|medicine|bio)").containsMatchIn(w) -> 3
                 Regex("\\b(world|global|country|countries|planet|earth|map|internet)").containsMatchIn(w) -> 0
                 Regex("\\b(ai|data|network|model|agent|cloud|server|computer|chip|robot)").containsMatchIn(w) -> 1
                 else -> -1
             }
-            if (wanted >= 0 && wanted != previous) return wanted
+            // 3D text may follow 3D text: each shows a different word or number.
+            if (wanted >= 0 && (wanted != previous || wanted == 10)) return wanted
             val rotation = listOf(6, 8, 9, 0, 1, 7, 3)
             var k = rotation[index % rotation.size]
             if (k == previous) k = rotation[(index + 1) % rotation.size]

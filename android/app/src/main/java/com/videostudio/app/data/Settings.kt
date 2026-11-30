@@ -270,6 +270,10 @@ class Settings(context: Context) {
 
     /** 3D split screen: "mix" (every other video), "always" or "off". */
     var split3dMode: String
-        get() = str("split3d_mode", "mix")
+        get() {
+            // 3.16: the owner wants 3D in every video; the old "every other video" default moves to "always" once.
+            if (str("split3d_v316").isEmpty()) { if (str("split3d_mode") == "mix") put("split3d_mode", "always"); put("split3d_v316", "1") }
+            return str("split3d_mode", "always")
+        }
         set(v) = put("split3d_mode", v)
 }

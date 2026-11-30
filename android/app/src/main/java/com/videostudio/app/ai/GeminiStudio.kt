@@ -14,27 +14,27 @@ class GeminiStudio(
     /** Models from Settings, tried first (like the original app: research and script on gemini-3.8-flash). */
     private val preferred: List<String> = emptyList(),
 ) : ScriptStudio {
-    private val gemini = Gemini(apiKey, notice = notice, strict = true, maxWaitMs = 30_000)
+    private val gemini = Gemini(apiKey, notice = notice, strict = true, maxWaitMs = 15_000)
     /** Pro first (newest), then Flash; never Flash-Lite or Gemma for scripts. */
     val chain: List<String> by lazy { Gemini.premiumChain(runCatching { gemini.available() }.getOrDefault(emptyList()), preferred) }
     private var used = ""
 
     override val name: String get() = "Gemini ${used.ifBlank { chain.firstOrNull() ?: "Pro" }}".replace("Gemini gemini-", "Gemini ")
 
-    private fun run(system: String, prompt: String, json: Boolean, search: Boolean, temperature: Double): ClaudeStudio.Reply {
-        val r = gemini.generate("$system\n\n$prompt", chain.first(), json = json, search = search, fallbacks = chain.drop(1), temperature = temperature)
+    private fun run(system: String, prompt: String, json: Boolean, search: Boolean, temperature: Double, thinking: String): ClaudeStudio.Reply {
+        val r = gemini.generate("$system\n\n$prompt", chain.first(), json = json, search = search, fallbacks = chain.drop(1), temperature = temperature, thinking = thinking)
         used = r.model
         return ClaudeStudio.Reply(r.text, r.sources)
     }
 
     override fun research(p: Project, today: LocalDate): ClaudeStudio.Reply {
         notice("Researching with Google Search on ${chain.firstOrNull() ?: "Gemini Pro"}…")
-        return run(ClaudeStudio.RESEARCH_SYSTEM, ClaudeStudio.researchPrompt(p, today), json = false, search = true, temperature = 0.2)
+        return run(ClaudeStudio.RESEARCH_SYSTEM, ClaudeStudio.researchPrompt(p, today), json = false, search = true, temperature = 0.2, thinking = "low")
     }
 
     override fun write(scriptPrompt: String, today: LocalDate): ClaudeStudio.Reply {
         notice("Writing the draft with $name…")
-        return run(ClaudeStudio.WRITER_SYSTEM, "Today is $today.\n\n$scriptPrompt\n\n${ClaudeStudio.WRITER_ADDENDUM}", json = true, search = false, temperature = 0.75)
+        return run(ClaudeStudio.WRITER_SYSTEM, "Today is $today.\n\n$scriptPrompt\n\n${ClaudeStudio.WRITER_ADDENDUM}", json = true, search = false, temperature = 0.75, thinking = "medium")
     }
 
     override fun edit(draftJson: String, factSheet: String, issues: List<String>, words: IntRange, today: LocalDate): ClaudeStudio.Reply {
@@ -51,6 +51,6 @@ ${if (issues.isEmpty()) "" else "The automatic checker also flagged: " + issues.
 Length: ${words.first}-${words.last} spoken words in total across all "say" fields.
 Return the complete improved script as one JSON object in exactly the same schema as the draft, nothing else.
 """.trim()
-        return run(ClaudeStudio.EDITOR_SYSTEM, prompt, json = true, search = false, temperature = 0.35)
+        return run(ClaudeStudio.EDITOR_SYSTEM, prompt, json = true, search = false, temperature = 0.35, thinking = "low")
     }
 }

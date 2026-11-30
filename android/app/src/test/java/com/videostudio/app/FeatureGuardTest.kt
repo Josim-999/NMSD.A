@@ -239,10 +239,25 @@ class FeatureGuardTest {
         assertTrue("Gemini Flash first for the script", pipeline.contains("g.generate(prompt, settings.researchModel, json = true"))
         assertTrue("editor only when the draft fails a check", pipeline.contains("needsEdit"))
         assertTrue(pipeline.contains("split3d = split3d"))
-        assertEquals("mix", settings.split3dMode)
+        assertEquals("3.16: the owner asked for 3D in every video", "always", settings.split3dMode)
         val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
         assertTrue(painter.contains("fun verdictOutro(") && painter.contains("fun split3dPanel("))
-        assertEquals(10, com.videostudio.app.render.Scene3D.SHOTS.size)
+        assertTrue("10 shots in 3.15, 11 since 3.16", com.videostudio.app.render.Scene3D.SHOTS.size >= 11)
         assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("3D split screen"))
+    }
+
+    @Test fun fastScriptsAnd3dEveryVideo() {
+        // 3.16: the owner said scripts were still slow and no 3D appeared. Thinking levels, one editor pass, 3D on by default.
+        val studio = File("src/main/java/com/videostudio/app/ai/GeminiStudio.kt").readText()
+        assertTrue(studio.contains("thinking = \"low\"") && studio.contains("thinking = \"medium\""))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("fun thinkingConfig("))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("advice alone never costs an editor round", pipeline.contains("val needsEdit = check.score < 80 || hard.isNotEmpty()"))
+        assertTrue("timings in the log", pipeline.contains("Script time: "))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("Section(\"3D animation\")"))
+        assertEquals("3d-word", com.videostudio.app.render.Scene3D.SHOTS[10])
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue("mid-video judge poll", painter.contains("You be the judge"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("Questions that pull comments"))
     }
 }

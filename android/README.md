@@ -238,6 +238,12 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.16: fast scripts, 3D in every video, judge poll
+
+- **Script speed:** newer Gemini models think at "high" by default, which made every step slow. Research and checks now think "low" (Google Search does the work) and the writer thinks "medium". The editor runs once, only when the draft has a real problem, and there's at most one fix round. The log shows the time each step took.
+- **3D:** on for every video by default. The choice is now also on the New video screen. The 3D half is bigger, and there's a new 3D text shot (the hook word, the stat number, or "?").
+- **Audience:** a mid-video "You be the judge" A/B poll. Stronger hook rules (the shock in the first 5 words) and specific re-hook questions.
+
 ## 3.15: one story, viewer as judge, 3D split screen, faster scripts
 
 - **Story:** every script tells ONE story: hook, stakes, real case, twist, payoff. Mid-video the viewer is asked to judge, and the video gives one concrete takeaway. There's a new "judge" format that lays out both sides with evidence.

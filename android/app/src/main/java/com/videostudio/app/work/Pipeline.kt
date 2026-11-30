@@ -97,7 +97,7 @@ class Pipeline(
             log("Researching with ${settings.researchModel}…")
             // Research is a bonus: if no model has quota left for it, write the script without it.
             val reply = try {
-                gemini().generate(Prompts.research(p), settings.researchModel, search = true, fallbacks = listOf(settings.scriptModel))
+                gemini().generate(Prompts.research(p), settings.researchModel, search = true, fallbacks = listOf(settings.scriptModel), thinking = "low")
             } catch (e: GeminiError) {
                 // Free, keyless research instead: facts from Wikipedia with their sources.
                 val facts = runCatching { BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())
@@ -168,10 +168,10 @@ class Pipeline(
         }
         ensureLength(p, reply.model != BUILT_IN)
         // Content gate: anything that would embarrass the channel goes back to the AI once more.
-        val gate = ContentGate.check(p, reply.model, BUILT_IN) + ContentGate.advice(p)
+        val gate = ContentGate.check(p, reply.model, BUILT_IN)
         if (gate.isNotEmpty()) {
             log("Checking accuracy and craft: ${gate.size} point(s); fixing them…")
-            fixScript(p, gate)
+            fixScript(p, gate + ContentGate.advice(p))
         }
         check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url })
         p.scriptScore = check.score
@@ -218,13 +218,18 @@ class Pipeline(
     /** The premium three-pass studio. Returns true when the script is ready. */
     private fun studioScript(p: Project, feedback: String, studio: ScriptStudio): Boolean {
         // Fresh research every new script (rewrites reuse the sheet they were written from).
+        val t0 = System.currentTimeMillis()
+        val times = ArrayList<String>()
+        fun lap(label: String, since: Long) { times += "$label ${(System.currentTimeMillis() - since) / 1000} s" }
         if (feedback.isBlank() || !p.researchNotes.startsWith(STUDIO_MARK)) {
+            val tr = System.currentTimeMillis()
             step("Researching the live web", null)
             val r = studio.research(p)
             val pages = r.sources.distinctBy { it.second }.take(20).joinToString("\n") { "- ${it.first}: ${it.second}" }
             p.researchNotes = STUDIO_MARK + "\n" + r.text.trim() + if (pages.isNotBlank()) "\n\nPages read:\n$pages" else ""
             store.save(p)
-            log("Research done: ${r.sources.size} pages read.")
+            lap("research", tr)
+            log("Research done: ${r.sources.size} pages read (${(System.currentTimeMillis() - tr) / 1000} s).")
         }
         if (cancelled()) return false
         step(if (feedback.isBlank()) "Writing the script (premium)" else "Rewriting the script (premium)", null)
@@ -233,7 +238,9 @@ class Pipeline(
             p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags, feedback, current,
             stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take,
         )
+        val tw = System.currentTimeMillis()
         val draft = extractJson(studio.write(prompt).text)
+        lap("draft", tw)
         if (objects(draft.optJSONArray("scenes")).size < 3) throw IllegalStateException("the draft had no scenes")
         applyScript(p, draft)
         val src = { p.sources.map { it.claim + " " + it.url } }
@@ -242,11 +249,14 @@ class Pipeline(
         if (cancelled()) return false
         // The editor pass runs only when the checks find something (unsourced numbers, craft problems, a low
         // score); a clean draft goes straight on, which saves a full AI round.
-        val needsEdit = check.score < 85 || ContentGate.check(p, "studio", BUILT_IN).isNotEmpty() || ContentGate.advice(p).isNotEmpty()
+        // Speed (3.16): soft advice alone no longer costs a full editor round; one editor pass gets every problem at once.
+        val hard = ContentGate.check(p, "studio", BUILT_IN)
+        val needsEdit = check.score < 80 || hard.isNotEmpty()
         if (!needsEdit) log("Draft passed every check (${check.score}/100); no editor pass needed.")
         if (needsEdit) step("Editing and fact-checking (premium)", null)
+        val te = System.currentTimeMillis()
         if (needsEdit) runCatching {
-            val edited = extractJson(studio.edit(draft.toString(1), p.researchNotes, check.issues, Prompts.wordRange(p.lengthSec)).text)
+            val edited = extractJson(studio.edit(draft.toString(1), p.researchNotes, check.issues + hard + ContentGate.advice(p), Prompts.wordRange(p.lengthSec)).text)
             val scenes = objects(edited.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
             if (scenes.size >= 3) {
                 applyScript(p, edited)
@@ -254,14 +264,18 @@ class Pipeline(
                 log("Edited and fact-checked: ${check.score}/100.")
             } else log("The editor's version was incomplete; keeping the draft.")
         }.onFailure { log("Editing pass failed (${it.message?.take(80)}); keeping the draft.") }
+        if (needsEdit) lap("editor", te)
         ensureLength(p, true)
-        // Content gate: up to two more editor passes for anything that breaks the accuracy and craft rules
-        // (topic advice included); a used-up editor hands over to the next AI.
-        for (round in 1..2) {
-            val gate = ContentGate.check(p, "studio", BUILT_IN) + ContentGate.advice(p)
+        // Content gate: one more fix only for a hard rule that is still broken (accuracy, cut-off text, off-topic);
+        // a used-up editor hands over to the next AI.
+        for (round in 1..1) {
+            val gate = ContentGate.check(p, "studio", BUILT_IN)
             if (gate.isEmpty() || cancelled()) break
+            val tf = System.currentTimeMillis()
             log("Accuracy and craft check: ${gate.size} point(s) (${gate.first().take(90)}); fixing them…")
-            if (!fixScript(p, gate, studio)) break
+            val fixed = fixScript(p, gate + ContentGate.advice(p), studio)
+            lap("fix", tf)
+            if (!fixed) break
         }
         val name = studio.name
         p.writer = "$name studio"
@@ -271,6 +285,7 @@ class Pipeline(
         p.error = ""
         store.save(p)
         log("Script ready with $name: ${p.scenes.size} scenes, ${words(p)} words, ${p.sources.size} sources.")
+        log("Script time: ${(System.currentTimeMillis() - t0) / 1000} s (${times.joinToString(", ")}).")
         return true
     }
 
@@ -324,7 +339,7 @@ class Pipeline(
             try {
                 val g = Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels,
                     maxWaitMs = if (usable.isNotEmpty()) 0 else 65_000)
-                return g.generate(prompt, settings.researchModel, json = true, fallbacks = listOf(settings.scriptModel))
+                return g.generate(prompt, settings.researchModel, json = true, fallbacks = listOf(settings.scriptModel), thinking = "medium")
             } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Gemini could not write it (${e.message?.take(60)}); switching to the next AI…") }
             if (quota != null) log("Gemini is out of quota; switching to the next AI…")
         }

@@ -1042,6 +1042,8 @@ class ScenePainter(
     }
 
     private fun question(c: Canvas, s: Scene, lt: Double) {
+        // Mid-video judge moment (3.16): two answers become an A/B poll the viewer settles in the comments.
+        if (s.items.size >= 2) { abCards(c, s, lt, "🤔", "You be the judge 👀", "judgeq"); return }
         val pop = outBack(lt / 0.45).toFloat()
         c.save()
         c.translate(W / 2, 560f)
@@ -1265,15 +1267,25 @@ class ScenePainter(
         val sc = scenes[index]
         val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
         scene3d.shot(c, shots.getOrElse(index) { 0 }, lt, W / 2, SPLIT_3D.centerY() - 10f, SPLIT_3D.height() * 0.24f,
-            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3))
+            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc))
         c.restore()
     }
 
+    /** The word or number the 3D text shot shows: the stat's number, "?" for a question, the hook's key word. */
+    private fun label3d(s: Scene): String = when (s.type.lowercase(Locale.ROOT)) {
+        "question" -> "?"
+        "stat" -> Regex("[$€£]?\\d[\\d.,]*\\s?[%KMBkmb+x]?").find(s.value.ifBlank { s.text })?.value?.trim() ?: "?"
+        else -> (s.highlight.ifBlank { s.text.split(" ").maxByOrNull { it.length } ?: "" }).uppercase(Locale.ROOT).filter { it.isLetterOrDigit() || it in "%$+" }.ifBlank { "?" }
+    }
+
     /** The viewer is the judge: the verdict question and two answer cards (A / B) to comment. */
-    private fun verdictOutro(c: Canvas, s: Scene, lt: Double) {
-        val e = s.emoji.ifBlank { "⚖️" }
+    private fun verdictOutro(c: Canvas, s: Scene, lt: Double) = abCards(c, s, lt, "⚖️", "Comment A or B 👇", "verdictq")
+
+    /** A question with two opposite answer cards (A / B): the mid-video judge poll and the verdict ending. */
+    private fun abCards(c: Canvas, s: Scene, lt: Double, defaultEmoji: String, footer: String, key: String) {
+        val e = s.emoji.ifBlank { defaultEmoji }
         emoji(c, e, W / 2, 430f + (sin(4 * lt) * 8).toFloat(), outBack(lt / 0.45).toFloat() * 170f)
-        drawBlock(c, block("verdictq", upper(s.text.ifBlank { s.say }), display, 96f, zoneW, 300f), W / 2, 680f, clamp((lt - 0.1) / 0.3).toFloat())
+        drawBlock(c, block(key, upper(s.text.ifBlank { s.say }), display, 96f, zoneW, 300f), W / 2, 680f, clamp((lt - 0.1) / 0.3).toFloat())
         val cols = listOf(palette.accent, palette.accent2)
         for (k in 0..1) {
             val a = clamp((lt - 0.45 - k * 0.2) / 0.3).toFloat()
@@ -1293,7 +1305,7 @@ class ScenePainter(
         val b = clamp((lt - 1.0) / 0.3).toFloat()
         if (b > 0f) {
             tp.typeface = bold; tp.textSize = 44f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(readable(palette.text), (255 * b).toInt())
-            c.drawText("Comment A or B 👇", W / 2, 1210f, tp)
+            c.drawText(footer, W / 2, 1210f, tp)
             tp.textAlign = Paint.Align.LEFT
         }
     }
@@ -2716,9 +2728,9 @@ class ScenePainter(
         const val FINISH_PAD = 16f
 
         /** Split screen: the scene card on top, the 3D panel below; captions stay under both. */
-        val SPLIT_INFO = RectF(36f, 150f, 1044f, 812f)
-        val SPLIT_3D = RectF(36f, 830f, 1044f, 1255f)
-        const val SPLIT_SCALE = 0.74f
+        val SPLIT_INFO = RectF(36f, 150f, 1044f, 760f)
+        val SPLIT_3D = RectF(36f, 775f, 1044f, 1250f)
+        const val SPLIT_SCALE = 0.70f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
         private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "")

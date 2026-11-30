@@ -242,7 +242,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 Text("3D split screen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Hint("Pictures and motion graphics on top, a live 3D animation for each scene below (globe, network, coins, DNA, 3D charts...).")
                 var split by remember { mutableStateOf(s.split3dMode) }
-                for ((id, label) in listOf("mix" to "Every other video (recommended)", "always" to "Every video", "off" to "Off")) {
+                for ((id, label) in listOf("always" to "Every video (recommended)", "mix" to "Every other video", "off" to "Off")) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = split == id, onClick = { split = id; s.split3dMode = id })
                         Text(label, fontSize = 14.sp)

@@ -176,6 +176,16 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     Switch(research, { research = it })
                 }
             }
+            Section("3D animation") {
+                // 3.16: the 3D choice sits where videos are made, not only in Settings.
+                Hint("Pictures and motion graphics on top, a live 3D animation below for every scene (3D numbers, globe, coins, DNA, 3D charts...).")
+                var split by remember { mutableStateOf(s.split3dMode) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((id, label) in listOf("always" to "3D on", "mix" to "Every other", "off" to "Off")) {
+                        FilterChip(selected = split == id, onClick = { split = id; s.split3dMode = id }, label = { Text(label) })
+                    }
+                }
+            }
             Button(
                 onClick = {
                     val p = Project(

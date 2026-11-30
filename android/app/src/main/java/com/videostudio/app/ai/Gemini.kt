@@ -61,6 +61,8 @@ class Gemini(
         image: ByteArray? = null,
         /** Lower for research and fact-checking (precise), higher for the writer (lively). */
         temperature: Double = 0.8,
+        /** How hard the model thinks first: "low" (fast; research, checks), "medium" (writing) or null (model default, slowest). */
+        thinking: String? = null,
     ): GeminiReply {
         if (apiKey.isBlank()) throw GeminiError("Add your Gemini API key in Settings (free at aistudio.google.com/apikey).")
         val extra = if (strict) emptyList() else if (autoSwitch) available() else FALLBACK_MODELS
@@ -76,7 +78,7 @@ class Gemini(
             if (tried.isNotEmpty()) notice("Switching to $m (${lastProblem}).")
             tried.add(m)
             try {
-                return call(prompt, m, json, search, image, temperature).copy(model = m)
+                return call(prompt, m, json, search, image, temperature, thinking).copy(model = m)
             } catch (e: OutOfQuota) {
                 if (e.daily) markExhausted(m) else markResting(m)
                 lastProblem = if (e.daily) "$m: ${if (keyOnFreeTier == true) "free-tier daily quota used up" else "daily limit reached"}" else "$m: busy for a minute"
@@ -90,7 +92,7 @@ class Gemini(
         )
     }
 
-    private fun call(prompt: String, model: String, json: Boolean, search: Boolean, image: ByteArray? = null, temperature: Double = 0.8): GeminiReply {
+    private fun call(prompt: String, model: String, json: Boolean, search: Boolean, image: ByteArray? = null, temperature: Double = 0.8, thinking: String? = null): GeminiReply {
         val parts = JSONArray().put(JSONObject().put("text", prompt))
         if (image != null) parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg")
             .put("data", android.util.Base64.encodeToString(image, android.util.Base64.NO_WRAP))))
@@ -98,6 +100,7 @@ class Gemini(
         val config = JSONObject().put("temperature", temperature)
         // Gemma on the Gemini API has no JSON mode; the prompt already asks for JSON and extractJson reads it.
         if (json && !isGemma(model)) config.put("responseMimeType", "application/json")
+        thinkingConfig(model, thinking)?.let { config.put("thinkingConfig", it) }
         body.put("generationConfig", config)
         if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
 
@@ -144,6 +147,8 @@ class Gemini(
                 }
                 code == 400 && (text.contains("not supported", true) || text.contains("not enabled", true) ||
                     text.contains("not found", true)) -> throw ModelMissing(reason(text))
+                // A model that does not take this thinking setting: ask again with its default once.
+                code == 400 && config.has("thinkingConfig") && text.contains("think", true) -> { config.remove("thinkingConfig"); continue }
                 code == 400 || code == 401 || code == 403 -> throw GeminiError(explain(code, text))
                 else -> {
                     // 500/503: Gemini is busy. Short waits, then the next model.
@@ -255,6 +260,21 @@ class Gemini(
          * Premium order for the script studio: Gemini Pro models (the "latest" alias, then newest first),
          * then Gemini Flash as the backup. Works with whatever names Google currently offers on the key.
          */
+        /**
+         * Speed (3.16): Gemini 3 and newer think at "high" by default, which made every script step slow. Research and
+         * checks use "low" (Google Search does the work), the writer "medium". Gemini 2.5 takes a token budget instead.
+         */
+        fun thinkingConfig(model: String, level: String?): JSONObject? {
+            if (level == null) return null
+            val gen = Regex("gemini-(\\d+)(?:\\.(\\d+))?").find(model)?.groupValues ?: return null
+            val major = gen[1].toIntOrNull() ?: return null
+            return when {
+                major >= 3 -> JSONObject().put("thinkingLevel", level)
+                major == 2 && gen[2] == "5" && !model.contains("pro") -> JSONObject().put("thinkingBudget", if (level == "low") 512 else 2048)
+                else -> null
+            }
+        }
+
         fun premiumChain(names: List<String>, preferred: List<String> = emptyList()): List<String> {
             val usable = names.map { it.removePrefix("models/") }.filter { n ->
                 n.startsWith("gemini-") && SKIP.none { n.contains(it) } && (n.contains("pro") || n.contains("flash")) && !n.contains("lite")
