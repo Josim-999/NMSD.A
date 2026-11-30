@@ -280,4 +280,15 @@ class FeatureGuardTest {
         assertTrue("the live speed test exists", File("src/test/java/com/videostudio/app/LiveScriptSpeedTest.kt").readText().contains("SPEED_LIMIT_S = 90"))
         assertTrue("speed rule in the ledger", File("../FEATURES.md").readText().contains("SCRIPT SPEED IS LOCKED"))
     }
+
+    @Test fun halfAndHalfWithRelevant3d() {
+        // 3.20, owner: exact halves (pictures and info on top, 3D below) and only 3D that matches the content and voice.
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("val SPLIT_INFO = RectF(0f, 0f, 1080f, 960f)") && painter.contains("val SPLIT_3D = RectF(0f, 960f, 1080f, 1920f)"))
+        assertTrue("the logo coin uses the official logo", painter.contains("drawLogoTile(cv, l, x, y, size, -1f)"))
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (name in listOf("logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales", "3d-word")) assertTrue(name, name in shots)
+        assertEquals("no subject named: the key word in 3D, never filler", "3d-word", shots[com.videostudio.app.render.Scene3D.pick("statement", "Nobody expected this", 2, -1)])
+        assertTrue(File("../../CLAUDE.md").readText().contains("3D must match what the scene says"))
+    }
 }

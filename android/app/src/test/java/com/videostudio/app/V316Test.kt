@@ -41,7 +41,7 @@ class V316Test {
         assertEquals(10, Scene3D.pick("hook", "", 0, -1))
         assertEquals(10, Scene3D.pick("stat", "73% of people", 2, 4))
         assertEquals(10, Scene3D.pick("question", "", 5, 1))
-        assertEquals(4, Scene3D.pick("stat", "most people", 2, -1))
+        assertEquals("3.20: no number, so the subject (people) instead of fake bars", 16, Scene3D.pick("stat", "most people", 2, -1))
         assertEquals(10, Scene3D.pick("question", "", 5, 10))
     }
 

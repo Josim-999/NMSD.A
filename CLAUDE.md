@@ -11,6 +11,8 @@
 - Script speed is locked (~35-65 s on the paid Gemini key): never add AI rounds, raise thinking levels or put a slower
   model/studio first. Before shipping changes to ai/ or Pipeline, run `LIVE_GEMINI_KEY=<key> LIVE_TOPICS='a|b|c' gradle
   :app:testDebugUnitTest --tests '*LiveScriptSpeedTest.manyTopics'` (key from the owner, never committed).
+- Split screen = exact halves (scene on top, 3D stage below). 3D must match what the scene says (Scene3D.pick from its
+  words, logo, numbers); never add filler or random 3D shapes.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.

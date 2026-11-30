@@ -56,10 +56,17 @@ class ScenePainter(
     private val split3d: Boolean = false,
 ) {
     private val scene3d = Scene3D()
+    /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
+    private val captionY = if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
     /** The 3D shot of every scene, chosen by its type and words, never the same twice in a row. */
     private val shots: IntArray = IntArray(scenes.size).also { arr ->
         var prev = -1
-        scenes.forEachIndexed { i, sc -> arr[i] = Scene3D.pick(sc.type.lowercase(Locale.ROOT), sc.say + " " + sc.text, i, prev); prev = arr[i] }
+        scenes.forEachIndexed { i, sc ->
+            // 3.20: the 3D follows what the scene says (its voice line, text, highlight and picture search) and its real logo.
+            arr[i] = Scene3D.pick(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, hasLogo = logos[i] != null,
+                judge = sc.items.size >= 2 && sc.type.lowercase(Locale.ROOT) in setOf("question", "outro"))
+            prev = arr[i]
+        }
     }
     private val motion: MotionPlan = motionPlan ?: MotionPlan(scenes.joinToString { it.say }.hashCode(), scenes.map { it.type.lowercase(Locale.ROOT) }, look)
     /** The scene being drawn and its local time (for text entrances). */
@@ -451,12 +458,11 @@ class ScenePainter(
         if (alpha >= 0.995f) c.save() else c.saveLayerAlpha(0f, 0f, W, H, (alpha * 255).toInt())
         c.translate(dx, dy)
         if (split3d) {
-            // Top panel: the scene itself (pictures, motion graphics), scaled into its own rounded card.
-            splitCard(c, SPLIT_INFO)
+            // 3.20: exact halves. Top half: the scene itself at full size and full width (pictures, text, motion
+            // graphics); its content zone (850 px) is centred in the 960 px half, so nothing is shrunk.
             c.save()
-            path.reset(); path.addRoundRect(SPLIT_INFO, 36f, 36f, Path.Direction.CW); c.clipPath(path)
-            // The scene's content zone (centred on zoneMid) lands in the middle of the top card.
-            c.translate(W / 2, SPLIT_INFO.centerY()); c.scale(SPLIT_SCALE, SPLIT_SCALE); c.translate(-W / 2, -zoneMid)
+            c.clipRect(SPLIT_INFO)
+            c.translate(0f, SPLIT_INFO.centerY() - zoneMid)
         }
         c.scale(scale * drift, scale * drift, W / 2, H * 0.42f)
         cameraMove(c, motion.camera.getOrElse(index) { 0 }, lt, dur)
@@ -741,7 +747,7 @@ class ScenePainter(
         }
         val size = tp.textSize
         c.save()
-        c.translate(CAP_CX, CAPTION_Y)
+        c.translate(CAP_CX, captionY)
         val sc = 0.85f + 0.15f * pop
         c.scale(sc, sc)
         if (style == 2) {
@@ -1241,34 +1247,33 @@ class ScenePainter(
         }
     }
 
-    /** A panel card for the split screen, in the look's own colours. */
-    private fun splitCard(c: Canvas, r: RectF) {
-        val dark = luminance(palette.bgTop) < 0.5
-        fill.shader = null; fill.color = if (dark) Color.argb(120, 0, 0, 0) else Color.argb(150, 255, 255, 255)
-        c.drawRoundRect(r, 36f, 36f, fill)
-        stroke.shader = null; stroke.strokeWidth = 3f; stroke.color = withAlpha(palette.accent, 110)
-        c.drawRoundRect(r, 36f, 36f, stroke)
-    }
-
     /** Bottom panel: the scene's 3D animation, on a floor grid, with a soft light. */
     private fun split3dPanel(c: Canvas, index: Int, lt: Double) {
-        splitCard(c, SPLIT_3D)
+        // Bottom half: a 3D stage. Dark studio gradient, a floor grid sliding towards the viewer, and the scene's 3D shot,
+        // centred in the part of the half that YouTube's buttons and title never cover.
+        val r = SPLIT_3D
         c.save()
-        path.reset(); path.addRoundRect(SPLIT_3D, 36f, 36f, Path.Direction.CW); c.clipPath(path)
-        fill.shader = LinearGradient(0f, SPLIT_3D.top, 0f, SPLIT_3D.bottom, Color.argb(160, 8, 10, 20), Color.argb(200, 2, 3, 8), Shader.TileMode.CLAMP)
-        c.drawRect(SPLIT_3D, fill); fill.shader = null
-        // Perspective floor grid sliding towards the viewer.
+        c.clipRect(r)
+        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(10, 12, 24), Color.rgb(2, 3, 8), Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
+        fill.shader = RadialGradient(W / 2, STAGE_Y, 520f, withAlpha(palette.accent, 46), 0, Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
         stroke.strokeWidth = 1.5f
-        val horizon = SPLIT_3D.top + SPLIT_3D.height() * 0.62f
+        val horizon = STAGE_Y + 140f
         val off = ((lt * 0.5) % 1.0).toFloat()
-        for (k in 0 until 8) { val f = (k + off) / 8f; val y = horizon + (SPLIT_3D.bottom - horizon) * f * f
-            stroke.color = withAlpha(palette.accent, (20 + 60 * f).toInt()); c.drawLine(SPLIT_3D.left, y, SPLIT_3D.right, y, stroke) }
-        for (k in -6..6) { stroke.color = withAlpha(palette.accent, 35); c.drawLine(W / 2 + k * 30f, horizon, W / 2 + k * 170f, SPLIT_3D.bottom, stroke) }
+        for (k in 0 until 10) { val f = (k + off) / 10f; val y = horizon + (r.bottom - horizon) * f * f
+            stroke.color = withAlpha(palette.accent, (18 + 55 * f).toInt()); c.drawLine(r.left, y, r.right, y, stroke) }
+        for (k in -7..7) { stroke.color = withAlpha(palette.accent, 30); c.drawLine(W / 2 + k * 34f, horizon, W / 2 + k * 190f, r.bottom, stroke) }
         val sc = scenes[index]
         val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
-        scene3d.shot(c, shots.getOrElse(index) { 0 }, lt, W / 2, SPLIT_3D.centerY() - 10f, SPLIT_3D.height() * 0.24f,
-            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc))
+        val logo = logos[index]
+        scene3d.shot(c, shots.getOrElse(index) { 10 }, lt, W / 2, STAGE_Y, STAGE_SIZE,
+            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc),
+            face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
         c.restore()
+        // The seam: a thin glowing line between the two halves.
+        fill.shader = LinearGradient(0f, r.top - 3f, W, r.top + 3f, withAlpha(palette.accent, 0), palette.accent, Shader.TileMode.MIRROR)
+        c.drawRect(0f, r.top - 3f, W, r.top + 3f, fill); fill.shader = null
     }
 
     /** The word or number the 3D text shot shows: the stat's number, "?" for a question, the hook's key word. */
@@ -1305,7 +1310,7 @@ class ScenePainter(
         val b = clamp((lt - 1.0) / 0.3).toFloat()
         if (b > 0f) {
             tp.typeface = bold; tp.textSize = 44f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(readable(palette.text), (255 * b).toInt())
-            c.drawText(footer, W / 2, 1210f, tp)
+            c.drawText(footer, W / 2, if (split3d) 1158f else 1210f, tp)
             tp.textAlign = Paint.Align.LEFT
         }
     }
@@ -1336,6 +1341,7 @@ class ScenePainter(
 
     /** A glass pill with the logo and name, for scenes that mention a brand. */
     private fun badge(c: Canvas, s: Scene, index: Int, lt: Double) {
+        if (split3d && shots.getOrNull(index) == 11) return // the official logo turns on the 3D coin below instead
         if (s.type == "logo" || s.brand.isBlank()) return
         if (index == 0 && seriesName.isNotBlank()) return // the series badge sits there
         if (s.type == "photo" && media[index]?.get(this) == null) return // that scene already became the logo scene
@@ -2177,15 +2183,15 @@ class ScenePainter(
                 fill.shader = null
                 fill.color = Color.argb(185, 255, 224, 102)
                 path.reset()
-                val top = CAPTION_Y - size * 0.72f
-                val bot = CAPTION_Y + size * 0.16f
+                val top = captionY - size * 0.72f
+                val bot = captionY + size * 0.16f
                 val right = x - 10f + (widths[i] + 20f) * k
                 path.moveTo(x - 12f, top + 6f); path.lineTo(right, top); path.lineTo(right + 4f, bot - 4f); path.lineTo(x - 8f, bot)
                 path.close()
                 c.drawPath(path, fill)
             }
             tp.color = if (emph) palette.accent else palette.text
-            c.drawText(word, x, CAPTION_Y, tp)
+            c.drawText(word, x, captionY, tp)
             x += widths[i] + space
         }
     }
@@ -2681,7 +2687,7 @@ class ScenePainter(
         }
         val size = tp.textSize
         val pillK = outCubic((t - g.start) / 0.2).toFloat()
-        glassCard(c, CAP_CX - total / 2 - 44f, CAPTION_Y - size * 1.05f, CAP_CX + total / 2 + 44f, CAPTION_Y + size * 0.5f, 40f, pillK)
+        glassCard(c, CAP_CX - total / 2 - 44f, captionY - size * 1.05f, CAP_CX + total / 2 + 44f, captionY + size * 0.5f, 40f, pillK)
         var x = CAP_CX - total / 2
         texts.forEachIndexed { i, word ->
             val start = g.words[i].start
@@ -2690,7 +2696,7 @@ class ScenePainter(
             val nextStart = g.words.getOrNull(i + 1)?.start ?: g.end
             val active = t >= start && t < nextStart
             if (e > 0f) {
-                val y = CAPTION_Y + 26f * (1 - e)
+                val y = captionY + 26f * (1 - e)
                 if (e < 0.95f) { // motion-blur ghosts while the word arrives
                     tp.shader = null
                     tp.color = withAlpha(palette.text, (60 * (1 - e)).toInt())
@@ -2728,9 +2734,12 @@ class ScenePainter(
         const val FINISH_PAD = 16f
 
         /** Split screen: the scene card on top, the 3D panel below; captions stay under both. */
-        val SPLIT_INFO = RectF(36f, 150f, 1044f, 760f)
-        val SPLIT_3D = RectF(36f, 775f, 1044f, 1250f)
-        const val SPLIT_SCALE = 0.70f
+        val SPLIT_INFO = RectF(0f, 0f, 1080f, 960f)
+        val SPLIT_3D = RectF(0f, 960f, 1080f, 1920f)
+        /** Centre and scale of the 3D stage: inside the bottom half, clear of YouTube's title and buttons (bottom ~300 px). */
+        const val STAGE_Y = 1340f
+        const val STAGE_SIZE = 195f
+        const val SPLIT_CAPTION_Y = 1010f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
         private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "")

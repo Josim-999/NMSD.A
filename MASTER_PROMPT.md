@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.19)
+# Video Studio: master prompt (state at version 3.20)
 
-The full app (every feature up to 3.19) lives in this repository:
+The full app (every feature up to 3.20) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.19). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.20). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.19. If it was merged into main, continue from the newest commit that contains
-  "3.19" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.20. If it was merged into main, continue from the newest commit that contains
+  "3.20" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -55,17 +55,19 @@ MY STANDING RULES (never break them)
     the key in a file). It must pass: every topic < 90 s, judge poll + verdict kept, content gate passed.
 11. A started script must always finish, even if I close the app (resume job + battery exemption, since 3.19).
 12. Everything I asked for in earlier updates stays in every later update.
+13. The split screen is exact halves (pictures and info on top, 3D below), and every 3D animation must match what the
+    scene says. No irrelevant or filler 3D, ever (since 3.20).
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.19 -> 3.20).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.20 -> 3.21).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.19)
+WHAT THE APP IS (3.20)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s
@@ -85,8 +87,13 @@ Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts 
 - Visuals (render/): ScenePainter draws every frame on Canvas:
   - 14 style families (Look, 224 looks, least-recently-used rotation over 16)
   - about 115 motion techniques (MotionPlan)
-  - 3D split screen in every video by default: info card on top, a Canvas 3D engine (Scene3D, 11 shots including
-    extruded 3D text) below; the choice is on the New video screen and in Settings
+  - 3D split screen in every video by default, exact halves since 3.20: top half (0-960 px) the scene at full size and
+    full width (pictures, text, motion graphics), bottom half (960-1920) a 3D stage, captions on the seam. The 3D comes
+    ONLY from what the scene says (Scene3D.pick, 22 shots): the brand's official logo on a 3D coin, the stat's number in
+    3D, the chart's real values, money -> coins, phone/apps -> phone, users/people -> crowd, growth -> trend up,
+    decline -> trend down, time -> clock, security/ban -> padlock, company/city -> skyline, idea -> light bulb,
+    space/launch -> rocket, world -> globe, AI/data -> network, the judge poll and verdict -> scales of justice; anything
+    else -> the scene's own key word in 3D. Never a random filler shape. The choice is on the New video screen and in Settings
   - A/B judge cards
   - backdrops, verified logos, 5-10 checked pictures and clips (MediaFinder + VisionCheck)
 - Rendering: GPU on Android 10+, else parallel CPU painters (up to 4), else one thread. Audio is encoded in parallel.

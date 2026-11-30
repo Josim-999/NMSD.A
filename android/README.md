@@ -238,6 +238,21 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.20: exact half/half split, and only relevant 3D
+
+- **Layout:** the top half (0–960 px) holds the scene at full size and full width (pictures, text, motion graphics). The bottom half (960–1920) is a 3D stage, centred clear of YouTube's title and buttons. Captions sit on the seam.
+- **Relevant 3D only:** every 3D animation comes from what that scene says:
+  - the brand's official logo on a turning 3D coin
+  - the stat's number in 3D, and 3D bars from the chart's real values
+  - money becomes coins, phone/apps a phone, users/households a crowd of people
+  - growth becomes a rising trend arrow, a decline a falling one
+  - time becomes a clock with racing hands, a ban or password a padlock snapping shut
+  - a company or city becomes a skyline, an idea a light bulb, a launch a rocket
+  - the world becomes a globe, AI/data a network
+  - the judge poll and the verdict get scales of justice tipping between A and B
+  - anything else shows the scene's own key word in 3D
+- No random filler shapes. A subject shot never repeats back to back.
+
 ## 3.19: script speed locked, and scripts finish when the app is closed
 
 - These were measured live on the owner's paid key with the app's real code, on 6 topics: **35–64 s per script** (before: 33–75 s). The changes:

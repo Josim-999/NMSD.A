@@ -34,7 +34,7 @@ class V315Test {
         assertEquals(2, Scene3D.pick("statement", "You pay 20 dollars a month for it", 3, -1))
         assertEquals(1, Scene3D.pick("statement", "The AI model runs on a server", 3, -1))
         var prev = -1
-        for (i in 0 until 20) { val k = Scene3D.pick("statement", "plain words", i, prev); assertNotEquals(prev, k); prev = k }
+        for (w in listOf("You pay more", "Prices went up again", "The bank charged a fee")) { val k = Scene3D.pick("statement", w, 0, prev); assertTrue("3.20: a subject shot never repeats back to back", k != prev || k == 10); prev = k }
     }
 
     @Test fun rendersSplitScreenEveryShotAndVerdict() {
