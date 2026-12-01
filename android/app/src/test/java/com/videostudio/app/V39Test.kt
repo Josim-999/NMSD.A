@@ -89,9 +89,10 @@ class V39Test {
 
     @Test fun premiumGeminiPrefersProThenFlash() {
         val chain = Gemini.premiumChain(listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-pro-preview", "gemini-pro-latest", "gemini-2.5-flash-lite", "gemma-3-27b-it", "gemini-2.5-flash-image"))
-        assertEquals("gemini-pro-latest", chain.first())
-        assertTrue(chain.indexOf("gemini-3-pro-preview") < chain.indexOf("gemini-2.5-pro"))
-        assertTrue(chain.indexOf("gemini-2.5-pro") < chain.indexOf("gemini-2.5-flash"))
+        // 3.25 (owner's choice, speed lock): fast Flash first, then Pro (newest Pro first among them).
+        assertEquals("gemini-2.5-flash", chain.first())
+        assertTrue(chain.indexOf("gemini-pro-latest") < chain.indexOf("gemini-3-pro-preview") && chain.indexOf("gemini-3-pro-preview") < chain.indexOf("gemini-2.5-pro"))
+        assertTrue(chain.indexOf("gemini-2.5-flash") < chain.indexOf("gemini-2.5-pro"))
         assertTrue("never lite, gemma or image models for scripts", chain.none { it.contains("lite") || it.startsWith("gemma") || it.contains("image") })
         assertEquals("gemini-2.5-flash-lite", Gemini.visionChain(listOf("gemini-2.5-flash", "gemini-2.5-flash-lite")).first())
     }
@@ -133,12 +134,12 @@ class V39Test {
         val names = listOf("gemini-2.5-pro", "gemini-3.8-flash", "gemini-omni-1.1-flash", "gemini-omni-1.2-flash", "gemini-omni-flash-preview", "gemini-2.5-flash", "gemini-3.1-flash-lite")
         val chain = Gemini.premiumChain(names)
         assertEquals("gemini-3.8-flash", chain.first())
-        assertTrue(chain.indexOf("gemini-2.5-pro") < chain.indexOf("gemini-2.5-flash"))
+        assertTrue("3.25: Flash before Pro", chain.indexOf("gemini-2.5-flash") < chain.indexOf("gemini-2.5-pro"))
         assertTrue("named preview families after the numbered ones", chain.indexOf("gemini-omni-1.2-flash") > chain.indexOf("gemini-2.5-flash"))
         assertTrue(chain.none { it.contains("lite") })
         val withSettings = Gemini.premiumChain(names, listOf("gemini-3.8-flash", "gemini-3.1-flash-lite"))
         assertEquals("gemini-3.8-flash", withSettings.first())
-        assertTrue("a newer Pro of the same generation still wins", Gemini.premiumChain(listOf("gemini-3.8-flash", "gemini-3.8-pro")).first() == "gemini-3.8-pro")
+        assertTrue("3.25: fast Flash before a Pro of the same generation", Gemini.premiumChain(listOf("gemini-3.8-flash", "gemini-3.8-pro")).first() == "gemini-3.8-flash")
     }
 
     @Test fun quotaDetailNamesTheProject() {

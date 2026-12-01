@@ -105,7 +105,15 @@ class Scene3D {
     private val path = Path()
     private val light = norm(floatArrayOf(-0.45f, 0.65f, -0.6f))
 
-    private class Face(val pts: FloatArray, val depth: Float, val color: Int)
+    private class Face(val pts: FloatArray, val depth: Float, val color: Int, val base: Int, val shade: Float)
+
+    /**
+     * 3.24: the surface look of every mesh (set per scene by the stage plan). 0 solid, 1 glass, 2 wireframe,
+     * 3 chrome metal, 4 clay, 5 hologram, 6 toon/cel, 7 neon.
+     */
+    var material = 0
+    /** Time used by the glitch material's jitter (set with each shot). */
+    private var glitchT = 0f
 
     /**
      * Draws [items] centred at (cx, cy); [size] = pixels per world unit at the centre; rotation by [yaw]
@@ -144,19 +152,67 @@ class Scene3D {
                 val shade = 0.32f + 0.68f * (nx * light[0] + ny * light[1] + nz * light[2]).coerceIn(0f, 1f)
                 val pts = FloatArray(f.size * 2)
                 for ((k, i) in f.withIndex()) { val p = world[i]; val k2 = size * d / (p[2] + d); pts[k * 2] = cx + p[0] * k2; pts[k * 2 + 1] = cy - p[1] * k2 }
-                faces += Face(pts, mz, shadeColor(it.color, shade))
+                faces += Face(pts, mz, shadeColor(it.color, shade), it.color, shade)
             }
         }
         faces.sortByDescending { it.depth }
+        val w0 = edge.strokeWidth
         for (f in faces) {
             path.reset(); path.moveTo(f.pts[0], f.pts[1])
             var i = 2; while (i < f.pts.size) { path.lineTo(f.pts[i], f.pts[i + 1]); i += 2 }
             path.close()
-            fill.color = f.color; fill.alpha = alpha
-            c.drawPath(path, fill)
-            if (edges) { edge.color = Color.argb(alpha * 40 / 255, 255, 255, 255); c.drawPath(path, edge) }
+            when (material) {
+                1 -> { // glass: see-through body, bright rim
+                    fill.color = mix(f.color, Color.WHITE, 0.25f); fill.alpha = alpha * 110 / 255; c.drawPath(path, fill)
+                    edge.color = Color.argb(alpha * 190 / 255, 255, 255, 255); edge.strokeWidth = 1.6f; c.drawPath(path, edge)
+                }
+                2 -> { // wireframe: edges only, in the object's colour
+                    edge.color = withA(mix(f.base, Color.WHITE, 0.2f), alpha * (120 + (135 * f.shade).toInt()) / 255); edge.strokeWidth = 1.8f; c.drawPath(path, edge)
+                }
+                3 -> { // chrome metal: hard contrast, cool highlights
+                    val k = (f.shade * f.shade * 1.35f).coerceIn(0.08f, 1f)
+                    fill.color = mix(shadeColor(mix(f.base, Color.rgb(200, 210, 225), 0.55f), k), Color.WHITE, if (f.shade > 0.85f) 0.45f else 0f); fill.alpha = alpha; c.drawPath(path, fill)
+                }
+                4 -> { // clay: soft pastel, no hard lines
+                    fill.color = shadeColor(mix(f.base, Color.WHITE, 0.4f), 0.62f + 0.38f * f.shade); fill.alpha = alpha; c.drawPath(path, fill)
+                }
+                5 -> { // hologram: translucent cyan light with bright edges
+                    fill.color = Color.rgb(40, (180 + 60 * f.shade).toInt(), 255); fill.alpha = alpha * (60 + (60 * f.shade).toInt()) / 255; c.drawPath(path, fill)
+                    edge.color = Color.argb(alpha * 200 / 255, 140, 240, 255); edge.strokeWidth = 1.4f; c.drawPath(path, edge)
+                }
+                6 -> { // toon / cel: three flat tones and a dark outline
+                    val k = if (f.shade > 0.7f) 1f else if (f.shade > 0.45f) 0.72f else 0.45f
+                    fill.color = shadeColor(f.base, k); fill.alpha = alpha; c.drawPath(path, fill)
+                    edge.color = Color.argb(alpha, 12, 12, 18); edge.strokeWidth = 2.6f; c.drawPath(path, edge)
+                }
+                8 -> { // glitch: the face split into red and cyan copies that jitter, like a broken digital signal
+                    val j = 3f + 5f * kotlin.math.abs(sin(f.depth * 13f + glitchT * 37f))
+                    c.save(); c.translate(-j, 0f); fill.color = Color.argb(alpha * 150 / 255, 255, 40, 80); c.drawPath(path, fill); c.restore()
+                    c.save(); c.translate(j, 0f); fill.color = Color.argb(alpha * 150 / 255, 40, 230, 255); c.drawPath(path, fill); c.restore()
+                    fill.color = f.color; fill.alpha = alpha * 200 / 255; c.drawPath(path, fill)
+                }
+                9 -> { // x-ray: dark see-through body, glowing inner structure
+                    fill.color = Color.rgb(10, 20, 40); fill.alpha = alpha * 120 / 255; c.drawPath(path, fill)
+                    edge.color = Color.argb(alpha * (90 + (140 * f.shade).toInt()) / 255, 190, 230, 255); edge.strokeWidth = 1.3f; c.drawPath(path, edge)
+                }
+                7 -> { // neon: dark body, glowing coloured edges
+                    fill.color = shadeColor(f.base, 0.12f); fill.alpha = alpha; c.drawPath(path, fill)
+                    edge.color = withA(f.base, alpha * 70 / 255); edge.strokeWidth = 6f; c.drawPath(path, edge)
+                    edge.color = withA(mix(f.base, Color.WHITE, 0.35f), alpha); edge.strokeWidth = 1.8f; c.drawPath(path, edge)
+                }
+                else -> {
+                    fill.color = f.color; fill.alpha = alpha
+                    c.drawPath(path, fill)
+                    if (edges) { edge.color = Color.argb(alpha * 40 / 255, 255, 255, 255); c.drawPath(path, edge) }
+                }
+            }
         }
+        edge.strokeWidth = w0
     }
+
+    private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt(),
+    )
 
     private fun shadeColor(c: Int, k: Float) = Color.rgb(
         (Color.red(c) * k).toInt().coerceIn(0, 255), (Color.green(c) * k).toInt().coerceIn(0, 255), (Color.blue(c) * k).toInt().coerceIn(0, 255),
@@ -180,6 +236,7 @@ class Scene3D {
              /** Draws the brand's official logo centred at (x, y) with the given size (for the logo coin). */
              face: ((Canvas, Float, Float, Float) -> Unit)? = null) {
         val t = lt.toFloat()
+        glitchT = (lt * 12).toInt() / 12f
         val yaw = 0.6f * t + 0.4f
         val intro = (1 - (1 - (lt / 0.6).coerceIn(0.0, 1.0)).let { it * it * it }).toFloat()
         val s = size * (0.6f + 0.4f * intro)
@@ -617,6 +674,142 @@ class Scene3D {
                 glow(c, cx, cy, s * 1.2f, a1)
                 render(c, listOf(Item(cube, floatArrayOf(0.35f, 0.35f, 0.35f), floatArrayOf(0f, 0f, 0f), a1, spin = t * 1.5f)), cx, cy, s, 0.6f, 0.5f)
             }
+            38 -> { // brain: two lobes of nodes with sparks running between them
+                glow(c, cx, cy, s * 1.7f, a1)
+                val pink = Color.rgb(242, 160, 190)
+                // Two wide hemispheres side by side (seen a little from above), the cerebellum tucked behind.
+                render(c, listOf(Item(sphere, floatArrayOf(0.62f, 0.55f, 1.0f), floatArrayOf(-0.38f, 0.05f, 0f), pink),
+                    Item(sphere, floatArrayOf(0.62f, 0.55f, 1.0f), floatArrayOf(0.38f, 0.05f, 0f), mix(pink, Color.WHITE, 0.15f)),
+                    Item(sphere, floatArrayOf(0.5f, 0.28f, 0.35f), floatArrayOf(0f, -0.38f, 0.62f), shadeColor(pink, 0.8f))), cx, cy, s, 0.5f * sin(t * 0.6f), 0.45f, edges = false)
+                fill.shader = null
+                for (k in 0 until 10) { val a = t * 2.2f + k * 0.63f
+                    val p = project(floatArrayOf(0.85f * cos(a) * (if (k % 2 == 0) 1 else -1), 0.1f + 0.55f * sin(a * 1.3f), -0.8f), cx, cy, s, 0f, 0f)
+                    fill.color = if (k % 3 == 0) a2 else Color.WHITE; c.drawCircle(p[0], p[1], s * 0.045f, fill) }
+            }
+            39 -> { // heart beating
+                val beat = 1f + 0.12f * kotlin.math.max(0f, sin(t * 7f)).let { it * it * it }
+                val red = Color.rgb(235, 52, 72)
+                glow(c, cx, cy, s * 1.6f * beat, red)
+                render(c, listOf(Item(sphere, floatArrayOf(0.55f * beat, 0.55f * beat, 0.5f * beat), floatArrayOf(-0.4f, 0.3f, 0f), red),
+                    Item(sphere, floatArrayOf(0.55f * beat, 0.55f * beat, 0.5f * beat), floatArrayOf(0.4f, 0.3f, 0f), red),
+                    Item(crystal, floatArrayOf(0.78f * beat, 0.85f * beat, 0.5f * beat), floatArrayOf(0f, -0.25f, 0f), shadeColor(red, 0.9f))), cx, cy, s, 0.35f * sin(t * 0.7f), 0.1f, edges = false)
+                edge.color = withA(a1, 220); edge.strokeWidth = s * 0.04f
+                path.reset(); val y = cy + s * 1.35f; path.moveTo(cx - s * 1.6f, y)
+                for (q in listOf(-0.8f to 0f, -0.5f to -0.5f, -0.35f to 0.4f, -0.2f to 0f, 1.6f to 0f)) path.lineTo(cx + s * q.first, y + s * q.second)
+                c.drawPath(path, edge); edge.strokeWidth = 1.2f
+            }
+            40 -> { // car driving, wheels spinning, road lines rushing past
+                val body = a1; val dark = Color.rgb(24, 26, 34)
+                edge.color = Color.argb(150, 255, 255, 255); edge.strokeWidth = s * 0.04f
+                for (k in 0 until 5) { val x = cx + (((k * 0.6f - t * 1.8f) % 3f + 3f) % 3f - 1.5f) * s * 1.4f; c.drawLine(x, cy + s * 0.75f, x + s * 0.35f, cy + s * 0.75f, edge) }
+                edge.strokeWidth = 1.2f
+                val bob = 0.02f * sin(t * 18f)
+                render(c, listOf(Item(cube, floatArrayOf(1.2f, 0.25f, 0.5f), floatArrayOf(0f, -0.1f + bob, 0f), body),
+                    Item(cube, floatArrayOf(0.65f, 0.22f, 0.45f), floatArrayOf(-0.1f, 0.35f + bob, 0f), mix(body, Color.WHITE, 0.25f)),
+                    Item(cube, floatArrayOf(0.55f, 0.16f, 0.46f), floatArrayOf(-0.1f, 0.36f + bob, 0f), Color.rgb(30, 40, 60)),
+                    Item(coin, floatArrayOf(0.28f, 0.1f, 0.28f), floatArrayOf(-0.75f, -0.38f, 0.52f), dark, spin = t * 9),
+                    Item(coin, floatArrayOf(0.28f, 0.1f, 0.28f), floatArrayOf(0.75f, -0.38f, 0.52f), dark, spin = t * 9),
+                    Item(coin, floatArrayOf(0.28f, 0.1f, 0.28f), floatArrayOf(-0.75f, -0.38f, -0.52f), dark),
+                    Item(coin, floatArrayOf(0.28f, 0.1f, 0.28f), floatArrayOf(0.75f, -0.38f, -0.52f), dark)), cx, cy, s, 0.5f + 0.1f * sin(t * 0.5f), 0.25f, edges = false)
+            }
+            41 -> { // airplane banking across the sky with a contrail
+                val roll = 0.25f * sin(t * 0.9f); val x = 0.4f * sin(t * 0.5f)
+                edge.color = Color.argb(110, 255, 255, 255); edge.strokeWidth = s * 0.06f
+                c.drawLine(cx - s * 2f, cy + s * 0.25f, cx + x * s - s * 0.9f, cy + s * 0.05f, edge); edge.strokeWidth = 1.2f
+                val white = Color.rgb(236, 240, 246)
+                render(c, listOf(Item(sphere, floatArrayOf(1.2f, 0.2f, 0.2f), floatArrayOf(x, roll * 0.2f, 0f), white),
+                    Item(cube, floatArrayOf(0.25f, 0.03f, 1.15f), floatArrayOf(x + 0.05f, 0f, 0f), a1),
+                    Item(cube, floatArrayOf(0.12f, 0.03f, 0.4f), floatArrayOf(x - 1.0f, 0.05f, 0f), a1),
+                    Item(cube, floatArrayOf(0.14f, 0.25f, 0.03f), floatArrayOf(x - 1.0f, 0.22f, 0f), a2)), cx, cy, s, 0.6f, 0.35f + roll, edges = false)
+            }
+            42 -> { // house: walls rise, the roof drops on, windows light up
+                val grow = ((lt / 0.8)).coerceIn(0.0, 1.0).toFloat(); val roofIn = ((lt - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat()
+                val wall = Color.rgb(236, 226, 210)
+                val items = arrayListOf(Item(cube, floatArrayOf(0.8f, 0.55f * grow + 0.01f, 0.6f), floatArrayOf(0f, -0.95f + 0.55f * grow, 0f), wall),
+                    Item(cube, floatArrayOf(1.6f, 0.04f, 1.1f), floatArrayOf(0f, -0.98f, 0f), Color.rgb(70, 130, 80)))
+                if (roofIn > 0f) items += Item(crystal, floatArrayOf(0.95f, 0.45f, 0.75f), floatArrayOf(0f, 0.35f + (1 - roofIn) * 1.2f, 0f), a2)
+                if (lt > 1.2) { items += Item(cube, floatArrayOf(0.14f, 0.14f, 0.02f), floatArrayOf(-0.38f, -0.3f, -0.61f), Color.rgb(255, 214, 90))
+                    items += Item(cube, floatArrayOf(0.14f, 0.14f, 0.02f), floatArrayOf(0.38f, -0.3f, -0.61f), Color.rgb(255, 214, 90))
+                    items += Item(cube, floatArrayOf(0.13f, 0.25f, 0.02f), floatArrayOf(0f, -0.65f, -0.61f), Color.rgb(110, 70, 40)) }
+                render(c, items, cx, cy, s, 0.55f + 0.15f * sin(t * 0.4f), 0.3f, edges = false)
+            }
+            43 -> { // trophy rising with sparkles
+                val gold = Color.rgb(255, 196, 60)
+                glow(c, cx, cy - s * 0.3f, s * 1.8f, gold)
+                render(c, listOf(Item(sphere, floatArrayOf(0.6f, 0.55f, 0.6f), floatArrayOf(0f, 0.35f, 0f), gold),
+                    Item(coin, floatArrayOf(0.62f, 0.05f, 0.62f), floatArrayOf(0f, 0.85f, 0f), mix(gold, Color.WHITE, 0.2f)),
+                    Item(cube, floatArrayOf(0.08f, 0.3f, 0.08f), floatArrayOf(0f, -0.4f, 0f), gold),
+                    Item(cube, floatArrayOf(0.45f, 0.12f, 0.45f), floatArrayOf(0f, -0.8f, 0f), Color.rgb(60, 40, 30)),
+                    Item(ring, floatArrayOf(0.17f, 1f, 0.17f), floatArrayOf(-0.62f, 0.4f, 0f), gold),
+                    Item(ring, floatArrayOf(0.17f, 1f, 0.17f), floatArrayOf(0.62f, 0.4f, 0f), gold)), cx, cy, s, t * 0.7f, 0.2f, edges = false)
+                fill.shader = null; fill.color = Color.WHITE
+                for (k in 0 until 8) { val a = k * 0.785f + t; val r = s * (1.2f + 0.2f * sin(t * 3 + k)); if (sin(t * 5 + k * 2f) > 0.3f) c.drawCircle(cx + cos(a) * r, cy - s * 0.2f + sin(a) * r * 0.7f, s * 0.04f, fill) }
+            }
+            44 -> { // 3D pie chart: slices rise and one pops out (from the scene's numbers when it has them)
+                val vals = values.filter { it > 0 }.take(5).ifEmpty { listOf(45.0, 30.0, 25.0) }
+                val total = vals.sum(); var a0 = 0f; val yw = 0.4f + 0.2f * sin(t * 0.5f); val pt = 0.85f
+                for ((k, v) in vals.withIndex()) {
+                    val sweep = (v / total * 2 * PI).toFloat() * ((lt / 1.0).coerceIn(0.0, 1.0)).toFloat()
+                    val mid = a0 + sweep / 2; val out = if (k == 0) 0.18f else 0f
+                    val ox = cos(mid) * out; val oz = sin(mid) * out
+                    val col = listOf(a1, a2, Color.rgb(120, 220, 140), Color.rgb(255, 120, 120), Color.rgb(180, 140, 255))[k % 5]
+                    for (layer in 0..5) { path.reset()
+                        val y = -0.15f + layer * 0.06f
+                        val o = project(floatArrayOf(ox, y, oz), cx, cy, s * 1.3f, yw, pt); path.moveTo(o[0], o[1])
+                        val steps = 16
+                        for (q in 0..steps) { val a = a0 + sweep * q / steps; val p = project(floatArrayOf(ox + cos(a), y, oz + sin(a)), cx, cy, s * 1.3f, yw, pt); path.lineTo(p[0], p[1]) }
+                        path.close(); fill.shader = null; fill.color = shadeColor(col, if (layer == 5) 1f else 0.55f); c.drawPath(path, fill) }
+                    a0 += sweep
+                }
+            }
+            45 -> { // hourglass with sand pouring
+                val f = ((lt / 3.0) % 1.0).toFloat()
+                val frame = Color.rgb(160, 110, 70); val sand = Color.rgb(240, 200, 120)
+                render(c, listOf(Item(crystal, floatArrayOf(0.6f, 0.7f * (1 - f) + 0.02f, 0.6f), floatArrayOf(0f, 0.25f + 0.35f * f, 0f), sand),
+                    Item(crystal, floatArrayOf(0.6f, 0.7f * f + 0.02f, 0.6f), floatArrayOf(0f, -0.95f + 0.35f * f, 0f), sand)), cx, cy, s, t * 0.4f, 0.15f, edges = false)
+                render(c, listOf(Item(sphere, floatArrayOf(0.62f, 0.7f, 0.62f), floatArrayOf(0f, 0.55f, 0f), Color.rgb(200, 225, 255)),
+                    Item(sphere, floatArrayOf(0.62f, 0.7f, 0.62f), floatArrayOf(0f, -0.55f, 0f), Color.rgb(200, 225, 255))), cx, cy, s, t * 0.4f, 0.15f, alpha = 70, edges = false)
+                render(c, listOf(Item(coin, floatArrayOf(0.8f, 0.07f, 0.8f), floatArrayOf(0f, 1.3f, 0f), frame), Item(coin, floatArrayOf(0.8f, 0.07f, 0.8f), floatArrayOf(0f, -1.3f, 0f), frame)), cx, cy, s, t * 0.4f, 0.15f, edges = false)
+                val top = project(floatArrayOf(0f, 0f, 0f), cx, cy, s, 0f, 0.15f); val bot = project(floatArrayOf(0f, -1.0f + 0.4f * f, 0f), cx, cy, s, 0f, 0.15f)
+                edge.color = sand; edge.strokeWidth = s * 0.04f; c.drawLine(top[0], top[1], bot[0], bot[1], edge); edge.strokeWidth = 1.2f
+            }
+            46 -> { // shield with a check mark appearing
+                glow(c, cx, cy, s * 1.7f, a1)
+                render(c, listOf(Item(sphere, floatArrayOf(0.9f, 1.0f, 0.22f), floatArrayOf(0f, 0.1f, 0f), a1),
+                    Item(crystal, floatArrayOf(0.7f, 0.6f, 0.2f), floatArrayOf(0f, -0.55f, 0f), shadeColor(a1, 0.85f))), cx, cy, s, 0.45f * sin(t * 0.7f), 0.05f, edges = false)
+                val k = ((lt - 0.4) / 0.5).coerceIn(0.0, 1.0).toFloat()
+                if (k > 0f) { edge.color = Color.WHITE; edge.strokeWidth = s * 0.16f; edge.strokeCap = Paint.Cap.ROUND
+                    val p1x = cx - s * 0.4f; val p1y = cy; val p2x = cx - s * 0.08f; val p2y = cy + s * 0.32f; val p3x = cx + s * 0.45f; val p3y = cy - s * 0.35f
+                    if (k < 0.4f) c.drawLine(p1x, p1y, p1x + (p2x - p1x) * k / 0.4f, p1y + (p2y - p1y) * k / 0.4f, edge)
+                    else { c.drawLine(p1x, p1y, p2x, p2y, edge); val q = (k - 0.4f) / 0.6f; c.drawLine(p2x, p2y, p2x + (p3x - p2x) * q, p2y + (p3y - p2y) * q, edge) }
+                    edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f }
+            }
+            47 -> { // target: an arrow flies into the bullseye
+                val pt = 1.45f
+                for ((k, r) in listOf(1.1f, 0.85f, 0.6f, 0.35f, 0.12f).withIndex())
+                    render(c, listOf(Item(coin, floatArrayOf(r, 0.05f + k * 0.01f, r), floatArrayOf(0f, k * 0.02f, 0f), if (k % 2 == 0) Color.rgb(235, 60, 60) else Color.WHITE)), cx, cy, s, 0f, pt, edges = false)
+                val f = ((lt - 0.3) / 0.45).coerceIn(0.0, 1.0).toFloat(); val shake = if (f >= 1f) 0.04f * sin(t * 40f) * kotlin.math.max(0f, 1f - (t - 0.75f) * 2f) else 0f
+                val tipX = cx + s * (2.4f * (1 - f)) ; val tipY = cy - s * (1.4f * (1 - f))
+                edge.color = Color.rgb(120, 80, 50); edge.strokeWidth = s * 0.06f; c.drawLine(tipX, tipY, tipX + s * 0.9f, tipY - s * (0.5f + shake), edge)
+                edge.color = a2; edge.strokeWidth = s * 0.1f; c.drawLine(tipX + s * 0.75f, tipY - s * 0.42f, tipX + s * 0.95f, tipY - s * 0.55f, edge); edge.strokeWidth = 1.2f
+            }
+            48 -> { // envelope opening, a letter sliding out
+                val open = ((lt - 0.3) / 0.6).coerceIn(0.0, 1.0).toFloat(); val out = ((lt - 0.8) / 0.6).coerceIn(0.0, 1.0).toFloat()
+                val paper = Color.rgb(245, 245, 240)
+                render(c, listOf(Item(cube, floatArrayOf(0.7f, 0.5f * 1f, 0.02f), floatArrayOf(0f, -0.2f + out * 0.6f, 0.02f), paper)), cx, cy, s, 0.3f * sin(t * 0.6f), 0.15f, edges = false)
+                render(c, listOf(Item(cube, floatArrayOf(0.9f, 0.55f, 0.05f), floatArrayOf(0f, -0.3f, -0.05f), a1),
+                    Item(crystal, floatArrayOf(0.9f, 0.4f * (1 - 2 * open).coerceAtLeast(-1f), 0.04f), floatArrayOf(0f, 0.25f + 0.2f * open, -0.06f), shadeColor(a1, 0.8f))), cx, cy, s, 0.3f * sin(t * 0.6f), 0.15f, edges = false)
+            }
+            49 -> { // map pin dropping onto a map with a ripple
+                val drop = ((lt / 0.6)).coerceIn(0.0, 1.0).toFloat(); val bounce = if (drop >= 1f) 0.12f * kotlin.math.abs(sin((t - 0.6f) * 9f)) * kotlin.math.max(0f, 1f - (t - 0.6f)) else 0f
+                render(c, listOf(Item(cube, floatArrayOf(1.6f, 0.03f, 1.1f), floatArrayOf(0f, -0.95f, 0f), Color.rgb(60, 120, 90))), cx, cy, s, 0.4f, 0.55f, edges = false)
+                for (q in 0..1) { val f = ((t * 0.8f + q * 0.5f) % 1f)
+                    render(c, listOf(Item(ring, floatArrayOf(0.15f + 0.5f * f, 1f, 0.15f + 0.5f * f), floatArrayOf(0f, -0.9f, 0f), a2)), cx, cy, s, 0.4f, 0.55f, alpha = (255 * (1 - f)).toInt(), edges = false) }
+                val y = -0.1f + (1 - drop) * 1.6f + bounce
+                render(c, listOf(Item(sphere, floatArrayOf(0.42f, 0.42f, 0.42f), floatArrayOf(0f, y + 0.25f, 0f), Color.rgb(235, 60, 60)),
+                    Item(crystal, floatArrayOf(0.3f, 0.5f, 0.3f), floatArrayOf(0f, y - 0.25f, 0f), Color.rgb(210, 45, 50)),
+                    Item(sphere, floatArrayOf(0.15f, 0.15f, 0.15f), floatArrayOf(0f, y + 0.3f, -0.36f), Color.WHITE)), cx, cy, s, 0.4f, 0.55f, edges = false)
+            }
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -706,7 +899,8 @@ class Scene3D {
         val SHOTS = listOf("globe", "network", "coins", "helix", "bars", "blocks", "torus", "crystal", "orbit-cubes", "gyroscope", "3d-word",
             "logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales",
             "neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye",
-            "vr-headset", "battery", "search", "gears", "quantum", "data-stream")
+            "vr-headset", "battery", "search", "gears", "quantum", "data-stream",
+            "brain", "heart", "car", "airplane", "house", "trophy", "pie-chart", "hourglass", "shield-check", "target", "envelope", "map-pin")
 
         /** What each shot shows, matched against the scene's own words (spoken line, on-screen text, highlight, picture search). */
         private val TOPICS: List<Pair<Int, Regex>> = listOf(
@@ -726,6 +920,18 @@ class Scene3D {
             35 to "process|processes|workflow|workflows|efficiency|productivity|mechanism|engine|engines",
             36 to "quantum|qubits?",
             37 to "data|datasets?|information|bytes|terabytes|gigabytes|streams?|streaming|downloads?|binary",
+            38 to "brain|brains|mind|minds|thinking|think|memory|memories|neurons?|psychology|iq|intelligence",
+            39 to "heart|hearts|love|loved|cardio|pulse|blood|feelings?|emotions?",
+            40 to "cars?|vehicles?|driving|drivers?|drive|tesla|uber|traffic|road|roads|automotive",
+            41 to "airplanes?|planes?|flights?|flying|airline|airlines|airport|travel|trips?|boeing|airbus",
+            42 to "house|houses|home|homes|housing|rent|mortgage|real estate|apartment|property",
+            43 to "win|wins|won|winner|winners|trophy|champion|champions|award|awards|best|victory|success",
+            44 to "percent|percentage|market share|half of|majority|portion|out of every",
+            45 to "wait|waiting|patience|deadline|countdown|running out|hourglass|limited time|too late",
+            46 to "safety|safe|protected|protection|insurance|guarantee|guaranteed|trust|trusted|verified|secure",
+            47 to "goal|goals|target|targets|aim|aimed|focus|accuracy|precise|hit|strategy",
+            48 to "email|emails|mail|letter|letters|inbox|newsletter|message sent|sent",
+            49 to "location|locations|map|maps|where|place|places|city of|country of|address|gps|nearby",
             2 to "money|price|prices|cost|costs|pay|paid|pays|paying|dollars?|cash|salary|bank|revenue|profit|income|earn|earned|fee|fees|budget|tax|\\$",
             3 to "dna|genes?|genetic|cells?|health|body|medicine|medical|disease|virus|vaccine|doctor|biology",
             12 to "phones?|smartphones?|iphone|apps?|mobile|screen|screens|texting|notification|tiktok|instagram|whatsapp|social media",
@@ -762,13 +968,34 @@ class Scene3D {
         fun planShots(scenes: List<Scene>, hasLogo: (Int) -> Boolean): IntArray {
             val arr = IntArray(scenes.size); var prev = -1; val used = HashSet<Int>()
             val seed = scenes.joinToString { it.say }.hashCode()
+            // The subjects the whole video is about (its full script), for scenes that name none of their own.
+            val topic = matches(scenes.joinToString(" ") { listOf(it.say, it.text, it.highlight, it.query).joinToString(" ") })
             scenes.forEachIndexed { i, sc ->
-                arr[i] = pickFresh(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, used, seed,
-                    hasLogo = hasLogo(i), judge = sc.items.size >= 2 && sc.type.lowercase(Locale.ROOT) in setOf("question", "outro"))
+                val type = sc.type.lowercase(Locale.ROOT)
+                val words = listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" ")
+                val judge = sc.items.size >= 2 && type in setOf("question", "outro")
+                val first = pickFresh(type, words, i, prev, used, seed, hasLogo = hasLogo(i), judge = judge)
+                // 3.25, owner: never the same animation twice in one video. Already used -> the next most relevant unused one.
+                arr[i] = if (first !in used) first else (alternatives(type, words, judge, seed, i) + topic + FALLBACK).firstOrNull { it !in used && it != prev } ?: first
                 prev = arr[i]; used += arr[i]
             }
             return arr
         }
+
+        /** Related shots for a scene whose first choice is already used in the video, most relevant first. */
+        private fun alternatives(type: String, words: String, judge: Boolean, seed: Int, index: Int): List<Int> {
+            val out = ArrayList<Int>()
+            if (judge) out += listOf(21, 47, 43, 10) // judge moments: scales, then a target ("who is right?"), a trophy, the question in 3D
+            if (type == "stat" || type == "chart") out += listOf(10, 4, 44, 17, 18, 2)
+            if (type in setOf("list", "steps", "tier")) out += listOf(5, 35, 4)
+            out += matches(words)
+            if (AI_WORD.containsMatchIn(words)) out += List(AI_FAMILY.size) { AI_FAMILY[(Math.floorMod(seed, AI_FAMILY.size) + index + it) % AI_FAMILY.size] }
+            out += 10
+            return out.distinct()
+        }
+
+        /** Last resort, still never a repeat: shots that suit almost any explainer line (the exact-data ones left out). */
+        private val FALLBACK = listOf(10, 20, 47, 14, 0, 1, 37, 35, 8, 9, 6, 7, 3, 16, 19, 12, 22, 24, 25, 29, 31, 45, 46, 49, 48, 42, 13, 41, 40, 39, 38, 43, 26, 27, 28, 30, 32, 33, 34, 36, 23, 2, 15, 17, 18)
 
         /**
          * 3.22 (Zach D Films-style bottom half): what a real, free 3D-rendered animation clip for a shot should show.
@@ -782,7 +1009,8 @@ class Scene3D {
             22 to "neural network", 23 to "microchip", 24 to "server room", 25 to "cloud computing", 26 to "robot",
             27 to "chat messages", 28 to "coding laptop", 29 to "wireless signal", 30 to "blockchain", 31 to "eye scan",
             32 to "virtual reality headset", 33 to "battery charging", 34 to "magnifying glass", 35 to "gears", 36 to "quantum computer",
-            37 to "data stream",
+            37 to "data stream", 38 to "brain", 39 to "heart", 40 to "car driving", 41 to "airplane", 42 to "house",
+            43 to "trophy", 45 to "hourglass", 46 to "shield", 47 to "target", 48 to "envelope mail", 49 to "map pin",
         )
 
         /** The AI family: a scene that only says "AI" gets one of these, a different one each time. */

@@ -301,7 +301,7 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("KIND_VIDEO -> {"))
         val shots = com.videostudio.app.render.Scene3D.SHOTS
         for (n in listOf("neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye", "vr-headset", "battery", "search", "gears", "quantum", "data-stream")) assertTrue(n, n in shots)
-        assertTrue("3.22: the painter uses the shared plan, which picks fresh shots", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.planShots(") && File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("arr[i] = pickFresh("))
+        assertTrue("3.22: the painter uses the shared plan, which picks fresh shots", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.planShots(") && File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("val first = pickFresh("))
         assertTrue(File("../../CLAUDE.md").readText().contains("Only natural human voices"))
     }
 
@@ -322,5 +322,38 @@ class FeatureGuardTest {
         for (id in listOf("llm7", "modelscope", "opencode", "gonka", "ollama", "kilo", "cohere", "agnes", "xai", "chutes", "glhf", "ovh")) assertTrue(id, id in ids)
         assertTrue(ids.size >= 21)
         assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("KeyRow(\"llm7\""))
+    }
+
+    @Test fun thousandsOfDifferent3dLooksAndLatestAi() {
+        // 3.24, owner: no repeated 3D structures (every scene a new look, recent videos remembered); latest AI as examples.
+        assertTrue(com.videostudio.app.render.Scene3D.SHOTS.size >= 50)
+        assertTrue("3.24: 3,072 looks; 3.25: 2,048 styles, 98,304 looks", com.videostudio.app.render.StageLooks.STYLES >= 2048 && com.videostudio.app.render.StageLooks.TOTAL >= 98304)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("StageLooks.plan(p.scenes, ") && pipeline.contains("settings.stageHistory = stageLooks.map { it.key } + settings.stageHistory"))
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("scene3d.material = look.material"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("Latest AI only:"))
+    }
+
+    @Test fun twoThousandStylesAtTheRightMoment() {
+        // 3.25, owner: 1,000-2,000 more 3D styles, each used at the correct time.
+        assertTrue("2,048 general + AI/tech/ICT styles", com.videostudio.app.render.StageLooks.STYLES >= 5200)
+        val p = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(p.contains("stageLight(c, r, look.light, lt)") && p.contains("stageMotion(c, look.motion, lt)"))
+        assertTrue("fits the moment", File("src/main/java/com/videostudio/app/render/StageLooks.kt").readText().contains("fun mood(s: Scene, index: Int, last: Int): Mood"))
+    }
+
+    @Test fun noAnimationTwiceAndTechStyles() {
+        // 3.25, owner: never the same animation twice in a video; AI/tech/ICT styles from smart tech creators.
+        val sc = File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText()
+        assertTrue(sc.contains("never the same animation twice in one video") && sc.contains("private val FALLBACK"))
+        val looks = File("src/main/java/com/videostudio/app/render/StageLooks.kt").readText()
+        for (n in listOf("\"glitch\"", "\"x-ray\"", "\"circuit board\"", "\"code rain\"", "\"data tunnel\"", "\"HUD rings\"", "\"blueprint grid\"", "\"cyber cyan\"", "\"matrix green\"")) assertTrue(n, looks.contains(n))
+        assertTrue("research stays fast", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("at most two, from the searches you already do; no extra searching"))
+    }
+
+    @Test fun fastFlashBeforeProWhenTheMainModelFails() {
+        // 3.25, owner's choice: a briefly unavailable 3.8 Flash falls back to other Flash models, not a slow Pro (347 s seen).
+        val chain = com.videostudio.app.ai.Gemini.premiumChain(listOf("gemini-3.8-flash", "gemini-3.7-flash", "gemini-pro-latest", "gemini-3.1-pro-preview"), listOf("gemini-3.8-flash"))
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.7-flash"), chain.take(2))
     }
 }

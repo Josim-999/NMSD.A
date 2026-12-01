@@ -16,6 +16,7 @@
 - Only natural human voices in videos (Gemini voice first, Microsoft Multilingual next); never the phone's robotic
   voice: no natural voice means the video is re-made later by itself. 3D: a relevant shot not used yet in the video;
   the bottom half prefers real 3D-rendered clips (free Pixabay/Pexels, Gemini-checked), cinematic built-in 3D otherwise.
+  Every scene a new 3D look (StageLooks: material/camera/stage/entrance, 240-look history). AI examples: newest models only.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.

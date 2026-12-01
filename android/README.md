@@ -238,6 +238,47 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.25: 2,048 3D styles, each at the right moment
+
+- **Two new style dimensions:**
+  - lighting moods: neutral, golden hour, moonlight, magenta neon, sunset, emerald, noir and fire glow
+  - motions: steady, float, breathe and sway
+
+  With the 8 materials and 8 stages, that's 2,048 named styles, each with 8 camera moves and 6 entrances: 98,304 looks per subject.
+- **The right style at the right moment.** Each scene's moment picks from the styles that fit it:
+  - hook: bold (neon or chrome, whip zoom, pop)
+  - numbers: clean (studio, solid or chrome, dolly push-in)
+  - good news: warm golden or sunset light
+  - bad news: noir or moonlight, Dutch tilt
+  - AI and tech: hologram, wireframe or neon on hex tech
+  - people and nature: clay or glass in floating dust
+  - judge question: dramatic light rays
+  - ending: mirror floor or pedestal
+
+  Neighbouring scenes never share a material, camera, stage, entrance or light.
+
+- **Never twice in a video:** every scene gets a different animation. When the best one is already used, the next most relevant unused one is picked. The judge poll keeps the scales, the ending gets a target or trophy, and a second brand shows its official logo badge on top.
+- **AI, tech and ICT styles:**
+  - materials: glitch (RGB-split) and X-ray
+  - stages: circuit board with pulses, code rain, data tunnel, HUD rings and blueprint grid
+  - lights: cyber cyan and matrix green
+
+  AI and tech scenes pick these first. That's 5,200 named styles in all.
+- **Fast latest-AI research:** newest models are looked up only for an AI company the topic names (at most two, inside the normal searches). In testing, looking up every company made research take over 100 s.
+- **Faster backup model order:** if gemini-3.8-flash briefly doesn't answer, the other fast Flash models (3.7, 3.6...) go next and Pro only after them. In one live test, the old Pro-first order made a script take 347 s.
+
+## 3.24: thousands of different 3D looks, and the latest AI in examples
+
+- **12 new 3D subjects:** brain, heart, car, airplane, house, trophy, a pie chart (from the scene's real numbers), hourglass, shield with check, target, envelope and map pin. That makes 50, each picked from the scene's words.
+- **A new look for every scene.** Each scene gets four things:
+  - a material: solid, glass, wireframe, chrome, clay, hologram, toon or neon
+  - a camera move: orbit, dolly, crane, Dutch tilt, whip zoom, parallax, top-down or macro
+  - a stage: floor grid, studio, starfield, light rays, glowing pedestal, floating dust, mirror floor or hex tech
+  - an entrance: rise, pop, spin-in, drop bounce, slide-in or materialize
+
+  That gives 3,072 looks per subject (153,600 in all). Neighbouring scenes share none of the four, and the last 240 looks used across videos are never reused.
+- **Latest AI:** when a script uses an AI model or product as an example, the research finds the newest one and the script must name it. Older versions are allowed only when the story is about that moment, with its date.
+
 ## 3.23: every free AI from the awesome-free-llm-apis list
 
 - 12 more free script writers, 21 in all:

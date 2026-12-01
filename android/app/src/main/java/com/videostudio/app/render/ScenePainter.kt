@@ -23,6 +23,7 @@ import android.text.style.ForegroundColorSpan
 import com.videostudio.app.ai.Logo
 import com.videostudio.app.data.Scene
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -56,7 +57,10 @@ class ScenePainter(
     private val split3d: Boolean = false,
     /** 3.22: real 3D-rendered animation clips for the bottom half (by scene), found and checked before rendering. */
     private val stage: Map<Int, SceneMedia.Lazy> = emptyMap(),
+    /** 3.24: material, camera, stage and entrance of each scene's 3D (planned with the look history). */
+    stageLooks: List<StageLook>? = null,
 ) {
+    private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
     private val captionY = if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
@@ -1253,16 +1257,8 @@ class ScenePainter(
         val r = SPLIT_3D
         c.save()
         c.clipRect(r)
-        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(10, 12, 24), Color.rgb(2, 3, 8), Shader.TileMode.CLAMP)
-        c.drawRect(r, fill); fill.shader = null
-        fill.shader = RadialGradient(W / 2, STAGE_Y, 520f, withAlpha(palette.accent, 46), 0, Shader.TileMode.CLAMP)
-        c.drawRect(r, fill); fill.shader = null
-        stroke.strokeWidth = 1.5f
-        val horizon = STAGE_Y + 140f
-        val off = ((lt * 0.5) % 1.0).toFloat()
-        for (k in 0 until 10) { val f = (k + off) / 10f; val y = horizon + (r.bottom - horizon) * f * f
-            stroke.color = withAlpha(palette.accent, (18 + 55 * f).toInt()); c.drawLine(r.left, y, r.right, y, stroke) }
-        for (k in -7..7) { stroke.color = withAlpha(palette.accent, 30); c.drawLine(W / 2 + k * 34f, horizon, W / 2 + k * 190f, r.bottom, stroke) }
+        val look = looks.getOrElse(index) { StageLook(0, 0, 0, 0) }
+        stageBackdrop(c, r, look.stage, lt)
         val sc = scenes[index]
         val progress = clamp(lt / dur.coerceAtLeast(0.5)).toFloat()
         val clip = stage[index]?.get(this)
@@ -1288,13 +1284,33 @@ class ScenePainter(
             fill.shader = RadialGradient(W / 2, shadowY, STAGE_SIZE * 1.3f, Color.argb(150, 0, 0, 0), 0, Shader.TileMode.CLAMP)
             c.save(); c.scale(1f, 0.22f, W / 2, shadowY); c.drawCircle(W / 2, shadowY, STAGE_SIZE * 1.3f, fill); c.restore(); fill.shader = null
             val dolly = 1f + 0.07f * progress
-            c.save(); c.scale(dolly, dolly, W / 2, STAGE_Y)
             val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
             val logo = logos[index]
-            scene3d.shot(c, shots.getOrElse(index) { 10 }, lt, W / 2, STAGE_Y, STAGE_SIZE,
-                palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc),
-                face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
-            c.restore()
+            scene3d.material = look.material
+            fun drawShot() {
+                c.save(); c.scale(dolly, dolly, W / 2, STAGE_Y)
+                stageCamera(c, look.camera, lt, progress)
+                stageEntrance(c, look.entrance, lt)
+                stageMotion(c, look.motion, lt)
+                scene3d.shot(c, shots.getOrElse(index) { 10 }, lt, W / 2, STAGE_Y, STAGE_SIZE,
+                    palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc),
+                    face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
+                c.restore()
+            }
+            if (look.stage == 6) {
+                // Mirror floor: the shot reflected below, fading into the floor.
+                val floorY = STAGE_Y + STAGE_SIZE * 1.25f
+                c.saveLayerAlpha(r.left, floorY, r.right, r.bottom, 70)
+                c.scale(1f, -1f, W / 2, floorY); drawShot()
+                c.restore()
+            }
+            drawShot()
+            scene3d.material = 0
+            stageLight(c, r, look.light, lt)
+            if (look.material == 5) { // hologram scan lines over the whole stage
+                stroke.strokeWidth = 2f; stroke.color = Color.argb(26, 120, 230, 255)
+                var y = r.top + ((lt * 60) % 8).toFloat(); while (y < r.bottom) { c.drawLine(r.left, y, r.right, y, stroke); y += 8f }
+            }
         }
         // Cinematic grade for both: a vignette and a soft fade into the seam.
         fill.shader = RadialGradient(W / 2, STAGE_Y, 760f, 0, Color.argb(150, 0, 0, 0), Shader.TileMode.CLAMP)
@@ -1305,6 +1321,168 @@ class ScenePainter(
         // The seam: a thin glowing line between the two halves.
         fill.shader = LinearGradient(0f, r.top - 3f, W, r.top + 3f, withAlpha(palette.accent, 0), palette.accent, Shader.TileMode.MIRROR)
         c.drawRect(0f, r.top - 3f, W, r.top + 3f, fill); fill.shader = null
+    }
+
+    /** 3.24: the stage behind the 3D (8 kinds; 0 is the original floor grid). */
+    private fun stageBackdrop(c: Canvas, r: RectF, kind: Int, lt: Double) {
+        val acc = palette.accent; val acc2 = palette.accent2
+        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(10, 12, 24), Color.rgb(2, 3, 8), Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
+        fill.shader = RadialGradient(W / 2, STAGE_Y, 520f, withAlpha(acc, 46), 0, Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
+        val t = lt.toFloat()
+        when (kind) {
+            1 -> { // studio cyclorama: a soft lit backdrop curving into the floor
+                fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(46, 50, 66), Color.rgb(14, 15, 22), Shader.TileMode.CLAMP); c.drawRect(r, fill)
+                fill.shader = RadialGradient(W / 2, STAGE_Y - 120f, 640f, Color.argb(90, 255, 255, 255), 0, Shader.TileMode.CLAMP); c.drawRect(r, fill); fill.shader = null
+            }
+            2 -> { // deep space starfield, slowly drifting
+                fill.color = Color.rgb(3, 4, 10); c.drawRect(r, fill)
+                for (k in 0 until 90) { val x = ((k * 397 + t * (6 + k % 5) * 4) % W); val y = r.top + (k * 211) % r.height()
+                    fill.color = Color.argb((90 + 120 * kotlin.math.abs(sin(t * 2 + k))).toInt(), 255, 255, 255); c.drawCircle(x, y, 1.2f + (k % 3), fill) }
+                fill.shader = RadialGradient(W * 0.3f, r.top + 200f, 380f, withAlpha(acc2, 40), 0, Shader.TileMode.CLAMP); c.drawRect(r, fill); fill.shader = null
+            }
+            3 -> { // light rays sweeping down from above
+                for (k in 0 until 7) { val a = -0.6f + k * 0.2f + 0.08f * sin(t * 0.7f + k)
+                    path.reset(); path.moveTo(W / 2 + (k - 3) * 40f, r.top)
+                    path.lineTo(W / 2 + kotlin.math.tan(a) * 900f - 60f, r.bottom); path.lineTo(W / 2 + kotlin.math.tan(a) * 900f + 60f, r.bottom); path.close()
+                    fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, withAlpha(if (k % 2 == 0) acc else Color.WHITE, 46), 0, Shader.TileMode.CLAMP); c.drawPath(path, fill) }
+                fill.shader = null
+            }
+            4 -> { // glowing pedestal under the subject
+                val py = STAGE_Y + STAGE_SIZE * 1.3f
+                fill.shader = RadialGradient(W / 2, py, 330f, withAlpha(acc, 120), 0, Shader.TileMode.CLAMP)
+                c.save(); c.scale(1f, 0.22f, W / 2, py); c.drawCircle(W / 2, py, 330f, fill); c.restore(); fill.shader = null
+                stroke.strokeWidth = 3f; stroke.color = withAlpha(acc, 200); c.save(); c.scale(1f, 0.22f, W / 2, py); c.drawCircle(W / 2, py, 250f, stroke); c.restore()
+            }
+            5 -> { // floating dust in the light, near and far
+                for (k in 0 until 60) { val depth = 0.4f + (k % 5) * 0.15f
+                    val x = ((k * 173 + t * 18 * depth) % (W + 40)) - 20; val y = r.top + ((k * 257 - t * 10 * depth) % r.height() + r.height()) % r.height()
+                    fill.color = withAlpha(if (k % 4 == 0) acc else Color.WHITE, (40 + 90 * depth).toInt()); c.drawCircle(x, y, 1.5f + 3f * depth, fill) }
+            }
+            6 -> { // mirror floor (the reflection is drawn with the shot): a polished floor line
+                val fy = STAGE_Y + STAGE_SIZE * 1.25f
+                fill.shader = LinearGradient(0f, fy, 0f, r.bottom, Color.rgb(20, 24, 36), Color.rgb(4, 5, 9), Shader.TileMode.CLAMP); c.drawRect(r.left, fy, r.right, r.bottom, fill); fill.shader = null
+                stroke.strokeWidth = 2f; stroke.color = withAlpha(acc, 110); c.drawLine(r.left, fy, r.right, fy, stroke)
+            }
+            7 -> { // hex tech pattern, pulsing
+                stroke.strokeWidth = 1.4f
+                val hs = 46f; val hh = hs * 1.732f
+                var row = 0; var y = r.top
+                while (y < r.bottom + hh) { var x = if (row % 2 == 0) 0f else hs * 1.5f
+                    while (x < W + hs * 3) { val d = kotlin.math.hypot(x - W / 2, y - STAGE_Y)
+                        stroke.color = withAlpha(acc, (14 + 40 * kotlin.math.max(0f, sin(t * 2f - d / 120f))).toInt())
+                        path.reset(); for (q in 0..6) { val a = q * PI.toFloat() / 3; val px = x + hs * cos(a); val py = y + hs * sin(a); if (q == 0) path.moveTo(px, py) else path.lineTo(px, py) }
+                        c.drawPath(path, stroke); x += hs * 3 }
+                    y += hh / 2; row++ }
+            }
+            8 -> { // circuit board: copper traces with pulses of light running along them
+                fill.color = Color.rgb(6, 22, 16); c.drawRect(r, fill)
+                stroke.strokeWidth = 3f
+                for (k in 0 until 14) {
+                    val y0 = r.top + 40f + (k * 67) % (r.height() - 80f); val x0 = (k * 157) % 300f; val x1 = x0 + 260f + (k * 91) % 400; val y1 = y0 + (if (k % 2 == 0) 60f else -60f)
+                    stroke.color = withAlpha(Color.rgb(200, 150, 60), 120)
+                    c.drawLine(x0, y0, x1, y0, stroke); c.drawLine(x1, y0, x1 + 60f, y1, stroke); c.drawLine(x1 + 60f, y1, W, y1, stroke)
+                    fill.color = withAlpha(Color.rgb(220, 170, 80), 200); c.drawCircle(x0, y0, 6f, fill)
+                    val f = ((t * 0.5f + k * 0.13f) % 1f); fill.color = withAlpha(acc, 230); c.drawCircle(x0 + (x1 - x0) * f, y0, 5f, fill)
+                }
+            }
+            9 -> { // code rain: columns of characters falling
+                fill.color = Color.rgb(2, 8, 4); c.drawRect(r, fill)
+                tp.typeface = android.graphics.Typeface.MONOSPACE; tp.textSize = 26f; tp.textAlign = Paint.Align.CENTER
+                for (col in 0 until 30) { val x = 18f + col * 36f; val speed = 120f + (col * 37) % 160; val head = r.top + ((t * speed + col * 211) % (r.height() + 300f)) - 150f
+                    for (k in 0 until 14) { val y = head - k * 28f; if (y < r.top || y > r.bottom) continue
+                        tp.color = if (k == 0) Color.argb(230, 220, 255, 230) else withAlpha(Color.rgb(57, 255, 122), (200 * (1 - k / 14f)).toInt())
+                        c.drawText(((col * 7 + k * 13 + (t * 8).toInt()) % 36).let { if (it < 10) ('0' + it).toString() else ('A' + it - 10).toString() }, x, y, tp) } }
+                tp.textAlign = Paint.Align.LEFT; tp.typeface = bold
+            }
+            10 -> { // data tunnel: frames rushing towards the viewer
+                fill.color = Color.rgb(2, 3, 10); c.drawRect(r, fill)
+                stroke.strokeWidth = 2.5f
+                for (k in 0 until 10) { val f = ((k / 10f + t * 0.35f) % 1f); val z = f * f
+                    val hw = 40f + z * 640f; val hh = 26f + z * 420f
+                    stroke.color = withAlpha(if (k % 2 == 0) acc else acc2, (30 + 200 * z).toInt())
+                    c.drawRect(W / 2 - hw, STAGE_Y - hh, W / 2 + hw, STAGE_Y + hh, stroke) }
+            }
+            11 -> { // HUD rings: rotating dashed rings and ticks, like a heads-up display
+                stroke.strokeWidth = 3f
+                for (k in 0 until 4) { val rad = 210f + k * 70f
+                    stroke.color = withAlpha(if (k % 2 == 0) acc else Color.WHITE, 90 - k * 12)
+                    stroke.pathEffect = android.graphics.DashPathEffect(floatArrayOf(18f + k * 10, 14f), t * (40f + k * 25) * (if (k % 2 == 0) 1 else -1))
+                    c.drawCircle(W / 2, STAGE_Y, rad, stroke) }
+                stroke.pathEffect = null
+                for (k in 0 until 36) { val a = k * PI.toFloat() / 18 + t * 0.2f; val r1 = if (k % 3 == 0) 470f else 485f
+                    stroke.color = withAlpha(acc, 80); c.drawLine(W / 2 + cos(a) * r1, STAGE_Y + sin(a) * r1, W / 2 + cos(a) * 500f, STAGE_Y + sin(a) * 500f, stroke) }
+            }
+            12 -> { // blueprint: deep blue paper with a fine technical grid
+                fill.color = Color.rgb(14, 40, 92); c.drawRect(r, fill)
+                stroke.strokeWidth = 1f
+                var x = 0f; while (x < W) { stroke.color = Color.argb(if ((x / 30).toInt() % 5 == 0) 70 else 28, 200, 225, 255); c.drawLine(x, r.top, x, r.bottom, stroke); x += 30f }
+                var y = r.top; while (y < r.bottom) { stroke.color = Color.argb(if (((y - r.top) / 30).toInt() % 5 == 0) 70 else 28, 200, 225, 255); c.drawLine(r.left, y, r.right, y, stroke); y += 30f }
+            }
+            else -> { // floor grid sliding towards the viewer (the original stage)
+                stroke.strokeWidth = 1.5f
+                val horizon = STAGE_Y + 140f
+                val off = ((lt * 0.5) % 1.0).toFloat()
+                for (k in 0 until 10) { val f = (k + off) / 10f; val y = horizon + (r.bottom - horizon) * f * f
+                    stroke.color = withAlpha(acc, (18 + 55 * f).toInt()); c.drawLine(r.left, y, r.right, y, stroke) }
+                for (k in -7..7) { stroke.color = withAlpha(acc, 30); c.drawLine(W / 2 + k * 34f, horizon, W / 2 + k * 190f, r.bottom, stroke) }
+            }
+        }
+    }
+
+    /** 3.24: the camera move on the 3D (8 kinds). */
+    private fun stageCamera(c: Canvas, kind: Int, lt: Double, progress: Float) {
+        val t = lt.toFloat()
+        when (kind) {
+            1 -> { val z = 0.9f + 0.25f * progress; c.scale(z, z, W / 2, STAGE_Y) }
+            2 -> c.translate(0f, 70f - 90f * progress)
+            3 -> c.rotate(8f * sin(t * 0.8f), W / 2, STAGE_Y)
+            4 -> { val k = clamp(lt / 0.35).toFloat(); val z = 1.6f - 0.6f * (1 - (1 - k) * (1 - k)); c.scale(z, z, W / 2, STAGE_Y) }
+            5 -> c.translate(-70f + 140f * progress, 0f)
+            6 -> { c.scale(1f, 0.82f, W / 2, STAGE_Y); c.skew(0f, 0.04f * sin(t * 0.6f)) }
+            7 -> { c.scale(1.32f, 1.32f, W / 2, STAGE_Y); c.translate(18f * sin(t * 0.5f), 10f * cos(t * 0.4f)) }
+            else -> c.translate(30f * sin(t * 0.5f), 0f)
+        }
+    }
+
+    /** 3.25: how the subject moves while the scene plays (steady, float, breathe, sway). */
+    private fun stageMotion(c: Canvas, kind: Int, lt: Double) {
+        val t = lt.toFloat()
+        when (kind) {
+            1 -> c.translate(0f, 16f * sin(t * 1.6f))
+            2 -> { val z = 1f + 0.035f * sin(t * 2.4f); c.scale(z, z, W / 2, STAGE_Y) }
+            3 -> c.rotate(3.5f * sin(t * 1.1f), W / 2, STAGE_Y + STAGE_SIZE)
+        }
+    }
+
+    /** 3.25: the lighting mood: a coloured key light from the upper left and a rim light from the right (added light). */
+    private fun stageLight(c: Canvas, r: RectF, kind: Int, lt: Double) {
+        val (key, rim) = StageLooks.LIGHT_COLORS.getOrElse(kind) { StageLooks.LIGHT_COLORS[0] }
+        val t = lt.toFloat()
+        fill.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+        fill.shader = RadialGradient(W * 0.22f + 30f * sin(t * 0.3f), STAGE_Y - 260f, 620f, withAlpha(key, if (kind == 0) 30 else 64), 0, Shader.TileMode.CLAMP)
+        c.drawRect(r, fill)
+        fill.shader = RadialGradient(W * 0.92f, STAGE_Y + 60f, 460f, withAlpha(rim, if (kind == 0) 22 else 58), 0, Shader.TileMode.CLAMP)
+        c.drawRect(r, fill)
+        fill.shader = null; fill.xfermode = null
+        if (kind == 6) { // noir: crush the colour and darken the edges
+            fill.shader = RadialGradient(W / 2, STAGE_Y, 600f, 0, Color.argb(130, 0, 0, 0), Shader.TileMode.CLAMP); c.drawRect(r, fill); fill.shader = null
+        }
+    }
+
+    /** 3.24: how the 3D arrives in the first 0.7 s (6 kinds). */
+    private fun stageEntrance(c: Canvas, kind: Int, lt: Double) {
+        val k = clamp(lt / 0.7).toFloat(); if (k >= 1f) return
+        val e = 1 - (1 - k) * (1 - k) * (1 - k)
+        when (kind) {
+            1 -> { val z = outBack(lt / 0.7).toFloat().coerceAtLeast(0.01f); c.scale(z, z, W / 2, STAGE_Y) }
+            2 -> { c.rotate(-90f * (1 - e), W / 2, STAGE_Y); c.scale(0.4f + 0.6f * e, 0.4f + 0.6f * e, W / 2, STAGE_Y) }
+            3 -> { val b = if (k < 0.6f) -360f * (1 - k / 0.6f).let { it * it } else -40f * sin((k - 0.6f) / 0.4f * PI.toFloat()); c.translate(0f, b) }
+            4 -> c.translate(-560f * (1 - e), 0f)
+            5 -> c.scale(e.coerceAtLeast(0.02f), 1f, W / 2, STAGE_Y)
+            else -> c.translate(0f, 240f * (1 - e))
+        }
     }
 
     /** The word or number the 3D text shot shows: the stat's number, "?" for a question, the hook's key word. */

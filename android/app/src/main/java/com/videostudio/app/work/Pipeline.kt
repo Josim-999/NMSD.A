@@ -751,11 +751,18 @@ class Pipeline(
         log("Motion plan: ${motion.describe()}")
         // 3D split screen: every other video by default (stable per project, so a re-render keeps its layout).
         val stage: Map<Int, SceneMedia.Lazy> = HashMap(stageFound)
+        // 3.24: a different 3D look for every scene (material, camera, stage, entrance), never one of the last 240 used.
+        // 3.25: each look fits its moment (hook bold, numbers clean, good news warm, bad news noir, AI hologram...).
+        val stageLooks = com.videostudio.app.render.StageLooks.plan(p.scenes, p.id.hashCode().toLong() * 31 + p.style, settings.stageHistory)
+        if (split3d) {
+            settings.stageHistory = stageLooks.map { it.key } + settings.stageHistory
+            log("3D looks: " + stageLooks.take(4).joinToString("; ") + if (stageLooks.size > 4) "; …" else "")
+        }
         if (split3d) log("Layout: 3D split screen (pictures and motion graphics on top, 3D animation below)." +
             if (stage.isNotEmpty()) " Real 3D animation clips for ${stage.size} scene(s); the built-in cinematic 3D for the rest." else "")
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
-            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage,
+            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920

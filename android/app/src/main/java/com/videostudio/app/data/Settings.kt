@@ -238,6 +238,11 @@ class Settings(context: Context) {
         get() = str("style_history", "").split(',').mapNotNull { it.trim().toIntOrNull() }
         set(v) = put("style_history", v.take(16).joinToString(","))
 
+    /** 3.24: the 3D looks (material, camera, stage, entrance) of the last videos, newest first; never repeated soon. */
+    var stageHistory: List<String>
+        get() = str("stage_history", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("stage_history", v.take(240).joinToString(","))
+
     /** The colour palettes of the last videos, newest first. */
     var paletteHistory: List<String>
         get() = str("palette_history", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }

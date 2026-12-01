@@ -166,6 +166,7 @@ FACTS: 6 to 10 lines, each exactly: FACT | as-of date | source title | URL
   - If two good sources disagree, give both and say so.
 COMPARISONS: 2-3 ways to make the biggest numbers feel real (e.g. "that is every person in Texas"), each computed from the facts above.
 MYTHS: 1-3 things people wrongly believe here, with the fact that corrects each.
+LATEST AI: only if the topic names an AI company or product, that one's newest version as of today (at most two; no extra searching).
 HOOK SEEDS: 3 opening lines of under 12 words, each a different technique.
 
 Never invent a fact, number, quote, name or date. If you could not verify something, leave it out.
@@ -192,6 +193,7 @@ Craft standards for this script:
 - The last line is a complete sentence that leads back into the hook (never "and that is exactly why").
 - Correct grammar, plurals and spelling of every name and term; no repeated lines or cards.
 - Every scene has a "query": 2-4 concrete, filmable words for its background picture.
+- When a line names an AI model or product as an example, use the newest version from the research, never an outdated one (older ones only for a past moment, with its date).
 """
 
         const val EDITOR_SYSTEM = """You are the executive editor and fact-checker of a large educational Shorts channel. You get a draft script as JSON and the fact sheet it was written from.

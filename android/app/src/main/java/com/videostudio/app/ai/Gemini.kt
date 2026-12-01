@@ -285,10 +285,12 @@ class Gemini(
             val usable = names.map { it.removePrefix("models/") }.filter { n ->
                 n.startsWith("gemini-") && SKIP.none { n.contains(it) } && (n.contains("pro") || n.contains("flash")) && !n.contains("lite")
             }
-            // Newest generation first (3.8 Flash beats 2.5 Pro); within a generation Pro first, stable before preview;
-            // the "pro-latest" alias (always the newest Pro) leads; other named families (omni) after the numbered ones.
+            // 3.25 (owner's choice, speed lock): fast Flash models before any Pro, so a briefly unavailable 3.8 Flash
+            // falls back to 3.7/3.6 Flash in seconds instead of a slow Pro (measured: 347 s vs ~35 s). Within Flash and
+            // within Pro: newest generation first, stable before preview; named families (omni) after the numbered ones.
             val ranked = usable.sortedWith(
-                compareByDescending<String> { it == "gemini-pro-latest" }
+                compareByDescending<String> { it.contains("flash") }
+                    .thenByDescending { it == "gemini-pro-latest" }
                     .thenBy { Regex("^gemini-\\d").containsMatchIn(it).not() && !it.endsWith("-latest") }
                     .thenByDescending { version(it) }
                     .thenByDescending { it.contains("pro") }
@@ -296,7 +298,7 @@ class Gemini(
             )
             // The models chosen in Settings (the original app's gemini-3.8-flash) come first when the key has them.
             val chosen = preferred.map { it.trim().removePrefix("models/") }.filter { it.isNotBlank() && !it.contains("lite") && (names.isEmpty() || it in usable) }
-            return (chosen + ranked).distinct().ifEmpty { listOf("gemini-3.8-flash", "gemini-pro-latest", "gemini-2.5-pro", "gemini-2.5-flash") }
+            return (chosen + ranked).distinct().ifEmpty { listOf("gemini-3.8-flash", "gemini-2.5-flash", "gemini-pro-latest", "gemini-2.5-pro") }
         }
 
         /** Fast models for picture checks (Flash-Lite first). */

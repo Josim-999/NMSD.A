@@ -38,6 +38,7 @@ Use Google Search. Find:
 1. The single most surprising, specific angle on this topic that would make a viewer stop scrolling.
 2. Eight to twelve concrete, checkable facts (numbers, dates, named studies, named tools), each with the URL of the page it came from.
 3. Common myths or mistakes people believe about it.
+4. Only if the topic itself names an AI company or product: that one's newest model or version as of today (at most two, from the searches you already do; no extra searching).
 Write plain notes in English, one fact per line in the form: FACT — source URL.
 Do not invent anything; leave out any fact you could not find a source for.
 """.trim()
@@ -155,6 +156,7 @@ STORY, JUDGE AND VALUE (what makes viewers stay and comment):
 ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script that breaks one is rejected):
 - Stay on the exact topic in EVERY scene. Never drift to another company, product or subject unless that one sentence directly explains the topic. The ending is about the topic too.
 - Write as a storyteller with one concrete, real example. Never copy encyclopedia sentences ("X, Inc. is an American company based in...").
+- Latest AI only: whenever a line names an AI model, chatbot or product as an example, use the NEWEST version in the research (today's flagship, e.g. the newest Gemini, Claude, GPT or Llama), never an outdated one; an older version only when the story is about that past moment, and then say when.
 - Every number, date, name and quote must be in the research; if it is not, leave it out. Spell names and terms exactly (e.g. "AI winters", not "AI winners").
 - Correct grammar everywhere, including plurals and articles ("AI agents", "an AI agent").
 - On-screen "text": 2-6 words, a COMPLETE phrase that makes sense alone (never cut off mid-sentence like "This period is sometimes"). List/chart items: 1-4 words each, complete.
