@@ -54,23 +54,17 @@ class ScenePainter(
     motionPlan: MotionPlan? = null,
     /** 3D split screen: pictures and motion graphics on top, a 3D animation for each scene below. */
     private val split3d: Boolean = false,
+    /** 3.22: real 3D-rendered animation clips for the bottom half (by scene), found and checked before rendering. */
+    private val stage: Map<Int, SceneMedia.Lazy> = emptyMap(),
 ) {
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
     private val captionY = if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
-    /** The 3D shot of every scene, chosen by its type and words, never the same twice in a row. */
-    private val shots: IntArray = IntArray(scenes.size).also { arr ->
-        var prev = -1
-        val used = HashSet<Int>()
-        val seed = scenes.joinToString { it.say }.hashCode()
-        scenes.forEachIndexed { i, sc ->
-            // 3.20: the 3D follows what the scene says (its voice line, text, highlight and picture search) and its real logo.
-            // 3.21: and every scene gets a relevant shot not used yet in this video.
-            arr[i] = Scene3D.pickFresh(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, used, seed, hasLogo = logos[i] != null,
-                judge = sc.items.size >= 2 && sc.type.lowercase(Locale.ROOT) in setOf("question", "outro"))
-            prev = arr[i]; used += arr[i]
-        }
-    }
+    /**
+     * The 3D shot of every scene: relevant to its words, logo and numbers (3.20), not used yet in the video (3.21);
+     * the same plan the pipeline used to find real 3D clips (3.22).
+     */
+    private val shots: IntArray = Scene3D.planShots(scenes) { logos[it] != null }
     private val motion: MotionPlan = motionPlan ?: MotionPlan(scenes.joinToString { it.say }.hashCode(), scenes.map { it.type.lowercase(Locale.ROOT) }, look)
     /** The scene being drawn and its local time (for text entrances). */
     private var curScene = -1
@@ -497,7 +491,7 @@ class ScenePainter(
         sceneOverlay(c, motion.overlay.getOrElse(index) { 0 }, lt, dur)
         if (split3d) {
             c.restore()
-            split3dPanel(c, index, lt)
+            split3dPanel(c, index, lt, dur)
         }
         curScene = savedScene; curLt = savedLt
         c.restore()
@@ -508,11 +502,13 @@ class ScenePainter(
     private fun manageMedia(index: Int, lt: Double) {
         val keep = if (index > 0 && lt < TRANSITION + 0.05) setOf(index, index - 1) else setOf(index)
         for ((i, m) in media) if (i !in keep) m.release(this)
+        for ((i, m) in stage) if (i !in keep) m.release(this)
     }
 
     /** Frees every clip; call when rendering is finished. */
     fun release() {
         media.values.forEach { it.release(this) }
+        stage.values.forEach { it.release(this) }
         logoBitmaps.values.forEach { it?.recycle() }
         grainBitmap.recycle()
         bgLow?.recycle(); bgLow = null
@@ -1251,7 +1247,7 @@ class ScenePainter(
     }
 
     /** Bottom panel: the scene's 3D animation, on a floor grid, with a soft light. */
-    private fun split3dPanel(c: Canvas, index: Int, lt: Double) {
+    private fun split3dPanel(c: Canvas, index: Int, lt: Double, dur: Double = 4.0) {
         // Bottom half: a 3D stage. Dark studio gradient, a floor grid sliding towards the viewer, and the scene's 3D shot,
         // centred in the part of the half that YouTube's buttons and title never cover.
         val r = SPLIT_3D
@@ -1268,11 +1264,43 @@ class ScenePainter(
             stroke.color = withAlpha(palette.accent, (18 + 55 * f).toInt()); c.drawLine(r.left, y, r.right, y, stroke) }
         for (k in -7..7) { stroke.color = withAlpha(palette.accent, 30); c.drawLine(W / 2 + k * 34f, horizon, W / 2 + k * 190f, r.bottom, stroke) }
         val sc = scenes[index]
-        val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
-        val logo = logos[index]
-        scene3d.shot(c, shots.getOrElse(index) { 10 }, lt, W / 2, STAGE_Y, STAGE_SIZE,
-            palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc),
-            face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
+        val progress = clamp(lt / dur.coerceAtLeast(0.5)).toFloat()
+        val clip = stage[index]?.get(this)
+        if (clip != null) {
+            // 3.22: a real 3D-rendered animation (Zach D Films-style), cover-cropped with a slow cinematic push-in.
+            val frame = clip.frameAt(lt)
+            val zoom = max(r.width() / frame.width, r.height() / frame.height) * (1.03f + 0.07f * progress)
+            val w = frame.width * zoom; val h = frame.height * zoom
+            val left = r.centerX() - w / 2 + (10f * progress - 5f); val top = r.centerY() - h / 2
+            fill.shader = null; fill.alpha = (255 * clamp(lt / 0.2)).toInt().coerceAtLeast(80); fill.isFilterBitmap = true
+            c.drawBitmap(frame, Rect(0, 0, frame.width, frame.height), RectF(left, top, left + w, top + h), fill)
+            fill.alpha = 255
+        } else {
+            // Built-in 3D with a cinematic look: soft bokeh behind, a slow dolly-in, a contact shadow on the floor.
+            for (k in 0 until 9) {
+                val bx = ((k * 211 + lt * (14 + k * 3)) % (W + 200)).toFloat() - 100f
+                val by = r.top + 90f + ((k * 137) % 520)
+                val br = 26f + (k * 17) % 46
+                fill.shader = RadialGradient(bx, by, br, withAlpha(if (k % 3 == 0) palette.accent2 else palette.accent, 38), 0, Shader.TileMode.CLAMP)
+                c.drawCircle(bx, by, br, fill); fill.shader = null
+            }
+            val shadowY = STAGE_Y + STAGE_SIZE * 1.18f
+            fill.shader = RadialGradient(W / 2, shadowY, STAGE_SIZE * 1.3f, Color.argb(150, 0, 0, 0), 0, Shader.TileMode.CLAMP)
+            c.save(); c.scale(1f, 0.22f, W / 2, shadowY); c.drawCircle(W / 2, shadowY, STAGE_SIZE * 1.3f, fill); c.restore(); fill.shader = null
+            val dolly = 1f + 0.07f * progress
+            c.save(); c.scale(dolly, dolly, W / 2, STAGE_Y)
+            val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
+            val logo = logos[index]
+            scene3d.shot(c, shots.getOrElse(index) { 10 }, lt, W / 2, STAGE_Y, STAGE_SIZE,
+                palette.accent, palette.accent2, values, sc.items.size.coerceAtLeast(3), label3d(sc),
+                face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
+            c.restore()
+        }
+        // Cinematic grade for both: a vignette and a soft fade into the seam.
+        fill.shader = RadialGradient(W / 2, STAGE_Y, 760f, 0, Color.argb(150, 0, 0, 0), Shader.TileMode.CLAMP)
+        c.drawRect(r, fill)
+        fill.shader = LinearGradient(0f, r.top, 0f, r.top + 120f, Color.argb(140, 0, 0, 0), 0, Shader.TileMode.CLAMP)
+        c.drawRect(r.left, r.top, r.right, r.top + 120f, fill); fill.shader = null
         c.restore()
         // The seam: a thin glowing line between the two halves.
         fill.shader = LinearGradient(0f, r.top - 3f, W, r.top + 3f, withAlpha(palette.accent, 0), palette.accent, Shader.TileMode.MIRROR)

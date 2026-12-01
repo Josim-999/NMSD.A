@@ -111,7 +111,7 @@ class FeatureGuardTest {
         // Clips must match the scene's words, like photos.
         val stock = File("src/main/java/com/videostudio/app/ai/Stock.kt").readText()
         val finder = File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText()
-        assertTrue(stock.contains("MediaFinder.relevance(query, slug)"))
+        assertTrue("3.22: same check; about = the search words unless told otherwise", stock.contains("MediaFinder.relevance(about, slug)") && stock.contains("about: String = query"))
         assertTrue(finder.contains("relevance(query, h.optString(\"tags\")) < minRelevance(query)) return@mapNotNull null"))
         assertTrue(com.videostudio.app.ai.MediaFinder.relevance("man sleeping bed", "man sleeping in bed 4821") >= com.videostudio.app.ai.MediaFinder.minRelevance("man sleeping bed"))
         assertTrue(com.videostudio.app.ai.MediaFinder.relevance("man sleeping bed", "city traffic night 22") < com.videostudio.app.ai.MediaFinder.minRelevance("man sleeping bed"))
@@ -301,7 +301,18 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("KIND_VIDEO -> {"))
         val shots = com.videostudio.app.render.Scene3D.SHOTS
         for (n in listOf("neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye", "vr-headset", "battery", "search", "gears", "quantum", "data-stream")) assertTrue(n, n in shots)
-        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.pickFresh("))
+        assertTrue("3.22: the painter uses the shared plan, which picks fresh shots", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.planShots(") && File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("arr[i] = pickFresh("))
         assertTrue(File("../../CLAUDE.md").readText().contains("Only natural human voices"))
+    }
+
+    @Test fun realThreeDClipsInTheBottomHalf() {
+        // 3.22, owner: Zach D Films-style bottom half, free and best quality: real 3D-rendered clips, cinematic 3D otherwise.
+        assertTrue(settings.stageClips)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("finder.pixabayVideo(subject, f, seconds, animation = true)") && pipeline.contains("\"\$subject 3d animation\""))
+        assertTrue("checked by Gemini", pipeline.contains("fits(mid, \"\$subject (3D animation)\", scene.say)"))
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("private val stage: Map<Int, SceneMedia.Lazy>") && painter.contains("Built-in 3D with a cinematic look"))
+        assertTrue(File("../../CLAUDE.md").readText().contains("real 3D-rendered clips"))
     }
 }

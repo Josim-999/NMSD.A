@@ -1,6 +1,8 @@
 package com.videostudio.app.render
 
 import android.graphics.Canvas
+import com.videostudio.app.data.Scene
+import java.util.Locale
 import android.graphics.LinearGradient
 import android.graphics.Typeface
 import android.graphics.Color
@@ -753,6 +755,36 @@ class Scene3D {
          * words name (money -> coins, phone -> phone, users -> people, growth -> trend up...), and otherwise the
          * scene's own key word in 3D. Never the same subject shot twice in a row (the key word in 3D instead).
          */
+        /**
+         * 3.22: the 3D shot of every scene of a video (same choice in the pipeline and every painter):
+         * relevant to its words, logo and numbers, and not used yet in the video.
+         */
+        fun planShots(scenes: List<Scene>, hasLogo: (Int) -> Boolean): IntArray {
+            val arr = IntArray(scenes.size); var prev = -1; val used = HashSet<Int>()
+            val seed = scenes.joinToString { it.say }.hashCode()
+            scenes.forEachIndexed { i, sc ->
+                arr[i] = pickFresh(sc.type.lowercase(Locale.ROOT), listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "), i, prev, used, seed,
+                    hasLogo = hasLogo(i), judge = sc.items.size >= 2 && sc.type.lowercase(Locale.ROOT) in setOf("question", "outro"))
+                prev = arr[i]; used += arr[i]
+            }
+            return arr
+        }
+
+        /**
+         * 3.22 (Zach D Films-style bottom half): what a real, free 3D-rendered animation clip for a shot should show.
+         * Shots that must stay exact (the official logo coin, the judge scales, real chart values, list blocks, the
+         * stat's own number) have no clip search.
+         */
+        val STAGE_SEARCH: Map<Int, String> = mapOf(
+            0 to "earth globe", 1 to "network connections", 2 to "gold coins", 3 to "dna helix", 6 to "torus", 7 to "crystal",
+            8 to "abstract cubes", 9 to "gyroscope", 12 to "smartphone", 13 to "rocket launch", 14 to "clock", 15 to "padlock",
+            16 to "crowd people", 17 to "growth chart", 18 to "falling chart", 19 to "city skyline", 20 to "light bulb",
+            22 to "neural network", 23 to "microchip", 24 to "server room", 25 to "cloud computing", 26 to "robot",
+            27 to "chat messages", 28 to "coding laptop", 29 to "wireless signal", 30 to "blockchain", 31 to "eye scan",
+            32 to "virtual reality headset", 33 to "battery charging", 34 to "magnifying glass", 35 to "gears", 36 to "quantum computer",
+            37 to "data stream",
+        )
+
         /** The AI family: a scene that only says "AI" gets one of these, a different one each time. */
         val AI_FAMILY = listOf(22, 27, 26, 23, 37, 1, 24, 25)
         private val AI_WORD = Regex("(?<![\\p{L}\\p{N}])(ai|a\\.i\\.|artificial intelligence|algorithms?|intelligent)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)

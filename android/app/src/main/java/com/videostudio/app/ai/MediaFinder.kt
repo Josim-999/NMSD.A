@@ -382,9 +382,10 @@ class MediaFinder(
     }
 
     /** A Pixabay stock video clip (free key), portrait when there is one. Returns the credit line. */
-    fun pixabayVideo(query: String, out: File, minSeconds: Double): String? {
+    fun pixabayVideo(query: String, out: File, minSeconds: Double, animation: Boolean = false): String? {
         if (pixabayKey.isBlank() || query.isBlank()) return null
-        val url = pixabayUrl("videos/", query, emptyMap())
+        // 3.22: animation = Pixabay's own "animation" category (3D renders and motion graphics, not camera footage).
+        val url = pixabayUrl("videos/", query, if (animation) mapOf("video_type" to "animation") else emptyMap())
         val hits = runCatching { JSONObject(text(url) ?: return null).getJSONArray("hits") }.getOrNull() ?: return null
         data class Pick(val hit: JSONObject, val url: String, val portrait: Boolean)
         val picks = (0 until hits.length()).mapNotNull { i ->

@@ -41,13 +41,13 @@ object Stock {
      * Downloads a portrait stock video clip for [query] into [out] (free Pexels video API, same key).
      * Picks the file closest to 1080 px wide without going over 1920. Returns the credit line, or null.
      */
-    fun pexelsVideo(key: String, query: String, out: File, minSeconds: Double): String? {
+    fun pexelsVideo(key: String, query: String, out: File, minSeconds: Double, orientation: String = "portrait", about: String = query, maxSide: Int = 1920): String? {
         if (key.isBlank() || query.isBlank()) return null
         var json: JSONObject? = null
         for (base in listOf("https://api.pexels.com/videos/search", "https://api.pexels.com/v1/videos/search")) {
             val url = base.toHttpUrl().newBuilder()
                 .addQueryParameter("query", query.take(80))
-                .addQueryParameter("orientation", "portrait")
+                .addQueryParameter("orientation", orientation)
                 .addQueryParameter("size", "medium")
                 .addQueryParameter("per_page", "8")
                 .build()
@@ -63,11 +63,11 @@ object Stock {
         for (v in candidates) {
             // The clip must be about the scene: its page name ("/video/man-sleeping-in-bed-123/") holds the search words.
             val slug = v.optString("url").substringAfter("/video/", "").replace('-', ' ')
-            if (slug.isNotBlank() && com.videostudio.app.ai.MediaFinder.relevance(query, slug) < com.videostudio.app.ai.MediaFinder.minRelevance(query)) continue
+            if (slug.isNotBlank() && com.videostudio.app.ai.MediaFinder.relevance(about, slug) < com.videostudio.app.ai.MediaFinder.minRelevance(about)) continue
             val files = v.optJSONArray("video_files") ?: continue
             // A background needs ~540 px: the smallest file at least that wide downloads and decodes far faster than full HD.
             val best = (0 until files.length()).mapNotNull { files.optJSONObject(it) }
-                .filter { it.optString("file_type") == "video/mp4" && it.optInt("height") > it.optInt("width") && it.optInt("width") in 540..1920 }
+                .filter { it.optString("file_type") == "video/mp4" && (orientation != "portrait" || it.optInt("height") > it.optInt("width")) && minOf(it.optInt("width"), it.optInt("height")) >= 540 && maxOf(it.optInt("width"), it.optInt("height")) <= maxSide }
                 .minByOrNull { it.optInt("width") }
                 ?: continue
             val link = best.optString("link")

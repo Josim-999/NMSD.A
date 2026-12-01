@@ -14,7 +14,8 @@
 - Split screen = exact halves (scene on top, 3D stage below). 3D must match what the scene says (Scene3D.pick from its
   words, logo, numbers); never add filler or random 3D shapes.
 - Only natural human voices in videos (Gemini voice first, Microsoft Multilingual next); never the phone's robotic
-  voice: no natural voice means the video is re-made later by itself. 3D: a relevant shot not used yet in the video.
+  voice: no natural voice means the video is re-made later by itself. 3D: a relevant shot not used yet in the video;
+  the bottom half prefers real 3D-rendered clips (free Pixabay/Pexels, Gemini-checked), cinematic built-in 3D otherwise.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.

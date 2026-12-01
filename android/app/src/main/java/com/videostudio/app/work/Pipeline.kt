@@ -449,6 +449,9 @@ class Pipeline(
         val pictures = java.util.concurrent.atomic.AtomicInteger()
         val backdrops = java.util.concurrent.atomic.AtomicInteger()
         val stock = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank()
+        // 3D split screen: decided before the downloads (3.22), so the bottom half's real 3D clips download with the rest.
+        val split3d = when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
+        val stageFound = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
         // Every picture and clip is looked at by Gemini before use: unrelated ones are thrown away.
         val vision = if (settings.geminiKey.isNotBlank() && settings.checkPictures) VisionCheck(settings.geminiKey, log) else null
         val rejected = java.util.concurrent.atomic.AtomicInteger()
@@ -569,6 +572,31 @@ class Pipeline(
                 }
                 val logo = logoCache.getOrPut(MediaFinder.key(name + scene.domain)) { runCatching { finder.logo(name, scene.domain, if (scene.type == "logo") scene.wiki else "", verify) }.getOrNull() }
                 if (logo != null) synchronized(logos) { logos[i] = logo }
+            }
+        }
+        // 3.22, Zach D Films-style bottom half: a real, free 3D-rendered animation clip for each scene's subject
+        // (Pixabay's animation category first, then Pexels), checked by Gemini against what the scene says. Submitted
+        // last, so the top half's pictures always come first; a scene without a good clip keeps the built-in 3D.
+        if (split3d && stock && settings.stageClips) {
+            val plan = com.videostudio.app.render.Scene3D.planShots(p.scenes) { p.scenes[it].brand.isNotBlank() }
+            for ((i, scene) in p.scenes.withIndex()) {
+                val subject = com.videostudio.app.render.Scene3D.STAGE_SEARCH[plan[i]]
+                    ?: scene.query.trim().takeIf { plan[i] == 10 && scene.type !in setOf("stat", "question", "hook") && it.isNotBlank() && !MediaFinder.isAbstract(it) }
+                    ?: continue
+                jobs += pool.submit {
+                    if (cancelled()) return@submit
+                    val f = File(dir, "stage_$i.mp4")
+                    val seconds = est[i]
+                    val credit = runCatching { finder.pixabayVideo(subject, f, seconds, animation = true) }.getOrNull()
+                        ?: runCatching { Stock.pexelsVideo(settings.pexelsKey, "$subject 3d animation", f, seconds, orientation = "landscape", about = subject) }.getOrNull()
+                        ?: return@submit
+                    val frames = File(dir, "stage_frames_$i")
+                    if (RenderGate.with(RenderGate.decode) { SceneMedia.Clip.prepare(f, seconds, frames, maxWidth = 960, maxHeight = 960) } == 0) return@submit
+                    val mid = frames.listFiles { x -> x.name.endsWith(".jpg") }?.sortedBy { it.name }?.let { it.getOrNull(it.size / 2) }
+                    if (mid != null && !fits(mid, "$subject (3D animation)", scene.say)) { frames.deleteRecursively(); return@submit }
+                    credits.add(credit)
+                    stageFound[i] = SceneMedia.Lazy { SceneMedia.Clip.loadFrames(frames) }
+                }
             }
         }
         // Animated emoji too, in the same go.
@@ -722,11 +750,12 @@ class Pipeline(
         settings.motionHistory = listOf(motion.signature) + settings.motionHistory
         log("Motion plan: ${motion.describe()}")
         // 3D split screen: every other video by default (stable per project, so a re-render keeps its layout).
-        val split3d = when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
-        if (split3d) log("Layout: 3D split screen (pictures and motion graphics on top, 3D animation below).")
+        val stage: Map<Int, SceneMedia.Lazy> = HashMap(stageFound)
+        if (split3d) log("Layout: 3D split screen (pictures and motion graphics on top, 3D animation below)." +
+            if (stage.isNotEmpty()) " Real 3D animation clips for ${stage.size} scene(s); the built-in cinematic 3D for the rest." else "")
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
-            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d,
+            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920

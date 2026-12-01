@@ -196,6 +196,11 @@ class Settings(context: Context) {
         set(v) = put("look_mode", v)
 
     /** Graphics animate at 12 fps (handmade documentary feel); the Paper look always does. */
+    /** 3.22: real, free 3D-rendered animation clips in the bottom half (Pixabay/Pexels with free keys), checked by Gemini. */
+    var stageClips: Boolean
+        get() = p.getBoolean("stage_clips", true)
+        set(v) = p.edit().putBoolean("stage_clips", v).apply()
+
     var stutter12: Boolean
         get() = p.getBoolean("stutter12", false)
         set(v) = p.edit().putBoolean("stutter12", v).apply()

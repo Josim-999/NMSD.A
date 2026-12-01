@@ -248,6 +248,10 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                         Text(label, fontSize = 14.sp)
                     }
                 }
+                var stageClips by remember { mutableStateOf(s.stageClips) }
+                ToggleRow("Real 3D animation clips", "Zach D Films style: the bottom half plays a real 3D-rendered animation of what each scene says (free Pixabay/Pexels key needed), checked by Gemini. Scenes without a good clip use the built-in cinematic 3D.", stageClips) {
+                    stageClips = it; s.stageClips = it
+                }
                 var autoMake by remember { mutableStateOf(s.autoMake) }
                 ToggleRow("Make the video right after the script", "One tap on New video: the script, voice, pictures and the finished video, without waiting for you in between.", autoMake) {
                     autoMake = it; s.autoMake = it

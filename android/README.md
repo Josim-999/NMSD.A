@@ -238,6 +238,17 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.22: Zach D Films-style bottom half (free)
+
+- **Real 3D clips:** for each scene, the app looks for a real 3D-rendered animation clip of what that scene is about, for free:
+  - First Pixabay's animation category (3D renders, not camera footage), then Pexels with "3d animation".
+  - Search words come from the scene's planned 3D subject (e.g. neural network, microchip, server room).
+  - Gemini looks at a frame of each clip and keeps only clips that match what the scene says.
+  - Clips are prepared before rendering (no decoding during the render, memory capped), then fill the bottom half with a slow push-in and a cinematic vignette.
+- **Stays built-in:** the official logo coin, the judge scales, real chart values and numbers keep the built-in 3D.
+- **Cinematic built-in 3D:** scenes without a good clip get the built-in 3D with soft bokeh, a floor shadow, a slow dolly-in and a vignette.
+- **Needs keys:** the free Pexels or Pixabay key in Settings. Settings → "Real 3D animation clips" turns it off.
+
 ## 3.21: natural human voices only, and a 3D library for AI and digital topics
 
 - **Voice:** only natural, human-sounding narrators.

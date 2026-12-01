@@ -71,10 +71,10 @@ sealed class SceneMedia {
              * (decoding a video frame by frame is slow on phones; reading JPEGs back is fast).
              * Returns how many frames were written (0 when the phone cannot read the clip).
              */
-            fun prepare(file: File, seconds: Double, dir: File, maxWidth: Int = 540): Int {
+            fun prepare(file: File, seconds: Double, dir: File, maxWidth: Int = 540, maxHeight: Int = Int.MAX_VALUE): Int {
                 dir.mkdirs()
                 dir.listFiles()?.forEach { it.delete() }
-                val clip = load(file, seconds, maxWidth) ?: return 0
+                val clip = load(file, seconds, maxWidth, maxHeight) ?: return 0
                 var n = 0
                 clip.frames.forEachIndexed { i, b ->
                     runCatching {
@@ -95,7 +95,7 @@ sealed class SceneMedia {
             }
 
             /** Decodes up to [seconds] of [file]. Null when the phone cannot read it. */
-            fun load(file: File, seconds: Double, maxWidth: Int = 540): Clip? = runCatching {
+            fun load(file: File, seconds: Double, maxWidth: Int = 540, maxHeight: Int = Int.MAX_VALUE): Clip? = runCatching {
                 val r = MediaMetadataRetriever()
                 try {
                     r.setDataSource(file.absolutePath)
@@ -104,8 +104,9 @@ sealed class SceneMedia {
                     val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return null
                     val rotation = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
                     val (vw, vh) = if (rotation % 180 == 0) w to h else h to w
-                    val tw = minOf(maxWidth, vw)
-                    val th = (vh.toLong() * tw / vw).toInt()
+                    var tw = minOf(maxWidth, vw)
+                    var th = (vh.toLong() * tw / vw).toInt()
+                    if (th > maxHeight) { tw = (tw.toLong() * maxHeight / th).toInt(); th = maxHeight }
                     val count = minOf(MAX_FRAMES, ((minOf(seconds, durMs / 1000.0)) * FPS).toInt().coerceAtLeast(1))
                     val frames = ArrayList<Bitmap>(count)
                     // Android 9+: decode the frames in one pass (one seek), much faster than seeking per frame.
