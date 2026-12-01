@@ -52,6 +52,10 @@ class BackupAi(
         val zai: String = "", val nvidia: String = "", val groq: String = "", val alibaba: String = "",
         val mistral: String = "", val openRouter: String = "", val siliconFlow: String = "",
         val cloudflareAccount: String = "", val cloudflareToken: String = "", val pollinations: String = "",
+        // 3.23: more free providers from the awesome-free-llm-apis list (freellm.net, Nov 2026).
+        val llm7: String = "", val modelScope: String = "", val openCode: String = "", val kilo: String = "",
+        val gonka: String = "", val ollama: String = "", val cohere: String = "", val agnes: String = "",
+        val chutes: String = "", val glhf: String = "", val xai: String = "", val ovh: String = "",
         val keyless: Boolean = true,
     )
 
@@ -172,19 +176,82 @@ class BackupAi(
         fun all(k: Keys) = listOf(
             BackupProvider(
                 "zai", "Z.ai GLM", "https://api.z.ai/api/paas/v4", k.zai,
-                listOf("glm-4.7-flash", "glm-4.5-flash"), listFilter = { false },
+                listOf("glm-4.7-flash", "glm-4.7", "glm-4.5-flash", "glm-4.5-air"), listFilter = { false },
                 keyPage = "https://z.ai/manage-apikey/apikey-list",
             ),
             BackupProvider(
                 "nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", k.nvidia,
                 // Best free writers first (creative-writing rankings: Kimi, DeepSeek, GLM, Qwen).
-                listOf("moonshotai/kimi-k2-instruct", "deepseek-ai/deepseek-v3.1", "qwen/qwen3-235b-a22b", "openai/gpt-oss-120b", "meta/llama-3.3-70b-instruct"),
+                listOf("moonshotai/kimi-k2.6", "z-ai/glm-5.3-flash", "moonshotai/kimi-k2-instruct", "deepseek-ai/deepseek-v3.1", "qwen/qwen3-235b-a22b", "openai/gpt-oss-120b", "meta/llama-3.3-70b-instruct"),
                 keyPage = "https://build.nvidia.com", maxModels = 4,
             ),
             BackupProvider(
                 "groq", "Groq", "https://api.groq.com/openai/v1", k.groq,
-                listOf("moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b", "qwen/qwen3-32b", "meta-llama/llama-4-maverick-17b-128e-instruct", "openai/gpt-oss-20b"),
+                listOf("openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct", "qwen/qwen3-32b", "meta-llama/llama-4-maverick-17b-128e-instruct", "openai/gpt-oss-20b"),
                 keyPage = "https://console.groq.com/keys", maxModels = 4,
+            ),
+            // 3.23: strongest free writers from the awesome-free-llm-apis list first (DeepSeek V4, GLM-5.3, Mistral Large 4,
+            // Kimi, Nemotron), then the rest. All are only used when the paid Gemini key cannot answer, so the script
+            // speed lock is untouched.
+            BackupProvider(
+                "llm7", "LLM7.io", "https://api.llm7.io/v1", k.llm7,
+                listOf("deepseek-v4-pro", "glm-5.3-flash", "DeepSeek-V4-Flash-0731"),
+                keyPage = "https://token.llm7.io", needsKey = !k.keyless && k.llm7.isBlank(),
+            ),
+            BackupProvider(
+                "modelscope", "ModelScope", "https://api-inference.modelscope.cn/v1", k.modelScope,
+                listOf("deepseek-ai/DeepSeek-V4.1-Flash", "nex-agi/Nex-N2.5-Pro", "Qwen/Qwen3-235B-A22B"),
+                keyPage = "https://modelscope.cn/my/myaccesstoken",
+            ),
+            BackupProvider(
+                "opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", k.openCode,
+                listOf("mistral-large-4", "deepseek-v4.1-flash"),
+                keyPage = "https://opencode.ai/auth",
+            ),
+            BackupProvider(
+                "gonka", "Gonka Broker", "https://proxy.gonkabroker.com/v1", k.gonka,
+                listOf("zai-org-glm-5-3-flash", "deepseek-ai-deepseek-v4-flash-0731", "minimaxai-minimax-m2-7"),
+                keyPage = "https://app.gonkabroker.com/signup",
+            ),
+            BackupProvider(
+                "ollama", "Ollama Cloud", "https://ollama.com/v1", k.ollama,
+                listOf("deepseek-v4-pro:0813", "minimax-m3"),
+                keyPage = "https://ollama.com/settings/keys",
+            ),
+            BackupProvider(
+                "kilo", "Kilo Code", "https://api.kilo.ai/api/gateway", k.kilo,
+                listOf("dots-studio-dots-3-note-preview-free", "recursive/flint-v1.0:free", "xingchen-agi/xing4.0-29b-a4b:free"),
+                listFilter = { it.optString("id").contains("free") }, keyPage = "https://app.kilo.ai/profile",
+            ),
+            BackupProvider(
+                "cohere", "Cohere", "https://api.cohere.com/compatibility/v1", k.cohere,
+                listOf("command-a-03-2025", "command-r-plus", "command-r"), listFilter = { false },
+                keyPage = "https://dashboard.cohere.com/api-keys",
+            ),
+            BackupProvider(
+                "agnes", "Agnes AI", "https://apihub.agnes-ai.com/v1", k.agnes,
+                listOf("agnes-3.0-flash", "agnes-2.5-flash"), listFilter = { false },
+                keyPage = "https://platform.agnes-ai.com/settings/apiKeys",
+            ),
+            BackupProvider(
+                "xai", "Grok (xAI)", "https://api.x.ai/v1", k.xai,
+                listOf("grok-2", "grok-2-mini"),
+                keyPage = "https://console.x.ai/",
+            ),
+            BackupProvider(
+                "chutes", "Chutes.ai", "https://api.chutes.ai/v1", k.chutes,
+                listOf("deepseek-ai/DeepSeek-R1", "meta-llama/Meta-Llama-3.1-70B-Instruct"),
+                keyPage = "https://chutes.ai/",
+            ),
+            BackupProvider(
+                "glhf", "Glhf.chat", "https://glhf.chat/api/openai/v1", k.glhf,
+                listOf("hf:meta-llama/Meta-Llama-3.1-70B-Instruct", "hf:mistralai/Mixtral-8x7B-Instruct-v0.1"), listFilter = { false },
+                keyPage = "https://glhf.chat/",
+            ),
+            BackupProvider(
+                "ovh", "OVHcloud AI", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", k.ovh,
+                listOf("qwen3.8-27b", "qwen3.6-27b"),
+                keyPage = "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", needsKey = !k.keyless && k.ovh.isBlank(), maxModels = 2,
             ),
             BackupProvider(
                 "alibaba", "Alibaba Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", k.alibaba,
@@ -193,12 +260,12 @@ class BackupAi(
             ),
             BackupProvider(
                 "mistral", "Mistral", "https://api.mistral.ai/v1", k.mistral,
-                listOf("mistral-medium-latest", "mistral-small-latest"), listFilter = { false },
+                listOf("mistral-medium-latest", "mistral-medium-3-5-128b", "mistral-small-latest", "mistral-small-4"), listFilter = { false },
                 keyPage = "https://console.mistral.ai/api-keys",
             ),
             BackupProvider(
                 "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", k.openRouter,
-                listOf("deepseek/deepseek-chat-v3.1:free", "moonshotai/kimi-k2:free", "openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free"),
+                listOf("nvidia/nemotron-3-ultra-550b-a55b:free", "baidu/ernie-5.5-flash-preview:free", "deepseek/deepseek-chat-v3.1:free", "moonshotai/kimi-k2:free", "openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free"),
                 listFilter = { it.optString("id").endsWith(":free") },
                 keyPage = "https://openrouter.ai/keys",
             ),
@@ -210,7 +277,7 @@ class BackupAi(
             BackupProvider(
                 "cloudflare", "Cloudflare", "https://api.cloudflare.com/client/v4/accounts/${k.cloudflareAccount.trim()}/ai/v1",
                 if (k.cloudflareAccount.isBlank()) "" else k.cloudflareToken,
-                listOf("@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3-30b-a3b-fp8"), listFilter = { false },
+                listOf("@cf/zai-org/glm-5.3", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3-30b-a3b-fp8"), listFilter = { false },
                 keyPage = "https://dash.cloudflare.com/profile/api-tokens",
             ),
             BackupProvider(

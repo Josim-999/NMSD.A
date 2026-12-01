@@ -183,11 +183,26 @@ class Settings(context: Context) {
     var pollinationsKey: String
         get() = str("pollinations_key", "")
         set(v) = put("pollinations_key", v.trim())
+    // 3.23: more free script writers (awesome-free-llm-apis list).
+    var llm7Key: String get() = str("llm7_key", ""); set(v) = put("llm7_key", v.trim())
+    var modelScopeKey: String get() = str("modelscope_key", ""); set(v) = put("modelscope_key", v.trim())
+    var openCodeKey: String get() = str("opencode_key", ""); set(v) = put("opencode_key", v.trim())
+    var kiloKey: String get() = str("kilo_key", ""); set(v) = put("kilo_key", v.trim())
+    var gonkaKey: String get() = str("gonka_key", ""); set(v) = put("gonka_key", v.trim())
+    var ollamaKey: String get() = str("ollama_key", ""); set(v) = put("ollama_key", v.trim())
+    var cohereKey: String get() = str("cohere_key", ""); set(v) = put("cohere_key", v.trim())
+    var agnesKey: String get() = str("agnes_key", ""); set(v) = put("agnes_key", v.trim())
+    var chutesKey: String get() = str("chutes_key", ""); set(v) = put("chutes_key", v.trim())
+    var glhfKey: String get() = str("glhf_key", ""); set(v) = put("glhf_key", v.trim())
+    var xaiKey: String get() = str("xai_key", ""); set(v) = put("xai_key", v.trim())
+    var ovhKey: String get() = str("ovh_key", ""); set(v) = put("ovh_key", v.trim())
 
     fun aiKeys() = com.videostudio.app.ai.BackupAi.Keys(
         zai = zaiKey, nvidia = nvidiaKey, groq = groqKey, alibaba = alibabaKey, mistral = mistralKey,
         openRouter = openRouterKey, siliconFlow = siliconFlowKey, cloudflareAccount = cloudflareAccount,
         cloudflareToken = cloudflareToken, pollinations = pollinationsKey, keyless = keylessBackup,
+        llm7 = llm7Key, modelScope = modelScopeKey, openCode = openCodeKey, kilo = kiloKey, gonka = gonkaKey, ollama = ollamaKey,
+        cohere = cohereKey, agnes = agnesKey, chutes = chutesKey, glhf = glhfKey, xai = xaiKey, ovh = ovhKey,
     )
 
     /** "mix" (all looks), "glass" (liquid glass only) or "classic" (dark looks only). */

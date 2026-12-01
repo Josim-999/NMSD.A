@@ -315,4 +315,12 @@ class FeatureGuardTest {
         assertTrue(painter.contains("private val stage: Map<Int, SceneMedia.Lazy>") && painter.contains("Built-in 3D with a cinematic look"))
         assertTrue(File("../../CLAUDE.md").readText().contains("real 3D-rendered clips"))
     }
+
+    @Test fun everyFreeLlmApiFromTheList() {
+        // 3.23, owner: all free providers from awesome-free-llm-apis as script writers (the paid Gemini key stays first).
+        val ids = com.videostudio.app.ai.BackupAi.all(com.videostudio.app.ai.BackupAi.Keys()).map { it.id }
+        for (id in listOf("llm7", "modelscope", "opencode", "gonka", "ollama", "kilo", "cohere", "agnes", "xai", "chutes", "glhf", "ovh")) assertTrue(id, id in ids)
+        assertTrue(ids.size >= 21)
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("KeyRow(\"llm7\""))
+    }
 }

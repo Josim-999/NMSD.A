@@ -172,6 +172,19 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 KeyRow("mistral", "Mistral — free plan", "https://console.mistral.ai/api-keys", s.mistralKey) { s.mistralKey = it }
                 KeyRow("openrouter", "OpenRouter — free models, ~50 a day", "https://openrouter.ai/keys", s.openRouterKey) { s.openRouterKey = it }
                 KeyRow("siliconflow", "SiliconFlow — free small Qwen/GLM models", "https://cloud.siliconflow.com/account/ak", s.siliconFlowKey) { s.siliconFlowKey = it }
+                // 3.23: from the awesome-free-llm-apis list; the strongest free writers first.
+                KeyRow("llm7", "LLM7.io — DeepSeek V4 Pro, GLM-5.3 (works without a key too)", "https://token.llm7.io", s.llm7Key) { s.llm7Key = it }
+                KeyRow("modelscope", "ModelScope — DeepSeek V4.1, ~2,000 a day", "https://modelscope.cn/my/myaccesstoken", s.modelScopeKey) { s.modelScopeKey = it }
+                KeyRow("opencode", "OpenCode Zen — Mistral Large 4, DeepSeek V4.1", "https://opencode.ai/auth", s.openCodeKey) { s.openCodeKey = it }
+                KeyRow("gonka", "Gonka Broker — GLM-5.3, DeepSeek V4, MiniMax (~1M tokens a month)", "https://app.gonkabroker.com/signup", s.gonkaKey) { s.gonkaKey = it }
+                KeyRow("ollama", "Ollama Cloud — DeepSeek V4 Pro, MiniMax M3", "https://ollama.com/settings/keys", s.ollamaKey) { s.ollamaKey = it }
+                KeyRow("kilo", "Kilo Code — free models, 200 an hour", "https://app.kilo.ai/profile", s.kiloKey) { s.kiloKey = it }
+                KeyRow("cohere", "Cohere — Command models, 1,000 a month", "https://dashboard.cohere.com/api-keys", s.cohereKey) { s.cohereKey = it }
+                KeyRow("agnes", "Agnes AI — agnes-3.0-flash", "https://platform.agnes-ai.com/settings/apiKeys", s.agnesKey) { s.agnesKey = it }
+                KeyRow("xai", "Grok (xAI) — free monthly credits", "https://console.x.ai/", s.xaiKey) { s.xaiKey = it }
+                KeyRow("chutes", "Chutes.ai — DeepSeek-R1", "https://chutes.ai/", s.chutesKey) { s.chutesKey = it }
+                KeyRow("glhf", "Glhf.chat — Llama 3.1 70B", "https://glhf.chat/", s.glhfKey) { s.glhfKey = it }
+                KeyRow("ovh", "OVHcloud AI — Qwen3.8 (works without a key, slow)", "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", s.ovhKey) { s.ovhKey = it }
                 Spacer(Modifier.height(8.dp))
                 Text("Cloudflare Workers AI — ~20-40 a day", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = { open("https://dash.cloudflare.com/profile/api-tokens") }) { Text("Get a free token (Workers AI)") }

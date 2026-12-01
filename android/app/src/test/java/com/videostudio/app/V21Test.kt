@@ -39,7 +39,9 @@ class V21Test {
         val keys = BackupAi.Keys(zai = "z", nvidia = "n", groq = "g", alibaba = "a", mistral = "m", openRouter = "o", siliconFlow = "s",
             cloudflareAccount = "acc", cloudflareToken = "t", pollinations = "", keyless = false)
         val all = BackupAi.all(keys)
-        assertEquals(listOf("zai", "nvidia", "groq", "alibaba", "mistral", "openrouter", "siliconflow", "cloudflare", "pollinations"), all.map { it.id })
+        val old = listOf("zai", "nvidia", "groq", "alibaba", "mistral", "openrouter", "siliconflow", "cloudflare", "pollinations")
+        // 3.23: more free services sit between them; the original nine are all still there, in the same order.
+        assertEquals(old, all.map { it.id }.filter { it in old })
         assertEquals(8, all.count { it.usable })
         assertTrue(all.first { it.id == "cloudflare" }.base.contains("/accounts/acc/ai/v1"))
         // Cloudflare needs both the account and the token.

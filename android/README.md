@@ -238,6 +238,15 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.23: every free AI from the awesome-free-llm-apis list
+
+- 12 more free script writers, 21 in all:
+  - **No key needed:** LLM7.io (DeepSeek V4 Pro, GLM-5.3) and OVHcloud (Qwen3.8).
+  - **Free key:** ModelScope, OpenCode Zen (Mistral Large 4), Gonka Broker, Ollama Cloud, Kilo Code, Cohere, Agnes AI, Grok, Chutes.ai, Glhf.chat.
+- The 9 existing ones now try the newest best free models first (Kimi K2.6, GLM-5.3, Nemotron 3 Ultra, DeepSeek V4.1).
+- The order puts the strongest writers first. The paid Gemini key still writes first, so the script speed is unchanged. The backups take over when Gemini can't answer, and each scripted line is still checked by the same quality gate.
+- Settings → Backup AI has a "Get a free key" button for each one.
+
 ## 3.22: Zach D Films-style bottom half (free)
 
 - **Real 3D clips:** for each scene, the app looks for a real 3D-rendered animation clip of what that scene is about, for free:
