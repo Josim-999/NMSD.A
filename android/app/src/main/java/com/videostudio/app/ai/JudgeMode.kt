@@ -70,6 +70,18 @@ object JudgeMode {
         return added
     }
 
+    /**
+     * 3.26: the ending's question card must not repeat the mid-video poll card (seen live: both "Autonomous future or
+     * loop trap?", which the content gate rejects as a repeat). The ending then asks for the final verdict instead.
+     */
+    fun distinctEnding(p: Project): Boolean {
+        val last = p.scenes.lastOrNull()?.takeIf { it.type == "outro" } ?: return false
+        fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
+        if (last.text.isBlank() || p.scenes.dropLast(1).none { norm(it.text) == norm(last.text) }) return false
+        last.text = "Your final verdict?"
+        return true
+    }
+
     /** Editor notes when a part of the judge structure is still missing. */
     fun advice(p: Project): List<String> {
         if (p.scenes.size < 4) return emptyList()

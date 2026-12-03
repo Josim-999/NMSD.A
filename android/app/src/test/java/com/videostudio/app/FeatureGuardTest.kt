@@ -356,4 +356,14 @@ class FeatureGuardTest {
         val chain = com.videostudio.app.ai.Gemini.premiumChain(listOf("gemini-3.8-flash", "gemini-3.7-flash", "gemini-pro-latest", "gemini-3.1-pro-preview"), listOf("gemini-3.8-flash"))
         assertEquals(listOf("gemini-3.8-flash", "gemini-3.7-flash"), chain.take(2))
     }
+
+    @Test fun freeFirstPaidLast() {
+        // 3.26, owner: free AIs first (free Gemini keys, then every free AI raced), the paid Gemini key only as the last resort.
+        assertTrue(settings.freeFirst)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.indexOf("freeGemini(prompt, json = true, search = false)") < pipeline.indexOf(".race(prompt, isScript)") &&
+            pipeline.indexOf(".race(prompt, isScript)") < pipeline.indexOf("(last resort)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText().contains("fun race("))
+        assertTrue(File("../../CLAUDE.md").readText().contains("Free first, paid last"))
+    }
 }

@@ -124,6 +124,15 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 Hint("Free key: aistudio.google.com/apikey → Create API key. Paste it here.")
                 TextButton(onClick = { open("https://aistudio.google.com/apikey") }) { Text("Open Google AI Studio") }
                 SecretField("Gemini API key", s.geminiKey) { s.geminiKey = it }
+                // 3.26: free Gemini keys first, paid key last.
+                Spacer(Modifier.height(8.dp))
+                Text("Free Gemini keys (used first, cost nothing)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Hint("In aistudio.google.com/apikey choose \"Create API key\" in a NEW project and do NOT turn on billing: same Gemini models and Google Search, free every day. Add one per Google account (one per line); the app rotates them.")
+                TextButton(onClick = { open("https://aistudio.google.com/apikey") }) { Text("Make a free Gemini key") }
+                var freeKeys by remember { mutableStateOf(s.geminiFreeKeysText) }
+                OutlinedTextField(value = freeKeys, onValueChange = { freeKeys = it; s.geminiFreeKeysText = it }, label = { Text("Free Gemini keys (one per line)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                var freeFirst by remember { mutableStateOf(s.freeFirst) }
+                ToggleRow("Free AIs first (save credit)", "Scripts are written by free Gemini keys and the free AIs below first; your paid Gemini key is used only when all of them fail, so scripts never stop.", freeFirst) { freeFirst = it; s.freeFirst = it }
                 // One tiny request to the best Pro model: shows whether Gemini premium works with this key.
                 var testing by remember { mutableStateOf(false) }
                 var testResult by remember { mutableStateOf("") }
@@ -173,7 +182,12 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 KeyRow("openrouter", "OpenRouter — free models, ~50 a day", "https://openrouter.ai/keys", s.openRouterKey) { s.openRouterKey = it }
                 KeyRow("siliconflow", "SiliconFlow — free small Qwen/GLM models", "https://cloud.siliconflow.com/account/ak", s.siliconFlowKey) { s.siliconFlowKey = it }
                 // 3.23: from the awesome-free-llm-apis list; the strongest free writers first.
-                KeyRow("llm7", "LLM7.io — DeepSeek V4 Pro, GLM-5.3 (works without a key too)", "https://token.llm7.io", s.llm7Key) { s.llm7Key = it }
+                KeyRow("cerebras", "Cerebras — very fast free tier", "https://cloud.cerebras.ai/", s.cerebrasKey) { s.cerebrasKey = it }
+                KeyRow("sambanova", "SambaNova — free tier (DeepSeek, Llama)", "https://cloud.sambanova.ai/apis", s.sambanovaKey) { s.sambanovaKey = it }
+                KeyRow("huggingface", "Hugging Face — monthly free credits, many open models", "https://huggingface.co/settings/tokens", s.huggingfaceKey) { s.huggingfaceKey = it }
+                KeyRow("github", "GitHub Models — free with a GitHub account", "https://github.com/settings/tokens", s.githubModelsKey) { s.githubModelsKey = it }
+                KeyRow("scaleway", "Scaleway — free tokens", "https://console.scaleway.com/generative-api/models", s.scalewayKey) { s.scalewayKey = it }
+                KeyRow("llm7", "LLM7.io — 91 models incl. DeepSeek V4 Pro (free token)", "https://token.llm7.io", s.llm7Key) { s.llm7Key = it }
                 KeyRow("modelscope", "ModelScope — DeepSeek V4.1, ~2,000 a day", "https://modelscope.cn/my/myaccesstoken", s.modelScopeKey) { s.modelScopeKey = it }
                 KeyRow("opencode", "OpenCode Zen — Mistral Large 4, DeepSeek V4.1", "https://opencode.ai/auth", s.openCodeKey) { s.openCodeKey = it }
                 KeyRow("gonka", "Gonka Broker — GLM-5.3, DeepSeek V4, MiniMax (~1M tokens a month)", "https://app.gonkabroker.com/signup", s.gonkaKey) { s.gonkaKey = it }

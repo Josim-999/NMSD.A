@@ -52,3 +52,19 @@ class V317Test {
         assertEquals(listOf("Fair", "Unfair"), p.scenes[2].items)
     }
 }
+
+class V326EndingTest {
+    @Test fun endingNeverRepeatsThePollCard() {
+        val p = com.videostudio.app.data.Project(id = "t326", topic = "AI agents").apply {
+            scenes = mutableListOf(
+                com.videostudio.app.data.Scene("a", type = "hook", text = "Hook"),
+                com.videostudio.app.data.Scene("Real reasoning or a loop?", type = "question", text = "Autonomous future or loop trap?", items = listOf("Future", "Trap")),
+                com.videostudio.app.data.Scene("c", type = "statement", text = "Middle"),
+                com.videostudio.app.data.Scene("So which is it?", type = "outro", text = "Autonomous future or loop trap?", items = listOf("Future", "Trap")),
+            )
+        }
+        assertTrue(JudgeMode.distinctEnding(p))
+        assertEquals("Your final verdict?", p.scenes.last().text)
+        assertTrue("the content gate no longer sees a repeat", ContentGate.check(p, "test", "built-in writer").none { it.contains("repeat") })
+    }
+}

@@ -206,7 +206,7 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
     Hint("${p.scenes.size} scenes · $words words · about ${(words / 2.9).toInt()} s")
     if (p.writer == com.videostudio.app.work.Pipeline.BUILT_IN) {
         Section("Written by the built-in writer") {
-            Hint("Every free AI was busy, so this script was written without AI from Wikipedia facts. You can make the video now, or tap \"Rewrite\" below when an AI is free again (add a free Z.ai or NVIDIA key in Settings for almost unlimited AI scripts).")
+            Hint("Every AI was busy, so this is only a draft from Wikipedia facts; it is never made into a video. The AI writes it again by itself. To never see this: add free Gemini keys and a few free AI keys in Settings (they are used before your paid key).")
         }
     } else if (p.writer.isNotBlank()) Hint("Written by ${p.writer}" + if (p.scriptScore >= 0) " · playbook score ${p.scriptScore}/100" else "", Muted)
     if (p.hookOptions.isNotEmpty() && !busy) {

@@ -20,10 +20,11 @@ class V323Test {
 
     @Test fun keylessOnesWorkWithoutAKeyOnlyWhenAllowed() {
         val on = BackupAi.all(BackupAi.Keys(keyless = true)).associateBy { it.id }
-        assertTrue(on.getValue("llm7").usable && on.getValue("ovh").usable && on.getValue("pollinations").usable)
+        assertTrue(on.getValue("ovh").usable && on.getValue("pollinations").usable)
+        assertFalse("3.26: LLM7 ended keyless access (live test, 3 Dec 2026)", on.getValue("llm7").usable)
         assertFalse("keyed services need their key", on.getValue("modelscope").usable)
         val off = BackupAi.all(BackupAi.Keys(keyless = false)).associateBy { it.id }
-        assertFalse(off.getValue("llm7").usable); assertFalse(off.getValue("ovh").usable)
+        assertFalse(off.getValue("ovh").usable)
         assertTrue("a key makes it usable either way", BackupAi.all(BackupAi.Keys(keyless = false, llm7 = "x")).first { it.id == "llm7" }.usable)
     }
 
@@ -33,6 +34,6 @@ class V323Test {
         assertTrue("new strong writers before the small ones", all.indexOf("llm7") < all.indexOf("siliconflow") && all.indexOf("opencode") < all.indexOf("cloudflare"))
         assertEquals("nvidia's best free writer first", "moonshotai/kimi-k2.6", BackupAi.all(BackupAi.Keys()).first { it.id == "nvidia" }.preferred.first())
         val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
-        assertTrue("speed lock: the paid Gemini key still writes first", pipeline.contains("return g.generate(prompt, settings.researchModel, json = true"))
+        assertTrue("3.26: free first, the paid key is the last resort (and still writes first when Free AIs first is off)", pipeline.contains("return g.generate(prompt, settings.researchModel, json = true") && pipeline.contains("(last resort)"))
     }
 }

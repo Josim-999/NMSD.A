@@ -238,6 +238,19 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.26: free first, paid last, and scripts never stop
+
+- **Order:**
+  1. Free Gemini keys: projects without billing, so the same models, Google Search and quality at no cost. You can add several, and they rotate.
+  2. Every free AI, raced three at a time: the first usable script wins, so it isn't slower.
+  3. The paid Gemini key, only when all of the free ones fail.
+
+  The same order applies to research, writing and fixes.
+- **Free AIs:** 5 more providers (Cerebras, SambaNova, Hugging Face, GitHub Models, Scaleway), 26 in all. Each one now rotates through up to 6–10 of its models, so hundreds of free models are in play.
+- **Tested live on 3 Dec 2026:** LLM7 and Pollinations stopped working without a key, and OVHcloud's anonymous tier was rate-limited. Free means free keys; the app links to each one.
+- **No repeated judge card:** the ending no longer repeats the mid-video poll question (seen in a live test). It asks "Your final verdict?" with the same A/B answers.
+- **Built-in draft card:** it now says plainly that the draft is never made into a video, and how to avoid it.
+
 ## 3.25: 2,048 3D styles, each at the right moment
 
 - **Two new style dimensions:**

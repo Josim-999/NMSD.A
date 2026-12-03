@@ -40,7 +40,10 @@ class Gemini(
     private val strict: Boolean = false,
     /** Longest single answer in seconds (3.19: the script studio uses 60 s; a stuck call moves to the next model). */
     private val callTimeoutSec: Long = 100,
+    /** 3.26: a name for this key ("free1"...). Its used-up models are tracked apart from the paid key's. */
+    private val scope: String = "",
 ) {
+    private fun mark(m: String) = if (scope.isEmpty()) m else "$scope|$m"
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -76,13 +79,13 @@ class Gemini(
         val tried = ArrayList<String>()
         var lastProblem = ""
         for (m in chain) {
-            if (exhaustedToday(m)) continue
+            if (exhaustedToday(mark(m))) continue
             if (tried.isNotEmpty()) notice("Switching to $m (${lastProblem}).")
             tried.add(m)
             try {
                 return call(prompt, m, json, search, image, temperature, thinking).copy(model = m)
             } catch (e: OutOfQuota) {
-                if (e.daily) markExhausted(m) else markResting(m)
+                if (e.daily) markExhausted(mark(m)) else markResting(mark(m))
                 lastProblem = if (e.daily) "$m: ${if (keyOnFreeTier == true) "free-tier daily quota used up" else "daily limit reached"}" else "$m: busy for a minute"
             } catch (e: ModelMissing) {
                 lastProblem = "$m is not available"
@@ -145,7 +148,7 @@ class Gemini(
                         Thread.sleep(q.retryMs)
                         continue
                     }
-                    keyOnFreeTier = q.freeTier
+                    if (scope.isEmpty()) keyOnFreeTier = q.freeTier
                     lastQuota = "$model: " + quotaDetail(text)
                     throw OutOfQuota(reason(text), daily = q.daily)
                 }

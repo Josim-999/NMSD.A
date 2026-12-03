@@ -27,8 +27,8 @@ data class BackupProvider(
     /** Where the key is made (shown in Settings). */
     val keyPage: String = "",
     val needsKey: Boolean = true,
-    /** How many of its models to try before moving on (each model has its own quota on some services). */
-    val maxModels: Int = 3,
+    /** How many of its models to try before moving on (each model has its own quota on some services). 3.26: 6. */
+    val maxModels: Int = 6,
 ) {
     val usable: Boolean get() = !needsKey || key.isNotBlank()
 }
@@ -56,40 +56,74 @@ class BackupAi(
         val llm7: String = "", val modelScope: String = "", val openCode: String = "", val kilo: String = "",
         val gonka: String = "", val ollama: String = "", val cohere: String = "", val agnes: String = "",
         val chutes: String = "", val glhf: String = "", val xai: String = "", val ovh: String = "",
+        // 3.26: more free tiers.
+        val cerebras: String = "", val sambanova: String = "", val huggingface: String = "", val github: String = "", val scaleway: String = "",
         val keyless: Boolean = true,
     )
 
     private class Busy(msg: String, val minutes: Long) : Exception(msg)
 
-    /** Tries each provider in turn (up to 3 models each). Null when none could answer. */
+    /** Tries each provider in turn (up to [BackupProvider.maxModels] models each). Null when none could answer. */
     fun generate(prompt: String, valid: (String) -> Boolean = { true }): GeminiReply? {
-        val problems = ArrayList<String>()
+        val problems = java.util.Collections.synchronizedList(ArrayList<String>())
         for (p in providers.filter { it.usable }) {
-            if (resting(p.id)) continue
-            for (model in models(p).take(p.maxModels)) {
-                if (System.currentTimeMillis() > deadline) { notice("Out of time for AI services; finishing without them."); return null }
-                if (resting(p.id + "/" + model)) continue
-                try {
-                    notice("Writing with ${p.name} ($model)…")
-                    val text = chat(p, model, prompt)
-                    if (!valid(text)) { problems.add("${p.name} $model: answer was not a usable script"); continue }
-                    return GeminiReply(text, emptyList(), "${p.name} · $model")
-                } catch (e: Busy) {
-                    // A whole-account limit rests the provider; a model limit rests just that model.
-                    rest(if (e.minutes >= 60) p.id else p.id + "/" + model, e.minutes)
-                    problems.add("${p.name}: ${e.message}")
-                    if (e.minutes >= 60) break
-                } catch (e: java.io.InterruptedIOException) {
-                    // Too slow (timed out): rest this service for a while so the next script does not wait on it again.
-                    rest(p.id, 20)
-                    problems.add("${p.name} $model: too slow")
-                    break
-                } catch (e: Exception) {
-                    problems.add("${p.name} $model: ${e.message}")
-                }
-            }
+            tryProvider(p, prompt, valid, problems)?.let { return it }
+            if (System.currentTimeMillis() > deadline) break
         }
         if (problems.isNotEmpty()) notice("Backup AI could not answer: ${problems.takeLast(3).joinToString("; ")}")
+        return null
+    }
+
+    /**
+     * 3.26: asks [width] free services at the same time and keeps the first usable script, then the next group; so
+     * putting free AIs first does not make scripts slower. Each service still rotates through its own models.
+     */
+    fun race(prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3): GeminiReply? {
+        val ready = providers.filter { it.usable && !resting(it.id) }
+        if (ready.isEmpty()) return null
+        val problems = java.util.Collections.synchronizedList(ArrayList<String>())
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(width.coerceAtLeast(1))
+        try {
+            for (group in ready.chunked(width.coerceAtLeast(1))) {
+                if (System.currentTimeMillis() > deadline) break
+                val done = java.util.concurrent.ExecutorCompletionService<GeminiReply?>(pool)
+                group.forEach { p -> done.submit { tryProvider(p, prompt, valid, problems) } }
+                repeat(group.size) {
+                    val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1)
+                    val f = done.poll(minOf(left, 120_000L), TimeUnit.MILLISECONDS) ?: return@repeat
+                    runCatching { f.get() }.getOrNull()?.let { return it }
+                }
+            }
+        } finally { pool.shutdownNow() }
+        if (problems.isNotEmpty()) notice("Free AIs could not answer: ${problems.takeLast(3).joinToString("; ")}")
+        return null
+    }
+
+    /** One service: its best models in turn until one writes a usable answer. */
+    private fun tryProvider(p: BackupProvider, prompt: String, valid: (String) -> Boolean, problems: MutableList<String>): GeminiReply? {
+        if (resting(p.id)) return null
+        for (model in models(p).take(p.maxModels)) {
+            if (System.currentTimeMillis() > deadline || Thread.currentThread().isInterrupted) return null
+            if (resting(p.id + "/" + model)) continue
+            try {
+                notice("Writing with ${p.name} ($model)…")
+                val text = chat(p, model, prompt)
+                if (!valid(text)) { problems.add("${p.name} $model: answer was not a usable script"); continue }
+                return GeminiReply(text, emptyList(), "${p.name} · $model")
+            } catch (e: Busy) {
+                // A whole-account limit rests the provider; a model limit rests just that model.
+                rest(if (e.minutes >= 60) p.id else p.id + "/" + model, e.minutes)
+                problems.add("${p.name}: ${e.message}")
+                if (e.minutes >= 60) return null
+            } catch (e: java.io.InterruptedIOException) {
+                // Too slow (timed out): rest this service for a while so the next script does not wait on it again.
+                rest(p.id, 20)
+                problems.add("${p.name} $model: too slow")
+                return null
+            } catch (e: Exception) {
+                problems.add("${p.name} $model: ${e.message}")
+            }
+        }
         return null
     }
 
@@ -182,8 +216,8 @@ class BackupAi(
             BackupProvider(
                 "nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", k.nvidia,
                 // Best free writers first (creative-writing rankings: Kimi, DeepSeek, GLM, Qwen).
-                listOf("moonshotai/kimi-k2.6", "z-ai/glm-5.3-flash", "moonshotai/kimi-k2-instruct", "deepseek-ai/deepseek-v3.1", "qwen/qwen3-235b-a22b", "openai/gpt-oss-120b", "meta/llama-3.3-70b-instruct"),
-                keyPage = "https://build.nvidia.com", maxModels = 4,
+                listOf("moonshotai/kimi-k2.6", "z-ai/glm-5.3-flash", "poolside/laguna-xs-2.1", "moonshotai/kimi-k2-instruct", "deepseek-ai/deepseek-v3.1", "qwen/qwen3-235b-a22b", "openai/gpt-oss-120b", "meta/llama-3.3-70b-instruct"),
+                keyPage = "https://build.nvidia.com", maxModels = 10,
             ),
             BackupProvider(
                 "groq", "Groq", "https://api.groq.com/openai/v1", k.groq,
@@ -196,7 +230,33 @@ class BackupAi(
             BackupProvider(
                 "llm7", "LLM7.io", "https://api.llm7.io/v1", k.llm7,
                 listOf("deepseek-v4-pro", "glm-5.3-flash", "DeepSeek-V4-Flash-0731"),
-                keyPage = "https://token.llm7.io", needsKey = !k.keyless && k.llm7.isBlank(),
+                keyPage = "https://token.llm7.io", maxModels = 8,
+            ),
+            // 3.26: more free tiers, tried in parallel groups with the others.
+            BackupProvider(
+                "cerebras", "Cerebras", "https://api.cerebras.ai/v1", k.cerebras,
+                listOf("gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507", "llama-3.3-70b"),
+                keyPage = "https://cloud.cerebras.ai/",
+            ),
+            BackupProvider(
+                "sambanova", "SambaNova", "https://api.sambanova.ai/v1", k.sambanova,
+                listOf("DeepSeek-V3.1", "gpt-oss-120b", "Meta-Llama-3.3-70B-Instruct"),
+                keyPage = "https://cloud.sambanova.ai/apis",
+            ),
+            BackupProvider(
+                "huggingface", "Hugging Face", "https://router.huggingface.co/v1", k.huggingface,
+                listOf("deepseek-ai/DeepSeek-V3.1", "moonshotai/Kimi-K2-Instruct", "openai/gpt-oss-120b"),
+                keyPage = "https://huggingface.co/settings/tokens", maxModels = 8,
+            ),
+            BackupProvider(
+                "github", "GitHub Models", "https://models.github.ai/inference", k.github,
+                listOf("openai/gpt-4.1", "deepseek/DeepSeek-V3-0324", "openai/gpt-4.1-mini"), listFilter = { false },
+                keyPage = "https://github.com/settings/tokens",
+            ),
+            BackupProvider(
+                "scaleway", "Scaleway", "https://api.scaleway.ai/v1", k.scaleway,
+                listOf("gpt-oss-120b", "qwen3-235b-a22b-instruct-2507", "llama-3.3-70b-instruct"),
+                keyPage = "https://console.scaleway.com/generative-api/models",
             ),
             BackupProvider(
                 "modelscope", "ModelScope", "https://api-inference.modelscope.cn/v1", k.modelScope,
@@ -267,7 +327,7 @@ class BackupAi(
                 "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", k.openRouter,
                 listOf("nvidia/nemotron-3-ultra-550b-a55b:free", "baidu/ernie-5.5-flash-preview:free", "deepseek/deepseek-chat-v3.1:free", "moonshotai/kimi-k2:free", "openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free"),
                 listFilter = { it.optString("id").endsWith(":free") },
-                keyPage = "https://openrouter.ai/keys",
+                keyPage = "https://openrouter.ai/keys", maxModels = 10,
             ),
             BackupProvider(
                 "siliconflow", "SiliconFlow", "https://api.siliconflow.com/v1", k.siliconFlow,

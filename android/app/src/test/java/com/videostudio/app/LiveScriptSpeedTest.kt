@@ -25,7 +25,7 @@ class LiveScriptSpeedTest {
         val topics = System.getenv("LIVE_TOPICS").orEmpty().split("|").filter { it.isNotBlank() }
         assumeTrue(key.isNotBlank() && topics.isNotEmpty())
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val settings = Settings(ctx).apply { geminiKey = key; geminiPremium = true }
+        val settings = Settings(ctx).apply { geminiKey = key; geminiPremium = true; geminiFreeKeysText = System.getenv("LIVE_FREE_KEYS").orEmpty() }
         val store = ProjectStore(File(ctx.filesDir, "projects"))
         val out = java.util.concurrent.ConcurrentHashMap<Int, String>()
         topics.mapIndexed { i, topic -> Thread {

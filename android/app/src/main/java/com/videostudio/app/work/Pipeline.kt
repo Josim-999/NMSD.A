@@ -71,6 +71,27 @@ class Pipeline(
 ) {
     private fun gemini() = Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels)
 
+    /**
+     * 3.26 (owner's rule: free first, paid last): the free Gemini keys in turn (projects without billing, same models
+     * and Google Search). A used-up key moves to the next at once; null when none could answer.
+     */
+    private fun freeGemini(prompt: String, json: Boolean, search: Boolean): GeminiReply? {
+        for ((i, key) in settings.geminiFreeKeys.withIndex()) {
+            if (cancelled() || System.currentTimeMillis() > scriptDeadline - 15_000) return null
+            try {
+                val g = Gemini(key, notice = log, autoSwitch = false, strict = true, maxWaitMs = 0, scope = "free${i + 1}", callTimeoutSec = 60)
+                val r = g.generate(prompt, settings.researchModel, json = json, search = search,
+                    fallbacks = listOf("gemini-3.7-flash", "gemini-flash-latest", "gemini-2.5-flash", settings.scriptModel), thinking = "low")
+                log("Free Gemini key ${i + 1} answered (${r.model}).")
+                return r
+            } catch (e: GeminiError) { log("Free Gemini key ${i + 1}: ${e.message?.take(70)}; next…") }
+        }
+        return null
+    }
+
+    /** 3.26: free first is on and at least one free writer could answer. */
+    private fun freeFirstOn() = settings.freeFirst
+
     fun writeScript(p: Project, feedback: String = "") {
         // The script step has a time limit: slow or overloaded AI services are skipped, and if none answers in
         // time the built-in writer finishes at once, so the video is never held up for long.
@@ -82,9 +103,10 @@ class Pipeline(
         val studios = ArrayList<ScriptStudio>()
         // A key known to be on the free tier skips the premium studio (it only burns the time limit) and goes
         // straight to the proven path below: Gemini research + the free AI chain, exactly like before 3.9.
-        if (settings.geminiPremium && settings.geminiKey.isNotBlank() && Gemini.keyOnFreeTier != true) studios += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
+        // 3.26 (owner): free first; the paid studios (Gemini premium, Claude) only when "Free AIs first" is off.
+        if (!freeFirstOn() && settings.geminiPremium && settings.geminiKey.isNotBlank() && Gemini.keyOnFreeTier != true) studios += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
         // 3.19: Claude (web search, minutes per script) only after the owner's paid Gemini, never in front of it.
-        if (settings.premiumScript && settings.anthropicKey.isNotBlank()) studios += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
+        if (!freeFirstOn() && settings.premiumScript && settings.anthropicKey.isNotBlank()) studios += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
         for (studio in studios) {
             val done = runCatching { studioScript(p, feedback, studio) }.onFailure {
                 if (cancelled()) throw it
@@ -100,7 +122,9 @@ class Pipeline(
             log("Researching with ${settings.researchModel}…")
             // Research is a bonus: if no model has quota left for it, write the script without it.
             val reply = try {
-                gemini().generate(Prompts.research(p), settings.researchModel, search = true, fallbacks = listOf(settings.scriptModel), thinking = "low")
+                // 3.26: a free Gemini key first (same Google Search research, no cost); the paid key only if none answers.
+                (if (freeFirstOn()) freeGemini(Prompts.research(p), json = false, search = true) else null)
+                    ?: gemini().generate(Prompts.research(p), settings.researchModel, search = true, fallbacks = listOf(settings.scriptModel), thinking = "low")
             } catch (e: GeminiError) {
                 // Free, keyless research instead: facts from Wikipedia with their sources.
                 val facts = runCatching { BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())
@@ -194,8 +218,11 @@ class Pipeline(
         if (issues.isEmpty()) return false
         val editors = ArrayList<ScriptStudio>()
         if (studio != null) editors += studio
-        if (settings.premiumScript && settings.anthropicKey.isNotBlank() && editors.none { it is ClaudeStudio }) editors += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
-        if (settings.geminiPremium && settings.geminiKey.isNotBlank() && editors.none { it is GeminiStudio }) editors += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
+        // 3.26: with "Free AIs first" the fix goes to the free chain below (which ends with the paid key), not paid editors.
+        if (!freeFirstOn()) {
+            if (settings.premiumScript && settings.anthropicKey.isNotBlank() && editors.none { it is ClaudeStudio }) editors += ClaudeStudio(settings.anthropicKey, settings.premiumModel, notice = log)
+            if (settings.geminiPremium && settings.geminiKey.isNotBlank() && editors.none { it is GeminiStudio }) editors += GeminiStudio(settings.geminiKey, notice = log, preferred = listOf(settings.researchModel, settings.scriptModel))
+        }
         val json = JSONObject().put("scenes", JSONArray(p.scenes.map { it.toJson() }))
             .put("sources", JSONArray(p.sources.map { JSONObject().put("claim", it.claim).put("url", it.url) }))
         for (e in editors) {
@@ -343,7 +370,21 @@ class Pipeline(
         // Fastest first (3.15): Gemini on the user's key (the newest Flash from Settings first, like the original app),
         // then the big free services, then the rest. A used-up Gemini moves on at once.
         var quota: GeminiQuotaError? = null
-        if (settings.geminiKey.isNotBlank() && System.currentTimeMillis() < scriptDeadline - 20_000) {
+        if (freeFirstOn()) {
+            // 3.26, the owner's rule: 1) free Gemini keys (same quality), 2) every free AI, three at a time (a race, so it is
+            // not slower), 3) the paid Gemini key only when all free ones failed: scripts never stop, credit is barely used.
+            freeGemini(prompt, json = true, search = false)?.let { return it }
+            val freeDeadline = minOf(scriptDeadline - 35_000, System.currentTimeMillis() + 75_000)
+            if (usable.isNotEmpty() && System.currentTimeMillis() < freeDeadline)
+                BackupAi(usable, notice = log, deadline = freeDeadline).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
+            if (settings.geminiKey.isNotBlank()) {
+                log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
+                try {
+                    return Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels, maxWaitMs = 30_000)
+                        .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low")
+                } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Paid Gemini could not write it (${e.message?.take(60)}).") }
+            }
+        } else if (settings.geminiKey.isNotBlank() && System.currentTimeMillis() < scriptDeadline - 20_000) {
             try {
                 val g = Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels,
                     maxWaitMs = if (usable.isNotEmpty()) 0 else 65_000)
@@ -351,8 +392,10 @@ class Pipeline(
             } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Gemini could not write it (${e.message?.take(60)}); switching to the next AI…") }
             if (quota != null) log("Gemini is out of quota; switching to the next AI…")
         }
-        first.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
-        rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
+        if (!freeFirstOn()) {
+            first.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
+            rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
+        }
         val missing = all.filter { !it.usable }.map { it.name }
         throw GeminiQuotaError(
             (quota?.message ?: "No AI could write the script right now.") + " The free backup AI services could not answer either." +
@@ -397,6 +440,7 @@ class Pipeline(
         p.hashtags = strings(publish?.optJSONArray("hashtags")).map { it.removePrefix("#").replace(" ", "") }
         // 3.17: the audience is the judge in every video (mid-video A/B poll + A/B verdict), even when the AI forgot one.
         JudgeMode.ensure(p).takeIf { it.isNotEmpty() }?.let { log("Viewer as judge: added the ${it.joinToString(" and ")} from the script's own question.") }
+        if (JudgeMode.distinctEnding(p)) log("The ending's question repeated the poll card; it now asks for the final verdict.")
     }
 
     fun render(p: Project) {

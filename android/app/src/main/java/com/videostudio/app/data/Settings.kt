@@ -14,6 +14,20 @@ class Settings(context: Context) {
         get() = str("gemini_key")
         set(v) { if (v.trim() != str("gemini_key")) { com.videostudio.app.ai.Gemini.forgetQuotas(); com.videostudio.app.ai.Gemini.keyOnFreeTier = null }; put("gemini_key", v.trim()) }
 
+    /**
+     * 3.26: free Gemini keys (projects WITHOUT billing in AI Studio: same models, Google Search included, free daily
+     * quota), one per line or comma. Used before every other AI; the paid key is only the last resort.
+     */
+    val geminiFreeKeys: List<String>
+        get() = str("gemini_free_keys").split(',', '\n', ' ').map { it.trim() }.filter { it.length > 20 && it != geminiKey }.distinct()
+    var geminiFreeKeysText: String
+        get() = str("gemini_free_keys")
+        set(v) = put("gemini_free_keys", v.trim())
+    /** 3.26 (owner's rule): free AIs first, the paid Gemini key only when every free one has failed. */
+    var freeFirst: Boolean
+        get() = p.getBoolean("free_first", true)
+        set(v) = p.edit().putBoolean("free_first", v).apply()
+
     var scriptModel: String
         get() = str("script_model", "gemini-3.1-flash-lite")
         set(v) = put("script_model", v.trim())
@@ -196,6 +210,11 @@ class Settings(context: Context) {
     var glhfKey: String get() = str("glhf_key", ""); set(v) = put("glhf_key", v.trim())
     var xaiKey: String get() = str("xai_key", ""); set(v) = put("xai_key", v.trim())
     var ovhKey: String get() = str("ovh_key", ""); set(v) = put("ovh_key", v.trim())
+    var cerebrasKey: String get() = str("cerebras_key", ""); set(v) = put("cerebras_key", v.trim())
+    var sambanovaKey: String get() = str("sambanova_key", ""); set(v) = put("sambanova_key", v.trim())
+    var huggingfaceKey: String get() = str("huggingface_key", ""); set(v) = put("huggingface_key", v.trim())
+    var githubModelsKey: String get() = str("github_models_key", ""); set(v) = put("github_models_key", v.trim())
+    var scalewayKey: String get() = str("scaleway_key", ""); set(v) = put("scaleway_key", v.trim())
 
     fun aiKeys() = com.videostudio.app.ai.BackupAi.Keys(
         zai = zaiKey, nvidia = nvidiaKey, groq = groqKey, alibaba = alibabaKey, mistral = mistralKey,
@@ -203,6 +222,7 @@ class Settings(context: Context) {
         cloudflareToken = cloudflareToken, pollinations = pollinationsKey, keyless = keylessBackup,
         llm7 = llm7Key, modelScope = modelScopeKey, openCode = openCodeKey, kilo = kiloKey, gonka = gonkaKey, ollama = ollamaKey,
         cohere = cohereKey, agnes = agnesKey, chutes = chutesKey, glhf = glhfKey, xai = xaiKey, ovh = ovhKey,
+        cerebras = cerebrasKey, sambanova = sambanovaKey, huggingface = huggingfaceKey, github = githubModelsKey, scaleway = scalewayKey,
     )
 
     /** "mix" (all looks), "glass" (liquid glass only) or "classic" (dark looks only). */

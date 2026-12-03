@@ -8,8 +8,9 @@
 - After each change: add the new feature to `FEATURES.md` and `FeatureGuardTest`, bump `versionName`,
   run `cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease`,
   check the signer SHA-256 is `2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14`, and send the APK.
-- Script speed is locked (~35-65 s on the paid Gemini key): never add AI rounds, raise thinking levels or put a slower
-  model/studio first. Before shipping changes to ai/ or Pipeline, run `LIVE_GEMINI_KEY=<key> LIVE_TOPICS='a|b|c' gradle
+- Free first, paid last (owner's order, 3.26): free Gemini keys, then every free AI raced 3 at a time, the paid Gemini key
+  only when all free ones failed; scripts must never stop. Script speed is locked (~35-65 s): never add AI rounds, raise
+  thinking levels or put a slower model/studio first. Before shipping changes to ai/ or Pipeline, run `LIVE_GEMINI_KEY=<key> LIVE_TOPICS='a|b|c' gradle
   :app:testDebugUnitTest --tests '*LiveScriptSpeedTest.manyTopics'` (key from the owner, never committed).
 - Split screen = exact halves (scene on top, 3D stage below). 3D must match what the scene says (Scene3D.pick from its
   words, logo, numbers); never add filler or random 3D shapes.
