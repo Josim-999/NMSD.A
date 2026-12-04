@@ -238,6 +238,19 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.28: post to your Facebook Page, Instagram and TikTok
+
+- **Connected accounts (no keys):** Sign in or Install buttons for Instagram, your Facebook Page and TikTok, plus your Page and account names.
+  - Facebook videos go to your **Page**, not your personal profile, through Meta Business Suite. You pick the Page there once, and can post Instagram from the Page too.
+  - Post to all then opens each app with the video and caption, and you tap Post.
+- **Auto-post (optional, like Buffer or Metricool):** Upload-Post is already approved by Meta and TikTok, so you need no developer account.
+  1. Paste one Upload-Post key.
+  2. Tap Connect accounts, then sign in to Instagram, Facebook and TikTok with one click each.
+  3. Tap Check, and pick your Facebook Page from the list.
+  4. "Upload directly" sends the video to all of them by itself.
+
+  The free plan covers 10 uploads a month; TikTok may need a paid plan.
+
 ## 3.27: 3D characters, a logo for every tool, 15-20 pictures
 
 - **3D characters doing tasks.** Character-led 3D explainers are what's trending, so a clean 3D mannequin now acts out the line. It has 12 actions: walking, running, typing at a desk, thinking, presenting a chart, lifting a box, celebrating, scrolling a phone, waving, shrugging, reading and detective. Each is chosen from the scene's words, with a small boost so characters show up often, and still never twice in a video.

@@ -377,4 +377,14 @@ class FeatureGuardTest {
         assertTrue("logos visible in the split screen", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("val cy = if (split3d) 345f else 244f"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("EVERY company, app, product and AI tool a line names must get its logo"))
     }
+
+    @Test fun pagePostingAndAutoPost() {
+        // 3.28, owner: sign in once to Instagram, the Facebook PAGE and TikTok; uploads go to the Page; one-click like posting services.
+        assertTrue(com.videostudio.app.upload.Share.target("facebook_page")!!.packages.contains("com.facebook.pages.app"))
+        val settingsUi = File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText()
+        assertTrue(settingsUi.contains("Section(\"Connected accounts\")") && settingsUi.contains("Choose your Facebook Page"))
+        assertTrue(File("src/main/java/com/videostudio/app/upload/AutoPost.kt").readText().contains("fun facebookPages(") )
+        assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Section(\"Upload directly\")"))
+        assertTrue("Android 11+ must be able to see Business Suite", File("src/main/AndroidManifest.xml").readText().contains("<package android:name=\"com.facebook.pages.app\" />"))
+    }
 }

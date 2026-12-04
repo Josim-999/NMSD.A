@@ -95,6 +95,93 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 )
             }
 
+            // 3.28: automatic upload like posting services (Upload-Post is the approved app; no developer account).
+            Section("Auto-post: upload directly (one key, one-click sign-in)") {
+                Hint("Like Buffer or Metricool: Upload-Post is already approved by Meta and TikTok, so you need no developer account. Make a free Upload-Post account (10 uploads a month free), copy your API key here, then tap Connect accounts and sign in to Instagram, Facebook and TikTok with one click each. Pick your Facebook Page below; videos go to the Page.")
+                TextButton(onClick = { open(com.videostudio.app.upload.AutoPost.SIGNUP) }) { Text("Make a free Upload-Post account") }
+                SecretField("Upload-Post API key", s.autoPostKey) { s.autoPostKey = it }
+                val scope = rememberCoroutineScope()
+                var status by remember { mutableStateOf("") }
+                var pages by remember { mutableStateOf<List<com.videostudio.app.upload.AutoPost.Page>>(emptyList()) }
+                var pageId by remember { mutableStateOf(s.autoPostPageId) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = s.autoPostKey.isNotBlank(), onClick = {
+                        status = "Opening the sign-in page…"
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.upload.AutoPost(s.autoPostKey).connectUrl(s.autoPostProfile) } }
+                            r.onSuccess { open(it); status = "Sign in to Instagram, Facebook and TikTok there, then come back and tap Check." }
+                                .onFailure { status = it.message ?: "Could not open the sign-in page." }
+                        }
+                    }) { Text("Connect accounts") }
+                    TextButton(enabled = s.autoPostKey.isNotBlank(), onClick = {
+                        status = "Checking…"
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { runCatching {
+                                val ap = com.videostudio.app.upload.AutoPost(s.autoPostKey)
+                                ap.connected(s.autoPostProfile) to runCatching { ap.facebookPages(s.autoPostProfile) }.getOrDefault(emptyList())
+                            } }
+                            r.onSuccess { (c, p) -> pages = p; status = if (c.isEmpty()) "No account connected yet." else "Connected: " + c.joinToString { com.videostudio.app.upload.AutoPost.name(it) } }
+                                .onFailure { status = it.message ?: "Could not check." }
+                        }
+                    }) { Text("Check") }
+                }
+                if (status.isNotBlank()) Hint(status)
+                if (s.autoPostPageName.isNotBlank()) Hint("Facebook Page: ${s.autoPostPageName}")
+                if (pages.isNotEmpty()) {
+                    Text("Choose your Facebook Page", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    for (pg in pages) Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = pageId == pg.id, onClick = { pageId = pg.id; s.autoPostPageId = pg.id; s.autoPostPageName = pg.name })
+                        Text(pg.name.ifBlank { pg.id }, fontSize = 14.sp)
+                    }
+                }
+                var plats by remember { mutableStateOf(s.autoPostPlatforms.toSet()) }
+                Text("Post to", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (pl in com.videostudio.app.upload.AutoPost.PLATFORMS) FilterChip(selected = pl in plats, onClick = {
+                        plats = if (pl in plats) plats - pl else plats + pl; s.autoPostPlatforms = com.videostudio.app.upload.AutoPost.PLATFORMS.filter { it in plats }
+                    }, label = { Text(com.videostudio.app.upload.AutoPost.name(pl)) })
+                }
+            }
+
+            // 3.28: connect Instagram, the Facebook PAGE and TikTok once (no keys, no passwords shared with anyone).
+            Section("Connected accounts") {
+                Hint("Sign in once in each official app, then pick your Page. Post to all sends the finished video and caption straight into each one; you only tap Post. Your passwords stay in those apps.")
+                var connected by remember { mutableStateOf(s.connectedAccounts) }
+                @Composable
+                fun AccountCard(key: String, title: String, what: String, extra: @Composable () -> Unit) {
+                    val installed = com.videostudio.app.upload.Share.isInstalled(ctx, key)
+                    val on = key in connected && installed
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(when { on -> "Connected ✓"; installed -> "Not signed in"; else -> "App not installed" }, fontSize = 12.sp, color = if (on) Good else Muted)
+                    }
+                    Hint(what)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { com.videostudio.app.upload.Share.openApp(ctx, key) }) { Text(if (installed) "Sign in" else "Install") }
+                        if (installed) TextButton(onClick = {
+                            connected = if (on) connected - key else connected + key; s.connectedAccounts = connected
+                        }) { Text(if (on) "Disconnect" else "I'm signed in") }
+                    }
+                    extra()
+                }
+                AccountCard("facebook_page", "Facebook Page", "Uses Meta Business Suite: sign in with Facebook, then tap the name at the top and choose your Page. Videos go to the Page, not your personal profile.") {
+                    var page by remember { mutableStateOf(s.fbPageName) }
+                    PlainField("Your Facebook Page name", page) { page = it; s.fbPageName = it }
+                    TextButton(onClick = { com.videostudio.app.upload.Share.openApp(ctx, "facebook_page") }) { Text("Choose Page") }
+                }
+                AccountCard("instagram", "Instagram", "Sign in in the Instagram app. With several accounts, switch to the one you post to (tap your name at the top of your profile).") {
+                    var ig by remember { mutableStateOf(s.igAccountName) }
+                    PlainField("Your Instagram account (@name)", ig) { ig = it; s.igAccountName = it }
+                    var viaPage by remember { mutableStateOf(s.igViaPage) }
+                    ToggleRow("Post Instagram from my Facebook Page", "For an Instagram business account linked to your Page: Business Suite posts to both at once, so Instagram is not opened separately.", viaPage) { viaPage = it; s.igViaPage = it }
+                }
+                AccountCard("tiktok", "TikTok", "Sign in in the TikTok app. With several accounts, switch to the one you post to (profile → your name at the top).") {
+                    var tt by remember { mutableStateOf(s.tiktokName) }
+                    PlainField("Your TikTok account (@name)", tt) { tt = it; s.tiktokName = it }
+                }
+            }
+
             Section("Premium script studio (best quality, paid)") {
                 Hint("Claude researches the live web for the newest facts, writes the script, then edits and fact-checks it line by line. Paid per script with your own Anthropic key (about US\$0.45 with Opus 5.5, \$0.25 with Sonnet 5.5). If it fails or has no credit, the free writers below take over.")
                 TextButton(onClick = { open("https://platform.claude.com/settings/keys") }) { Text("Get an Anthropic API key") }

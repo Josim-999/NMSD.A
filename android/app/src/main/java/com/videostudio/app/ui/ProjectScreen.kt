@@ -481,9 +481,30 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
     val installed = remember { Share.targets.filter { Share.isInstalled(ctx, it.key) }.map { it.key }.toSet() }
     val chosen = remember {
         val saved = s.postTargets.filter { it in installed }
-        mutableStateListOf<String>().apply { addAll(saved.ifEmpty { Share.MAIN.filter { it in installed } }) }
+        mutableStateListOf<String>().apply { addAll(saved.ifEmpty { Share.mainFor(installed, s) }) }
     }
     val posted = p.uploads.map { it.platform }.toSet()
+
+    // 3.28: upload straight to Instagram, the Facebook Page and TikTok (Upload-Post; one key, no developer account).
+    if (s.autoPostKey.isNotBlank()) Section("Upload directly") {
+        val plats = s.autoPostPlatforms
+        Hint("Uploads this video by itself to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}" +
+            (if ("facebook" in plats && s.autoPostPageName.isNotBlank()) " (Page: ${s.autoPostPageName})" else "") + ". Keeps going if you leave the app.")
+        val last = remember { mutableStateOf(s.lastAutoPost(p.id)) }
+        if (last.value.isNotBlank()) Hint(last.value)
+        Button(enabled = plats.isNotEmpty() && !app.jobs.isRunning(p.id), onClick = {
+            val fresh = freshProject()
+            app.jobs.start(fresh.id, "autopost") { _ ->
+                val video = fresh.video(app.store.root)
+                val credits = Pipeline.credits(fresh.dir(app.store.root))
+                val caps = com.videostudio.app.upload.Captions.all(listOf("tiktok", "instagram", "facebook"), fresh, s, credits)
+                val r = com.videostudio.app.upload.AutoPost(s.autoPostKey).upload(video, s.autoPostProfile, plats,
+                    fresh.ytTitle.ifBlank { fresh.displayTitle() }, caps, s.autoPostPageId)
+                s.setLastAutoPost(fresh.id, r)
+            }
+            toast(ctx, "Uploading to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}…")
+        }) { Text("Upload to ${plats.size} account${if (plats.size == 1) "" else "s"} now") }
+    }
 
     Section("Post to all your apps") {
         Hint("Uses the apps on this phone, where you are already signed in. Each app opens with the video, and its own caption and hashtags (made for that app) are copied: long-press the caption box → Paste, tap Post, come back, and the next app opens.")
@@ -669,7 +690,7 @@ private fun PostAllProgress(app: App, st: com.videostudio.app.upload.PostAllStat
             }
             st.waiting && current != null -> {
                 Text("Finish in ${Share.name(current)}, then come back here.", fontWeight = FontWeight.Bold)
-                Share.target(current)?.let { Hint(it.hint) }
+                Hint(Share.hintFor(current, app.settings))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { app.postAll.openCurrent(ctx) }) { Text("Open ${Share.name(current)} again") }
@@ -678,7 +699,7 @@ private fun PostAllProgress(app: App, st: com.videostudio.app.upload.PostAllStat
             }
             current != null -> {
                 Text("Opening ${Share.name(current)} in $countdown…", fontWeight = FontWeight.Bold)
-                Share.target(current)?.let { Hint(it.hint) }
+                Hint(Share.hintFor(current, app.settings))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { app.postAll.openCurrent(ctx) }) { Text("Open now") }

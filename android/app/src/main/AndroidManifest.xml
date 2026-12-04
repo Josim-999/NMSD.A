@@ -27,6 +27,8 @@
         </intent>
         <!-- Apps the one-tap share buttons open directly. -->
         <package android:name="com.zhiliaoapp.musically" />
+        <!-- 3.28: Meta Business Suite, for posting to the Facebook Page -->
+        <package android:name="com.facebook.pages.app" />
         <package android:name="com.ss.android.ugc.trill" />
         <package android:name="com.zhiliaoapp.musically.go" />
         <package android:name="com.instagram.android" />

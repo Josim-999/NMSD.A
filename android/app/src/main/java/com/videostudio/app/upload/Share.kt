@@ -30,6 +30,12 @@ object Share {
             "youtube", "YouTube", listOf("com.google.android.youtube"),
             "It opens as a Short. Paste the title (long-press → Paste). Audience: choose the answer from the YouTube check. Altered content: No (unless it shows realistic fake events). Then Upload."
         ),
+        // 3.28: posts to the owner's Facebook PAGE (not the personal profile) through Meta Business Suite, where the Page
+        // (and its linked Instagram business account) is chosen once; tick Instagram there to post both at once.
+        ShareTarget(
+            "facebook_page", "Facebook Page", listOf("com.facebook.pages.app"),
+            "Meta Business Suite opens on your Page: check the Page name at the top (tap it to switch Page). Tick Instagram too to post on your Instagram business account at the same time. Long-press the text box → Paste, then Publish."
+        ),
         ShareTarget(
             "facebook", "Facebook", listOf("com.facebook.katana", "com.facebook.lite"),
             "Choose Reel, long-press the text box → Paste, then Share."
@@ -42,6 +48,40 @@ object Share {
 
     /** Where "Post to all" goes by default. */
     val MAIN = listOf("tiktok", "instagram", "youtube", "facebook")
+
+    /**
+     * 3.28: the default apps, with the owner's page choice: Facebook goes to the Page (Business Suite) when it is
+     * installed, and Instagram is left out when it is posted from the Page in Business Suite.
+     */
+    fun mainFor(installed: Set<String>, settings: com.videostudio.app.data.Settings): List<String> {
+        val out = ArrayList<String>()
+        out += listOf("tiktok", "instagram", "youtube").filter { it in installed }
+        if ("facebook_page" in installed) out += "facebook_page" else if ("facebook" in installed) out += "facebook"
+        if (settings.igViaPage && "facebook_page" in installed) out.remove("instagram")
+        return out
+    }
+
+    /** The posting hint, naming the owner's chosen Page and accounts so the upload lands on the right one. */
+    fun hintFor(key: String, settings: com.videostudio.app.data.Settings): String {
+        val base = target(key)?.hint ?: ""
+        return when (key) {
+            "facebook_page" -> (if (settings.fbPageName.isNotBlank()) "Page: ${settings.fbPageName}. " else "") + base +
+                if (settings.igViaPage) " Instagram is posted from here (tick Instagram${if (settings.igAccountName.isNotBlank()) " " + settings.igAccountName else ""})." else ""
+            "instagram" -> (if (settings.igAccountName.isNotBlank()) "Account: ${settings.igAccountName} (tap your name at the top of your profile to switch). " else "") + base
+            "tiktok" -> (if (settings.tiktokName.isNotBlank()) "Account: ${settings.tiktokName}. " else "") + base
+            else -> base
+        }
+    }
+
+    /** Opens an app so the owner can sign in or pick the Page; the Play Store when it is not installed. */
+    fun openApp(context: Context, key: String) {
+        val t = target(key) ?: return
+        val pkg = installedPackage(context, t)
+        val intent = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + t.packages.first()))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
 
     fun target(key: String) = targets.firstOrNull { it.key == key }
 

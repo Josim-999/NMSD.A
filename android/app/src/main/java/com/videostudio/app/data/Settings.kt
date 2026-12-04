@@ -71,6 +71,28 @@ class Settings(context: Context) {
     }
 
     /** Apps "Post to all" opens, in order. Empty means the main four that are installed. */
+    /** 3.28 connected accounts (no keys): the Page and accounts the owner picked, and which ones are signed in. */
+    var fbPageName: String get() = str("fb_page_name"); set(v) = put("fb_page_name", v.trim())
+    var igAccountName: String get() = str("ig_account_name"); set(v) = put("ig_account_name", v.trim())
+    var tiktokName: String get() = str("tiktok_name"); set(v) = put("tiktok_name", v.trim())
+    /** Instagram is posted from the Facebook Page in Meta Business Suite (business account), not separately. */
+    var igViaPage: Boolean get() = p.getBoolean("ig_via_page", false); set(v) = p.edit().putBoolean("ig_via_page", v).apply()
+    var connectedAccounts: Set<String>
+        get() = str("connected_accounts").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        set(v) = put("connected_accounts", v.joinToString(","))
+
+    /** 3.28 auto-post (Upload-Post: one key, one-click sign-in per network, no developer account). */
+    var autoPostKey: String get() = str("autopost_key"); set(v) = put("autopost_key", v.trim())
+    var autoPostProfile: String get() = str("autopost_profile", "videostudio"); set(v) = put("autopost_profile", v.trim().ifBlank { "videostudio" })
+    var autoPostPageId: String get() = str("autopost_page_id"); set(v) = put("autopost_page_id", v.trim())
+    var autoPostPageName: String get() = str("autopost_page_name"); set(v) = put("autopost_page_name", v.trim())
+    var autoPostPlatforms: List<String>
+        get() = str("autopost_platforms", "instagram,facebook,tiktok").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("autopost_platforms", v.joinToString(","))
+
+    fun lastAutoPost(projectId: String) = str("autopost_last_$projectId")
+    fun setLastAutoPost(projectId: String, text: String) = put("autopost_last_$projectId", text)
+
     var postTargets: List<String>
         get() = str("post_targets").split(',').map { it.trim() }.filter { it.isNotEmpty() }
         set(v) = put("post_targets", v.joinToString(","))
