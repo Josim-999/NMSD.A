@@ -142,7 +142,7 @@ For every scene choose ONE visual from this list (the app animates them), and fi
 - {"type":"map","place":"exact English country name","lat":0.0,"lon":0.0,"text":"2-5 words"}   (a place matters: the map zooms to it; lat/lon of the city or spot if relevant, else 0)
 - {"type":"outro","text":"the comment question, short (on screen only)","emoji":"one emoji"}  (last scene; its spoken line is the complete loop line)
 Vary the visuals; never use the same type more than twice in a row. On-screen text must be short.
-Real pictures are found automatically: use "photo" for 3 to 5 scenes that show the real subjects of the MAIN TOPIC (the actual products, apps, people, places, objects, events), with a concrete visual query and the exact Wikipedia title in "wiki" whenever the subject has an article${if (stockFootage) "; these can play as real stock video" else ""}.
+Real pictures are found automatically: use "photo" for 5 to 8 scenes that show the real subjects of the MAIN TOPIC (the actual products, apps, people, places, objects, events), with a concrete visual query and the exact Wikipedia title in "wiki" whenever the subject has an article${if (stockFootage) "; these can play as real stock video" else ""}.
 STORY, JUDGE AND VALUE (what makes viewers stay and comment):
 - ONE video = ONE story. Follow one real case, person, company or event from the first line to the last; every scene moves that same story forward. Never a list of unrelated facts, never two stories.
 - Story arc: the hook drops the viewer into the moment -> who is involved and what is at stake -> the twist or conflict -> the evidence -> the outcome -> what it means for the viewer.
@@ -164,6 +164,7 @@ ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script tha
 - "stat" scenes are for quantities (percent, money, counts), never for years; put years in the text instead.
 Every scene (not only photo scenes) gets a "query": 2-4 concrete English words for a background picture or clip that shows exactly what that line is about (e.g. "man sleeping bedroom night", "server room data center"). Use things a camera can film, never abstract words.
 Whenever a line names a company, product, app or organisation, either use the "logo" visual for it, or add "brand" and "domain" to that scene's visual so its logo appears as a badge. Logos are checked against the official website, so: use the exact official name ("Google Gemini", not "Gemini"; "Microsoft Copilot", not "Copilot"), the exact official domain of that product (gemini.google.com, chatgpt.com, claude.ai, copilot.microsoft.com), and never put a brand on a scene that does not name it. If you are not sure of the official domain, leave "brand" empty.
+EVERY company, app, product and AI tool a line names must get its logo, none skipped: the main one in "brand"/"domain", and any others named in the same line in "brands": [{"brand": "official name", "domain": "official domain"}].
 
 Reply with one JSON object and nothing else, exactly this shape:
 {

@@ -218,7 +218,7 @@ class FeatureGuardTest {
         assertTrue(pipeline.contains("vision?.isOfficialLogo(f, name, scene.domain)") && pipeline.contains("null -> l is Logo.Vector || f.name.startsWith(\"wdlogo_\")"))
         assertTrue(pipeline.contains("BrandSpotter.mark(p.scenes, p.topic + \" \" + p.title)"))
         assertTrue("pictures of the main topic when a scene has no search", pipeline.contains("vision != null && topicQuery.isNotBlank() -> topicQuery"))
-        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("use \"photo\" for 3 to 5 scenes"))
+        assertTrue("3.13: 3-5 photo scenes; 3.27 (owner): 5-8", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("use \"photo\" for 5 to 8 scenes"))
     }
 
     @Test fun scriptPathAndStyleRotation() {
@@ -365,5 +365,16 @@ class FeatureGuardTest {
             pipeline.indexOf(".race(prompt, isScript)") < pipeline.indexOf("(last resort)"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText().contains("fun race("))
         assertTrue(File("../../CLAUDE.md").readText().contains("Free first, paid last"))
+    }
+
+    @Test fun charactersLogosForEveryToolAndMorePictures() {
+        // 3.27, owner: 3D characters doing tasks (trending), a logo for every company and tool, 15-20 pictures a video.
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("char-walking", "char-typing", "char-thinking", "char-presenting", "char-celebrating", "char-detective")) assertTrue(n, n in shots)
+        assertTrue(File("src/main/java/com/videostudio/app/ai/BrandSpotter.kt").readText().contains("fun findAll("))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("for (b in scene.brands)") && pipeline.contains("aim: 15-20"))
+        assertTrue("logos visible in the split screen", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("val cy = if (split3d) 345f else 244f"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("EVERY company, app, product and AI tool a line names must get its logo"))
     }
 }

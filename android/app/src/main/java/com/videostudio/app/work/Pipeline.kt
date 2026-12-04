@@ -486,9 +486,11 @@ class Pipeline(
         val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" }
         // The main subject of the video, for scenes that need a picture but have no search of their own.
         val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().take(3).joinToString(" ")
-        val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() }
+        val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() || it.value.brands.isNotEmpty() }
+        val extraLogos = java.util.concurrent.ConcurrentHashMap<Int, MutableList<Logo>>()
         // Text scenes get a relevant picture or clip behind the words (darkened so the text stays readable).
-        val backdropScenes = if (settings.backdrops) p.scenes.withIndex().filter { it.index > 0 && ScenePainter.wantsBackdrop(it.value.type) } else emptyList()
+        // 3.27: the hook gets a picture too (15-20 relevant pictures a video).
+        val backdropScenes = if (settings.backdrops) p.scenes.withIndex().filter { (it.index > 0 || it.value.type == "hook") && ScenePainter.wantsBackdrop(it.value.type) } else emptyList()
         val clips = java.util.concurrent.atomic.AtomicInteger()
         val pictures = java.util.concurrent.atomic.AtomicInteger()
         val backdrops = java.util.concurrent.atomic.AtomicInteger()
@@ -497,7 +499,8 @@ class Pipeline(
         val split3d = when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
         val stageFound = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
         // Every picture and clip is looked at by Gemini before use: unrelated ones are thrown away.
-        val vision = if (settings.geminiKey.isNotBlank() && settings.checkPictures) VisionCheck(settings.geminiKey, log) else null
+        // 3.27: free Gemini keys look first, the paid key only when none of them can.
+        val vision = if ((settings.geminiKey.isNotBlank() || settings.geminiFreeKeys.isNotEmpty()) && settings.checkPictures) VisionCheck(settings.geminiKey, log, settings.geminiFreeKeys) else null
         val rejected = java.util.concurrent.atomic.AtomicInteger()
         fun fits(f: File, query: String, line: String): Boolean {
             val ok = vision?.fits(f, query, line) != false
@@ -540,9 +543,11 @@ class Pipeline(
             credits.add(hit.credit)
             pictures.incrementAndGet()
             // Long scenes get one or two more pictures, so the image changes every ~2 seconds.
+            // 3.27 (15-20 pictures a video): photo scenes change picture about every 1.3-1.8 s.
             val extra = when {
-                seconds >= 5.5 -> 2
-                seconds >= 3.6 -> 1
+                seconds >= 5.5 -> 3
+                seconds >= 4.0 -> 2
+                seconds >= 2.6 -> 1
                 else -> 0
             }
             val files = arrayListOf(f)
@@ -587,11 +592,12 @@ class Pipeline(
             checkedPhoto(query, "", f, "", scene.say)?.let { hit ->
                 credits.add(hit.credit)
                 backdrops.incrementAndGet()
-                // Long scenes get a second picture, so the image changes every couple of seconds.
+                // 3.27 (15-20 pictures a video): a new picture about every 1.5-2 s of a talking scene.
                 val files = arrayListOf(f)
-                if (seconds >= 4.5) {
-                    val g = File(dir, "photo_${i}_1.jpg")
-                    checkedPhoto(query, "", g, "", scene.say)?.let { more -> credits.add(more.credit); files.add(g) }
+                val more = when { seconds >= 4.8 -> 2; seconds >= 2.8 -> 1; else -> 0 }
+                for (k in 1..more) {
+                    val g = File(dir, "photo_${i}_$k.jpg")
+                    checkedPhoto(query, "", g, "", scene.say)?.let { m -> credits.add(m.credit); files.add(g); backdrops.incrementAndGet() } ?: break
                 }
                 found[i] = SceneMedia.Lazy {
                     val bmps = files.mapNotNull { loadBitmap(it) }
@@ -614,8 +620,21 @@ class Pipeline(
                         null -> l is Logo.Vector || f.name.startsWith("wdlogo_")
                     }
                 }
-                val logo = logoCache.getOrPut(MediaFinder.key(name + scene.domain)) { runCatching { finder.logo(name, scene.domain, if (scene.type == "logo") scene.wiki else "", verify) }.getOrNull() }
-                if (logo != null) synchronized(logos) { logos[i] = logo }
+                if (scene.brand.isNotBlank() || scene.type == "logo") {
+                    val logo = logoCache.getOrPut(MediaFinder.key(name + scene.domain)) { runCatching { finder.logo(name, scene.domain, if (scene.type == "logo") scene.wiki else "", verify) }.getOrNull() }
+                    if (logo != null) synchronized(logos) { logos[i] = logo }
+                }
+                // 3.27: every other company or tool the scene names gets its own checked logo too (none skipped).
+                for (b in scene.brands) {
+                    if (cancelled()) return@submit
+                    val bn = b.substringBefore('|').trim(); val bd = b.substringAfter('|', "").trim()
+                    if (bn.isBlank() || bn.equals(scene.brand, true)) continue
+                    val check: (Logo, File) -> Boolean = { l, f ->
+                        when (vision?.isOfficialLogo(f, bn, bd)) { true -> true; false -> false; null -> l is Logo.Vector || f.name.startsWith("wdlogo_") }
+                    }
+                    val l = logoCache.getOrPut(MediaFinder.key(bn + bd)) { runCatching { finder.logo(bn, bd, "", check) }.getOrNull() } ?: continue
+                    extraLogos.getOrPut(i) { java.util.Collections.synchronizedList(ArrayList()) }.add(l)
+                }
             }
         }
         // 3.22, Zach D Films-style bottom half: a real, free 3D-rendered animation clip for each scene's subject
@@ -708,8 +727,9 @@ class Pipeline(
         if (photoScenes.isNotEmpty()) log("Pictures: ${clips.get()} video clip(s), ${pictures.get()} photo(s) for ${photoScenes.size} photo scene(s).")
         if (backdropScenes.isNotEmpty()) log("Backgrounds: ${backdrops.get()} of ${backdropScenes.size} talking scenes got a matching picture or clip.")
         if (vision != null) log("Picture check: ${rejected.get()} unrelated picture(s) or clip(s) thrown away.")
-        log("Pictures and clips in this video: ${found.size} scene(s) with real pictures or clips (aim: 5-10).")
-        if (brandScenes.isNotEmpty()) log("Logos: ${logosFinal.size} of ${brandScenes.size} brand scene(s).")
+        log("Pictures and clips in this video: ${pictures.get() + backdrops.get() + clips.get()} in ${found.size} scene(s) (aim: 15-20).")
+        val extraFinal: Map<Int, List<Logo>> = extraLogos.mapValues { it.value.toList() }
+        if (brandScenes.isNotEmpty()) log("Logos: ${logosFinal.size + extraFinal.values.sumOf { it.size }} logo(s) for ${p.scenes.sumOf { (if (it.brand.isNotBlank()) 1 else 0) + it.brands.size }} named companies and tools.")
 
         // A look of its own for every video (captions, transitions, background), different from the last one.
         if (p.style < 0) {
@@ -806,7 +826,7 @@ class Pipeline(
             if (stage.isNotEmpty()) " Real 3D animation clips for ${stage.size} scene(s); the built-in cinematic 3D for the rest." else "")
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
-            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks,
+            animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks, extraLogos = extraFinal,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920

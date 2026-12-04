@@ -33,6 +33,8 @@ data class Scene(
     var brand: String = "",
     /** The brand's website, e.g. "nvidia.com" (finds the logo when the name alone does not). */
     var domain: String = "",
+    /** 3.27: every other company, app or AI tool the scene names, as "Name|domain", so each one shows its logo. */
+    var brands: List<String> = emptyList(),
     /** English Wikipedia article title of the person, place or thing shown, for a real photo. */
     var wiki: String = "",
     /** The one spoken word that gets a zoom punch, colour and a hit sound. */
@@ -49,7 +51,7 @@ data class Scene(
         .put("value", value).put("label", label).put("items", JSONArray(items))
         .put("left", left).put("leftText", leftText).put("right", right).put("rightText", rightText)
         .put("highlight", highlight).put("query", query)
-        .put("brand", brand).put("domain", domain).put("wiki", wiki).put("emphasis", emphasis).put("library", library)
+        .put("brand", brand).put("domain", domain).put("brands", JSONArray(brands)).put("wiki", wiki).put("emphasis", emphasis).put("library", library)
         .put("place", place).put("lat", lat).put("lon", lon)
 
     companion object {
@@ -72,6 +74,12 @@ data class Scene(
                 query = v.optString("query"),
                 brand = v.optString("brand").ifBlank { o.optString("brand") },
                 domain = v.optString("domain").ifBlank { o.optString("domain") },
+                brands = (v.optJSONArray("brands") ?: o.optJSONArray("brands"))?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i ->
+                        arr.optJSONObject(i)?.let { b -> b.optString("brand").ifBlank { b.optString("name") }.trim().takeIf { it.isNotBlank() }?.let { n -> "$n|${b.optString("domain").trim()}" } }
+                            ?: arr.optString(i).trim().takeIf { it.isNotBlank() }?.let { if ('|' in it) it else "$it|" }
+                    }.distinct().take(4)
+                } ?: emptyList(),
                 wiki = v.optString("wiki").ifBlank { o.optString("wiki") },
                 emphasis = o.optString("emphasis").ifBlank { v.optString("emphasis") },
                 library = v.optString("library").ifBlank { o.optString("library") }.lowercase().trim()

@@ -46,7 +46,7 @@ class V320Test {
         )
         for ((words, shot) in cases) assertEquals(words, shot, Scene3D.SHOTS[Scene3D.pick("statement", words, 3, -1)])
         assertEquals("logo-coin", Scene3D.SHOTS[Scene3D.pick("statement", "Netflix", 1, -1, hasLogo = true)])
-        assertEquals("unknown subject: the scene's own key word in 3D, never a random shape", "3d-word", Scene3D.SHOTS[Scene3D.pick("statement", "She smiled and walked away", 3, -1)])
+        assertEquals("unknown subject: the scene's own key word in 3D, never a random shape", "3d-word", Scene3D.SHOTS[Scene3D.pick("statement", "Then everything went quiet", 3, -1)])
         assertEquals("scales", Scene3D.SHOTS[Scene3D.pick("outro", "Who was right?", 7, 10, judge = true)])
         assertFalse("\"said\" is not \"ai\"", Scene3D.matches("he said it").contains(1))
         val torusOnlyWhenRelevant = listOf("plain words here", "Nobody expected this", "The end").map { Scene3D.pick("statement", it, 0, -1) }

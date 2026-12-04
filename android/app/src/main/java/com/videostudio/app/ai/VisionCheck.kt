@@ -9,26 +9,29 @@ import java.io.File
  * Looks at a picture before it goes into the video (3.9): Gemini Flash says whether it really shows what
  * the scene is about. Stops museum guitars, sarcophagi and trail signs behind a line about AI.
  */
-class VisionCheck(apiKey: String, private val notice: (String) -> Unit = {}) {
-    private val gemini = Gemini(apiKey, notice = {}, strict = true, maxWaitMs = 8_000)
+class VisionCheck(apiKey: String, private val notice: (String) -> Unit = {}, freeKeys: List<String> = emptyList()) {
+    /** 3.27 (free first): the free Gemini keys look first, the paid key only when none of them can answer. */
+    private val keys: List<Gemini> = freeKeys.mapIndexed { i, k -> Gemini(k, notice = {}, strict = true, maxWaitMs = 0, scope = "vision${i + 1}") } +
+        listOfNotNull(apiKey.takeIf { it.isNotBlank() }?.let { Gemini(it, notice = {}, strict = true, maxWaitMs = 8_000) })
+    private val gemini = keys.lastOrNull() ?: Gemini(apiKey, notice = {}, strict = true, maxWaitMs = 8_000)
     private val chain: List<String> by lazy { Gemini.visionChain(runCatching { gemini.available() }.getOrDefault(emptyList())) }
+
+    /** Asks each key in turn until one answers. */
+    private fun ask(prompt: String, jpeg: ByteArray, temperature: Double = 0.8): String? {
+        for (g in keys) runCatching { return g.generate(prompt, chain.first(), fallbacks = chain.drop(1).take(2), image = jpeg, temperature = temperature).text }
+        return null
+    }
 
     /** true = fits, false = unrelated, null = could not check (no quota or no internet). */
     fun fits(image: File, query: String, line: String): Boolean? {
         val jpeg = small(image) ?: return null
-        return runCatching {
-            val r = gemini.generate(prompt(query, line), chain.first(), fallbacks = chain.drop(1).take(2), image = jpeg)
-            answer(r.text)
-        }.getOrNull()
+        return ask(prompt(query, line), jpeg)?.let { answer(it) }
     }
 
     /** true only when the picture is clearly the brand's official logo or app icon. */
     fun isOfficialLogo(image: File, brand: String, domain: String): Boolean? {
         val jpeg = small(image) ?: return null
-        return runCatching {
-            val r = gemini.generate(logoPrompt(brand, domain), chain.first(), fallbacks = chain.drop(1).take(2), image = jpeg, temperature = 0.0)
-            answer(r.text)
-        }.getOrNull()
+        return ask(logoPrompt(brand, domain), jpeg, temperature = 0.0)?.let { answer(it) }
     }
 
     companion object {

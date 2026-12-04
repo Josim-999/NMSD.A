@@ -59,6 +59,8 @@ class ScenePainter(
     private val stage: Map<Int, SceneMedia.Lazy> = emptyMap(),
     /** 3.24: material, camera, stage and entrance of each scene's 3D (planned with the look history). */
     stageLooks: List<StageLook>? = null,
+    /** 3.27: the logos of every other company or tool a scene names (shown as a row under the main badge). */
+    private val extraLogos: Map<Int, List<Logo>> = emptyMap(),
 ) {
     private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
@@ -470,7 +472,7 @@ class ScenePainter(
         val savedScene = curScene; val savedLt = curLt
         curScene = index; curLt = lt
         val type = scene.type.lowercase(Locale.ROOT)
-        if (index > 0 && wantsBackdrop(type)) backdrop(c, index, lt, dur)
+        if ((index > 0 || type == "hook") && wantsBackdrop(type)) backdrop(c, index, lt, dur)
         if (look.kinetic && type in KINETIC_TYPES) kineticScene(c, index, lt)
         else when (type) {
             "tier" -> tier(c, scene, lt, dur)
@@ -1550,8 +1552,13 @@ class ScenePainter(
 
     /** A glass pill with the logo and name, for scenes that mention a brand. */
     private fun badge(c: Canvas, s: Scene, index: Int, lt: Double) {
+        if (s.type == "logo") return
+        // 3.27: in the split screen the top half is moved up, so the badge sits lower (it was above the frame before).
+        val cy = if (split3d) 345f else 244f
+        val extras = extraLogos[index].orEmpty()
+        if (extras.isNotEmpty()) logoRow(c, extras, cy + (if (logos[index] != null && !(split3d && shots.getOrNull(index) == 11)) 112f else 0f), lt)
         if (split3d && shots.getOrNull(index) == 11) return // the official logo turns on the 3D coin below instead
-        if (s.type == "logo" || s.brand.isBlank()) return
+        if (s.brand.isBlank()) return
         if (index == 0 && seriesName.isNotBlank()) return // the series badge sits there
         if (s.type == "photo" && media[index]?.get(this) == null) return // that scene already became the logo scene
         val logo = logos[index] ?: return
@@ -1563,7 +1570,6 @@ class ScenePainter(
         val tw = tp.measureText(name)
         val h = 124f
         val w = h + 20f + tw + 36f
-        val cy = 244f
         c.save()
         c.scale(pop, pop, W / 2, cy)
         fill.shader = null
@@ -1579,6 +1585,21 @@ class ScenePainter(
         tp.textAlign = Paint.Align.LEFT
         c.drawText(name, W / 2 - w / 2 + h + 20f, cy + 18f, tp)
         c.restore()
+    }
+
+    /** 3.27: a row of round logo tiles popping in one after another (every other company or tool in the line). */
+    private fun logoRow(c: Canvas, row: List<Logo>, cy: Float, lt: Double) {
+        val size = 92f; val gap = 22f
+        val total = row.size * size + (row.size - 1) * gap
+        row.forEachIndexed { k, logo ->
+            val pop = spring((lt - 0.35 - k * 0.18) / 0.5).toFloat(); if (pop <= 0.01f) return@forEachIndexed
+            val x = W / 2 - total / 2 + size / 2 + k * (size + gap)
+            c.save(); c.scale(pop, pop, x, cy)
+            fill.shader = null; fill.color = Color.argb(160, 10, 12, 22); c.drawCircle(x, cy, size / 2 + 10f, fill)
+            stroke.shader = null; stroke.strokeWidth = 2f; stroke.color = Color.argb(70, 255, 255, 255); c.drawCircle(x, cy, size / 2 + 10f, stroke)
+            drawLogoTile(c, logo, x, cy, size, -1f)
+            c.restore()
+        }
     }
 
     // ---------------- Data scenes ----------------
@@ -2951,7 +2972,7 @@ class ScenePainter(
         const val SPLIT_CAPTION_Y = 1010f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
-        private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "")
+        private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "", "hook", "timeline", "tier")
         fun wantsBackdrop(type: String) = type.lowercase(Locale.ROOT) in BACKDROP_TYPES
 
         /** How long a text entrance takes, in seconds. */

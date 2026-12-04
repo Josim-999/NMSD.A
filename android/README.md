@@ -238,6 +238,23 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.27: 3D characters, a logo for every tool, 15-20 pictures
+
+- **3D characters doing tasks.** Character-led 3D explainers are what's trending, so a clean 3D mannequin now acts out the line. It has 12 actions: walking, running, typing at a desk, thinking, presenting a chart, lifting a box, celebrating, scrolling a phone, waving, shrugging, reading and detective. Each is chosen from the scene's words, with a small boost so characters show up often, and still never twice in a video.
+- **Every company and tool gets its logo:**
+  - every brand in a line, not just the first, and the script now lists them all
+  - about 60 more AI and tech tools known
+  - Claude, Gemini, Copilot and similar names count in tech videos, even at the start of a sentence
+  - extra logos pop in as a row of logo tiles
+  - the logo badge now shows in the split screen (it was above the frame before)
+- **15-20 pictures a video:**
+  - the hook gets a picture
+  - more scene types get backdrops
+  - a new picture about every 1.5-2 s
+  - 5-8 photo scenes
+
+  Every picture is still checked, with the free Gemini keys first.
+
 ## 3.26: free first, paid last, and scripts never stop
 
 - **Order:**

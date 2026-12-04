@@ -810,6 +810,7 @@ class Scene3D {
                     Item(crystal, floatArrayOf(0.3f, 0.5f, 0.3f), floatArrayOf(0f, y - 0.25f, 0f), Color.rgb(210, 45, 50)),
                     Item(sphere, floatArrayOf(0.15f, 0.15f, 0.15f), floatArrayOf(0f, y + 0.3f, -0.36f), Color.WHITE)), cx, cy, s, 0.4f, 0.55f, edges = false)
             }
+            in 50..61 -> character(c, shot % SHOTS.size - 50, lt, cx, cy + s * 0.2f, s * 1.03f, a1, a2)
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -888,6 +889,120 @@ class Scene3D {
         path.fillType = Path.FillType.WINDING
     }
 
+    // ---------------- 3.27: a 3D character doing a task ----------------
+
+    /** Arm or leg pose: forward swing, sideways spread, elbow/knee bend (radians). */
+    private class Limb(val pitch: Float, val roll: Float, val bend: Float)
+
+    /** A limb's direction: pitch forward (towards the camera), roll out to the side. */
+    private fun dir(pitch: Float, roll: Float, side: Float) = floatArrayOf(side * sin(roll), -cos(roll) * cos(pitch), -cos(roll) * sin(pitch))
+    private fun add(p: FloatArray, d: FloatArray, len: Float) = floatArrayOf(p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len)
+
+    /**
+     * A clean 3D mannequin (the style of viral 3D explainer characters) doing one of 12 tasks: walking, running,
+     * typing, thinking, presenting, lifting, celebrating, scrolling a phone, waving, shrugging, reading, searching.
+     * Head, torso, hips and props are real meshes (so every material works); arms and legs are shaded tubes.
+     */
+    private fun character(c: Canvas, action: Int, lt: Double, cx: Float, cy: Float, s: Float, a1: Int, a2: Int) {
+        val t = lt.toFloat()
+        val yaw = when (action) { 0, 1 -> 1.25f; 2 -> 0.75f; 4 -> -0.35f; else -> 0.45f + 0.15f * sin(t * 0.4f) }
+        val pitch = 0.08f
+        val sw = sin(t * (if (action == 1) 11f else 6.5f))
+        var bodyY = 0f
+        var la = Limb(0.1f * sw, 0.12f, 0.25f); var ra = Limb(-0.1f * sw, 0.12f, 0.25f)
+        var ll = Limb(0f, 0.05f, 0f); var rl = Limb(0f, 0.05f, 0f)
+        when (action) {
+            0 -> { la = Limb(-0.55f * sw, 0.1f, 0.35f); ra = Limb(0.55f * sw, 0.1f, 0.35f); ll = Limb(0.55f * sw, 0.03f, 0.25f * kotlin.math.max(0f, -sw)); rl = Limb(-0.55f * sw, 0.03f, 0.25f * kotlin.math.max(0f, sw)); bodyY = 0.03f * kotlin.math.abs(sw) }
+            1 -> { la = Limb(-1.0f * sw, 0.1f, 1.4f); ra = Limb(1.0f * sw, 0.1f, 1.4f); ll = Limb(0.95f * sw, 0.03f, 0.9f * kotlin.math.max(0f, -sw) + 0.2f); rl = Limb(-0.95f * sw, 0.03f, 0.9f * kotlin.math.max(0f, sw) + 0.2f); bodyY = 0.08f * kotlin.math.abs(sw) }
+            2 -> { val tap = 0.06f * sin(t * 22f); la = Limb(1.15f + tap, 0.2f, 0.9f); ra = Limb(1.15f - tap, 0.2f, 0.9f) }
+            3 -> { la = Limb(1.05f, 0.35f, 2.35f); ra = Limb(0.75f, -0.15f, 1.6f); bodyY = 0.01f * sin(t * 1.5f) }
+            4 -> { ra = Limb(0.35f + 0.08f * sin(t * 2f), 1.35f, 0.15f); la = Limb(0.15f, 0.15f, 0.4f) }
+            5 -> { val sq = 0.5f + 0.5f * sin(t * 2.2f); la = Limb(0.95f, 0.25f, 0.5f); ra = Limb(0.95f, 0.25f, 0.5f); ll = Limb(0.55f * sq, 0.12f, 1.1f * sq); rl = Limb(0.55f * sq, 0.12f, 1.1f * sq); bodyY = -0.22f * sq }
+            6 -> { val j = kotlin.math.abs(sin(t * 5f)); la = Limb(0.1f, 2.5f, 0.2f); ra = Limb(0.1f, 2.5f, 0.2f); bodyY = 0.28f * j; ll = Limb(0.2f * j, 0.08f, 0.5f * j); rl = Limb(0.2f * j, 0.08f, 0.5f * j) }
+            7 -> { ra = Limb(0.85f, 0.25f, 1.55f); la = Limb(0.05f, 0.1f, 0.2f) }
+            8 -> { ra = Limb(0.1f, 2.6f, 0.35f + 0.45f * sin(t * 7f)); la = Limb(0.05f, 0.1f, 0.2f) }
+            9 -> { val up = 0.5f + 0.5f * sin(t * 2.5f); la = Limb(0.35f, 0.65f + 0.15f * up, 1.7f); ra = Limb(0.35f, 0.65f + 0.15f * up, 1.7f); bodyY = 0.02f * up }
+            10 -> { la = Limb(0.95f, 0.15f, 1.15f); ra = Limb(0.95f, 0.15f, 1.15f) }
+            11 -> { ra = Limb(1.1f, 0.15f, 1.9f); la = Limb(0.3f, 0.2f, 0.6f); bodyY = 0.015f * sin(t * 2f) }
+        }
+        val shirt = a1; val pants = Color.rgb(40, 44, 60); val skin = Color.rgb(238, 226, 214)
+        val sh = floatArrayOf(0f, 0.78f + bodyY, 0f); val hip = floatArrayOf(0f, -0.05f + bodyY, 0f)
+        fun arm(side: Float, l: Limb): Triple<FloatArray, FloatArray, FloatArray> {
+            val s0 = floatArrayOf(side * 0.3f, sh[1], 0f); val e = add(s0, dir(l.pitch, l.roll, side), 0.42f)
+            val h = add(e, dir(l.pitch + l.bend, l.roll * 0.8f, side), 0.4f); return Triple(s0, e, h)
+        }
+        fun leg(side: Float, l: Limb): Triple<FloatArray, FloatArray, FloatArray> {
+            val h0 = floatArrayOf(side * 0.14f, hip[1], 0f); val k = add(h0, dir(l.pitch, l.roll, side), 0.5f)
+            val f = add(k, dir(l.pitch - l.bend, l.roll, side), 0.5f); return Triple(h0, k, f)
+        }
+        val armL = arm(-1f, la); val armR = arm(1f, ra); val legL = leg(-1f, ll); val legR = leg(1f, rl)
+        // floor shadow and the action's moving ground
+        val foot = project(floatArrayOf(0f, -1.05f + kotlin.math.min(0f, bodyY), 0f), cx, cy, s, yaw, pitch)
+        fill.shader = RadialGradient(foot[0], foot[1], s * 0.9f, Color.argb(120, 0, 0, 0), 0, Shader.TileMode.CLAMP)
+        c.save(); c.scale(1f, 0.25f, foot[0], foot[1]); c.drawCircle(foot[0], foot[1], s * 0.9f, fill); c.restore(); fill.shader = null
+        if (action == 0 || action == 1) { edge.color = Color.argb(110, 255, 255, 255); edge.strokeWidth = s * 0.03f
+            for (k in 0 until 6) { val x = cx + (((k * 0.5f - t * (if (action == 1) 2.6f else 1.2f)) % 3f + 3f) % 3f - 1.5f) * s * 1.3f; c.drawLine(x, foot[1] + s * 0.05f, x + s * 0.3f, foot[1] + s * 0.05f, edge) }
+            edge.strokeWidth = 1.2f }
+        // props behind the body
+        if (action == 2) render(c, listOf(Item(cube, floatArrayOf(0.7f, 0.04f, 0.4f), floatArrayOf(0f, 0.12f, -0.6f), Color.rgb(120, 90, 60)),
+            Item(cube, floatArrayOf(0.05f, 0.5f, 0.05f), floatArrayOf(-0.6f, -0.4f, -0.6f), Color.rgb(90, 70, 50)), Item(cube, floatArrayOf(0.05f, 0.5f, 0.05f), floatArrayOf(0.6f, -0.4f, -0.6f), Color.rgb(90, 70, 50))), cx, cy, s, yaw, pitch, edges = false)
+        if (action == 4) {
+            render(c, listOf(Item(cube, floatArrayOf(0.75f, 0.55f, 0.03f), floatArrayOf(1.35f, 0.75f, 0.2f), Color.rgb(245, 245, 250))), cx, cy, s, yaw, pitch, edges = false)
+            for (k in 0 until 4) { val h = (0.25f + 0.18f * k) * ((lt / 0.8).coerceIn(0.0, 1.0)).toFloat()
+                render(c, listOf(Item(cube, floatArrayOf(0.09f, h / 2, 0.02f), floatArrayOf(0.92f + k * 0.28f, 0.3f + h / 2, 0.17f), if (k == 3) a2 else a1)), cx, cy, s, yaw, pitch, edges = false) }
+        }
+        // limbs: the far side first, then the body, then the near side (by depth)
+        val parts = listOf(legL to pants, legR to pants, armL to skin, armR to skin)
+        fun depth(tr: Triple<FloatArray, FloatArray, FloatArray>) = project(tr.second, cx, cy, s, yaw, pitch)[2]
+        val bodyZ = project(floatArrayOf(0f, 0.4f, 0f), cx, cy, s, yaw, pitch)[2]
+        val (back, front) = parts.partition { depth(it.first) > bodyZ }
+        fun tube(tr: Triple<FloatArray, FloatArray, FloatArray>, col: Int) {
+            val a = project(tr.first, cx, cy, s, yaw, pitch); val b = project(tr.second, cx, cy, s, yaw, pitch); val e = project(tr.third, cx, cy, s, yaw, pitch)
+            val w = 0.17f * a[3]
+            edge.strokeCap = Paint.Cap.ROUND
+            if (material in setOf(2, 5, 9)) { edge.color = withA(if (material == 5) Color.rgb(140, 240, 255) else mix(col, Color.WHITE, 0.4f), 220); edge.strokeWidth = 2.2f
+                c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge)
+            } else {
+                edge.color = shadeColor(col, 0.62f); edge.strokeWidth = w; c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge)
+                edge.color = mix(col, Color.WHITE, 0.25f); edge.strokeWidth = w * 0.45f
+                c.save(); c.translate(-w * 0.15f, -w * 0.15f); c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge); c.restore()
+            }
+            edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            fill.shader = null; fill.color = if (col == pants) Color.rgb(25, 25, 32) else skin; c.drawCircle(e[0], e[1], w * 0.62f, fill)
+        }
+        back.forEach { tube(it.first, it.second) }
+        render(c, listOf(Item(sphere, floatArrayOf(0.34f, 0.5f, 0.24f), floatArrayOf(0f, 0.38f + bodyY, 0f), shirt),
+            Item(sphere, floatArrayOf(0.26f, 0.2f, 0.2f), floatArrayOf(0f, -0.02f + bodyY, 0f), pants),
+            Item(cube, floatArrayOf(0.06f, 0.07f, 0.06f), floatArrayOf(0f, 0.92f + bodyY, 0f), skin),
+            Item(sphere, floatArrayOf(0.23f, 0.25f, 0.23f), floatArrayOf(0f, 1.18f + bodyY, 0f), skin)), cx, cy, s, yaw, pitch, edges = false)
+        // face direction: two small eyes on the head's front
+        if (material !in setOf(2, 5, 9)) for (ex in listOf(-0.08f, 0.08f)) { val e = project(floatArrayOf(ex, 1.22f + bodyY, -0.22f), cx, cy, s, yaw, pitch)
+            if (e[2] < bodyZ) { fill.shader = null; fill.color = Color.rgb(30, 30, 40); c.drawCircle(e[0], e[1], 0.025f * e[3], fill) } }
+        front.forEach { tube(it.first, it.second) }
+        // props in the hands and the action's extras
+        val hr = armR.third; val hl = armL.third
+        val mid = floatArrayOf((hr[0] + hl[0]) / 2, (hr[1] + hl[1]) / 2, (hr[2] + hl[2]) / 2)
+        when (action) {
+            2 -> { render(c, listOf(Item(cube, floatArrayOf(0.32f, 0.02f, 0.22f), floatArrayOf(0f, 0.17f, -0.55f), Color.rgb(180, 185, 195)),
+                    Item(cube, floatArrayOf(0.32f, 0.22f, 0.015f), floatArrayOf(0f, 0.39f, -0.76f), Color.rgb(30, 34, 46))), cx, cy, s, yaw, pitch, edges = false)
+                val sc = project(floatArrayOf(0f, 0.39f, -0.79f), cx, cy, s, yaw, pitch); fill.color = withA(a1, 200)
+                for (k in 0 until 3) c.drawRect(sc[0] - s * 0.18f, sc[1] - s * 0.1f + k * s * 0.07f, sc[0] - s * 0.18f + s * (0.1f + ((t * 3 + k) % 1f) * 0.25f), sc[1] - s * 0.07f + k * s * 0.07f, fill) }
+            3 -> { val hd = project(floatArrayOf(0.3f, 1.65f + bodyY, 0f), cx, cy, s, yaw, pitch); fill.shader = null; fill.color = Color.argb(230, 255, 255, 255)
+                c.drawCircle(hd[0] - s * 0.18f, hd[1] + s * 0.22f, s * 0.04f, fill); c.drawCircle(hd[0] - s * 0.1f, hd[1] + s * 0.12f, s * 0.06f, fill); c.drawCircle(hd[0], hd[1], s * 0.2f, fill)
+                textPaint.shader = null; textPaint.style = Paint.Style.FILL; textPaint.textSize = s * 0.3f; textPaint.color = a2; c.drawText("?", hd[0], hd[1] + s * 0.1f, textPaint) }
+            5 -> render(c, listOf(Item(cube, floatArrayOf(0.3f, 0.24f, 0.24f), floatArrayOf(mid[0], mid[1] + 0.05f, mid[2] - 0.05f), Color.rgb(196, 150, 96))), cx, cy, s, yaw, pitch, edges = false)
+            6 -> { fill.shader = null; for (k in 0 until 14) { val x = cx + ((k * 0.37f) % 1f - 0.5f) * s * 3f; val y = cy - s * 1.6f + ((t * 0.9f + k * 0.13f) % 1f) * s * 2.6f
+                fill.color = listOf(a1, a2, Color.WHITE, Color.rgb(255, 90, 120))[k % 4]; c.save(); c.rotate(t * 200f + k * 40f, x, y); c.drawRect(x - s * 0.03f, y - s * 0.015f, x + s * 0.03f, y + s * 0.015f, fill); c.restore() } }
+            7 -> { render(c, listOf(Item(cube, floatArrayOf(0.07f, 0.13f, 0.012f), floatArrayOf(hr[0], hr[1] + 0.06f, hr[2] - 0.02f), Color.rgb(20, 22, 30))), cx, cy, s, yaw, pitch, edges = false)
+                val ph = project(floatArrayOf(hr[0], hr[1] + 0.06f, hr[2] - 0.04f), cx, cy, s, yaw, pitch); fill.color = withA(a1, 220); c.drawRect(ph[0] - s * 0.04f, ph[1] - s * 0.08f, ph[0] + s * 0.04f, ph[1] + s * 0.08f, fill) }
+            9 -> { textPaint.shader = null; textPaint.textSize = s * 0.25f; textPaint.color = Color.argb(220, 255, 255, 255)
+                for ((k, dx) in listOf(-0.55f, 0.55f).withIndex()) { val q = project(floatArrayOf(dx, 1.5f + 0.05f * sin(t * 3 + k), 0f), cx, cy, s, yaw, pitch); c.drawText("?", q[0], q[1], textPaint) } }
+            10 -> render(c, listOf(Item(cube, floatArrayOf(0.22f, 0.15f, 0.025f), floatArrayOf(mid[0] - 0.12f, mid[1] + 0.08f, mid[2] - 0.05f), a2),
+                Item(cube, floatArrayOf(0.22f, 0.15f, 0.025f), floatArrayOf(mid[0] + 0.12f, mid[1] + 0.08f, mid[2] - 0.05f), mix(a2, Color.WHITE, 0.3f))), cx, cy, s, yaw, pitch, edges = false)
+            11 -> render(c, listOf(Item(lens, floatArrayOf(0.28f, 0.28f, 0.28f), floatArrayOf(hr[0], hr[1] + 0.15f, hr[2] - 0.05f), a2)), cx, cy, s, yaw, 1.4f, edges = false)
+        }
+    }
+
     private fun glow(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
         fill.shader = RadialGradient(x, y, r, Color.argb(70, Color.red(color), Color.green(color), Color.blue(color)), 0, Shader.TileMode.CLAMP)
         c.drawCircle(x, y, r, fill); fill.shader = null
@@ -900,7 +1015,10 @@ class Scene3D {
             "logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales",
             "neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye",
             "vr-headset", "battery", "search", "gears", "quantum", "data-stream",
-            "brain", "heart", "car", "airplane", "house", "trophy", "pie-chart", "hourglass", "shield-check", "target", "envelope", "map-pin")
+            "brain", "heart", "car", "airplane", "house", "trophy", "pie-chart", "hourglass", "shield-check", "target", "envelope", "map-pin",
+            // 3.27: a 3D character doing a task (the trending character-led explainer style)
+            "char-walking", "char-running", "char-typing", "char-thinking", "char-presenting", "char-lifting",
+            "char-celebrating", "char-phone", "char-waving", "char-shrugging", "char-reading", "char-detective")
 
         /** What each shot shows, matched against the scene's own words (spoken line, on-screen text, highlight, picture search). */
         private val TOPICS: List<Pair<Int, Regex>> = listOf(
@@ -920,6 +1038,18 @@ class Scene3D {
             35 to "process|processes|workflow|workflows|efficiency|productivity|mechanism|engine|engines",
             36 to "quantum|qubits?",
             37 to "data|datasets?|information|bytes|terabytes|gigabytes|streams?|streaming|downloads?|binary",
+            50 to "walk|walks|walking|walked|journey|commute|commuting|step by step|stroll|path",
+            51 to "running|race|racing|rush|rushed|sprint|sprinting|chase|chasing|hurry|jogging|marathon",
+            52 to "work|works|working|worked|job|jobs|office|employees?|workers?|typing|coworkers?|boss|career|careers",
+            53 to "think|thinks|thinking|thought|wonder|wondering|decide|decided|decision|imagine|consider",
+            54 to "explain|explains|explained|teach|teaches|lesson|presentation|presents|shows|showed|report|reports|chart|graph",
+            55 to "build|builds|building|built|carry|carries|carried|lift|lifting|heavy|load|delivery|deliver|delivered|package|packages",
+            56 to "celebrate|celebrated|celebrating|win|wins|won|winner|success|successful|happy|cheer|achievement|victory",
+            57 to "scroll|scrolling|phone|phones|smartphone|social media|tiktok|instagram|texting|feed|notifications?",
+            58 to "hello|hi|welcome|meet|introduce|introducing|greet|say hi",
+            59 to "nobody knows|no one knows|unknown|confused|confusing|unclear|mystery|no idea|not sure|maybe",
+            60 to "read|reads|reading|book|books|study|studies|studied|learn|learning|students?|school|exam",
+            61 to "investigate|investigation|detective|look for|looking for|clue|clues|find out|uncover|secret|secrets",
             38 to "brain|brains|mind|minds|thinking|think|memory|memories|neurons?|psychology|iq|intelligence",
             39 to "heart|hearts|love|loved|cardio|pulse|blood|feelings?|emotions?",
             40 to "cars?|vehicles?|driving|drivers?|drive|tesla|uber|traffic|road|roads|automotive",
@@ -953,7 +1083,9 @@ class Scene3D {
 
         /** Every subject shot the scene's words match, strongest (most mentions) first. */
         fun matches(words: String): List<Int> =
-            TOPICS.map { (k, re) -> k to re.findAll(words).count() }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+            // 3.27: a character doing the task gets a small boost (character-led explainers are what trend now).
+            TOPICS.map { (k, re) -> k to re.findAll(words).count() + (if (k in 50..61) 1 else 0) }.filter { it.second > (if (it.first in 50..61) 1 else 0) }
+                .sortedByDescending { it.second }.map { it.first }
 
         /**
          * Which 3D shot fits a scene, ONLY from what it actually says (owner's rule 3.20: no filler animation):

@@ -30,7 +30,7 @@ class V324Test {
     private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test fun looksNeverRepeat() {
-        assertTrue("3.25: thousands of styles x 8 cameras x 6 entrances", StageLooks.TOTAL >= 98304); assertEquals(50, Scene3D.SHOTS.size)
+        assertTrue("3.25: thousands of styles x 8 cameras x 6 entrances", StageLooks.TOTAL >= 98304); assertTrue("50 subjects in 3.24, 62 with the 3.27 characters", Scene3D.SHOTS.size >= 62)
         val plan = StageLooks.plan(16, 7L)
         assertEquals("every look in a video is new", 16, plan.map { it.key }.toSet().size)
         for (i in 1 until plan.size) { val a = plan[i - 1]; val b = plan[i]
@@ -41,9 +41,10 @@ class V324Test {
 
     @Test fun newSubjectsFollowTheWords() {
         val cases = mapOf("Your brain forgets most memories" to "brain", "Her heart and blood pressure" to "heart", "Self-driving cars on the road" to "car",
-            "Flights and airlines got cheaper" to "airplane", "Rent and housing prices" to "house", "She won the award" to "trophy",
+            "Flights and airlines got cheaper" to "airplane", "Rent and housing prices" to "house",
             "Every email in your inbox" to "envelope", "Pin the location on a map" to "map-pin", "Insurance and protection" to "shield-check")
         for ((w, s) in cases) assertEquals(w, s, Scene3D.SHOTS[Scene3D.pick("statement", w, 3, -1)])
+        assertTrue("a win: the trophy or (3.27) the celebrating character", Scene3D.SHOTS[Scene3D.pick("statement", "She won the award", 3, -1)] in setOf("trophy", "char-celebrating"))
     }
 
     @Test fun rendersSubjectsMaterialsStages() {

@@ -45,7 +45,9 @@ class V33Test {
             Scene("Microsoft paid billions for it.", type = "statement", text = "A huge deal", brand = "OpenAI", domain = "openai.com"),
             Scene("Sleep is the fix.", type = "statement", text = "Sleep wins"),
         )
-        assertEquals(1, BrandSpotter.mark(scenes))
+        // 3.27: every brand a line names gets its logo: BYD, and Microsoft next to the scene's OpenAI.
+        assertEquals(2, BrandSpotter.mark(scenes))
+        assertTrue(scenes[1].brands.any { it.startsWith("Microsoft|") })
         assertEquals("BYD", scenes[0].brand); assertEquals("byd.com", scenes[0].domain)
         assertEquals("OpenAI", scenes[1].brand) // what the script set is kept
         assertEquals("", scenes[2].brand)

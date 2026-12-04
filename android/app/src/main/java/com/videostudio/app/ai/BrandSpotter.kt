@@ -43,6 +43,21 @@ object BrandSpotter {
         "Visa" to "visa.com", "Mastercard" to "mastercard.com", "American Express" to "americanexpress.com", "JPMorgan" to "jpmorganchase.com", "Goldman Sachs" to "goldmansachs.com",
         "Berkshire Hathaway" to "berkshirehathaway.com", "BlackRock" to "blackrock.com", "FedEx" to "fedex.com", "UPS" to "ups.com", "Delta" to "delta.com", "Shell" to "shell.com",
         "ExxonMobil" to "exxonmobil.com", "Pfizer" to "pfizer.com", "Moderna" to "modernatx.com", "CNN" to "cnn.com", "BBC" to "bbc.com", "ESPN" to "espn.com", "NFL" to "nfl.com", "NBA" to "nba.com",
+        // 3.27: AI and tech tools (every tool named gets its logo)
+        "Perplexity Comet" to "perplexity.ai", "Cursor" to "cursor.com", "Lovable" to "lovable.dev", "Replit" to "replit.com", "Vercel" to "vercel.com",
+        "Notion" to "notion.so", "Runway" to "runwayml.com", "Sora" to "openai.com", "Suno" to "suno.com", "ElevenLabs" to "elevenlabs.io", "Pika" to "pika.art",
+        "Kling" to "klingai.com", "Leonardo AI" to "leonardo.ai", "Stability AI" to "stability.ai", "Stable Diffusion" to "stability.ai", "Character.AI" to "character.ai",
+        "Poe" to "poe.com", "Jasper" to "jasper.ai", "Grammarly" to "grammarly.com", "Zapier" to "zapier.com", "Airtable" to "airtable.com", "Trello" to "trello.com",
+        "Asana" to "asana.com", "Jira" to "atlassian.com", "Atlassian" to "atlassian.com", "Docker" to "docker.com", "Kubernetes" to "kubernetes.io", "AWS" to "aws.amazon.com",
+        "Amazon Web Services" to "aws.amazon.com", "Azure" to "azure.microsoft.com", "Google Cloud" to "cloud.google.com", "Cloudflare" to "cloudflare.com",
+        "Supabase" to "supabase.com", "Firebase" to "firebase.google.com", "MongoDB" to "mongodb.com", "Snowflake" to "snowflake.com", "Databricks" to "databricks.com",
+        "Palantir" to "palantir.com", "Scale AI" to "scale.com", "Cohere" to "cohere.com", "Meta AI" to "meta.ai", "Llama" to "llama.com", "Bing" to "bing.com",
+        "Microsoft Edge" to "microsoft.com", "Google Chrome" to "google.com", "Chrome" to "google.com", "Safari" to "apple.com", "Opera" to "opera.com", "Brave" to "brave.com",
+        "DuckDuckGo" to "duckduckgo.com", "Pixel" to "store.google.com", "Galaxy" to "samsung.com", "Arm" to "arm.com", "TSMC" to "tsmc.com", "ASML" to "asml.com",
+        "Broadcom" to "broadcom.com", "Cisco" to "cisco.com", "Dell" to "dell.com", "HP" to "hp.com", "Lenovo" to "lenovo.com", "Huawei Cloud" to "huaweicloud.com",
+        "Alibaba Cloud" to "alibabacloud.com", "Qwen" to "qwen.ai", "Kimi" to "moonshot.ai", "Moonshot AI" to "moonshot.ai", "Zhipu" to "zhipuai.cn", "Baidu" to "baidu.com",
+        "Tencent" to "tencent.com", "ByteDance" to "bytedance.com", "CapCut" to "capcut.com", "Figma AI" to "figma.com", "Midjourney" to "midjourney.com",
+        "Hugging Face" to "huggingface.co", "LangChain" to "langchain.com", "Ollama" to "ollama.com", "Groq" to "groq.com", "Cerebras" to "cerebras.ai",
         "FIFA" to "fifa.com", "Olympics" to "olympics.com", "WHO" to "who.int", "UNICEF" to "unicef.org", "Harvard" to "harvard.edu", "MIT" to "mit.edu", "Stanford" to "stanford.edu",
     )
 
@@ -52,20 +67,65 @@ object BrandSpotter {
         "Windows", "Zoom", "Slack", "Discord", "Telegram", "Uber", "Tesla", "Grok", "Android", "Disney", "WHO", "Olympics", "Linux", "Mistral", "Intel",
     )
 
-    /** Marks unmarked brand scenes; returns how many it marked. */
+    /** Tech names that are also everyday words: in a tech/AI video they are the tools, so they get their logo. */
+    private val TECH_AMBIGUOUS = setOf("Gemini", "Claude", "Copilot", "Grok", "Mistral", "Threads", "Zoom", "Slack", "Discord", "Telegram",
+        "Windows", "Android", "Linux", "Intel", "Cursor", "Notion", "Runway", "Sora", "Pika", "Poe", "Jasper", "Llama", "Chrome", "Safari", "Opera",
+        "Brave", "Pixel", "Galaxy", "Arm", "Kimi", "Qwen", "Groq", "Docker", "Snowflake", "Asana")
+    private val TECH = Regex("(?i)(?<![\\p{L}])(ai|a\\.i\\.|tech|technology|software|app|apps|chatbot|model|models|startup|coding|code|digital|internet|computer|robot|chip|cloud|tool|tools|agent|agents)(?![\\p{L}])")
+
+    /**
+     * Marks every brand each scene names (3.27: every tool and company gets its logo, none skipped): the first one
+     * becomes the scene's brand, the others go into its extra brands. Returns how many it added.
+     */
     fun mark(scenes: List<Scene>, context: String = ""): Int {
         var n = 0
-        for ((i, s) in scenes.withIndex()) {
-            if (s.type == "logo" || s.brand.isNotBlank()) continue
-            val hit = find(s.text) ?: find(s.say) ?: continue
-            // Names that are also everyday words (Apple, Amazon, Meta, Gemini...) get a logo only when the video's
-            // topic is about that brand; the script itself can still mark them.
-            if (hit.first in AMBIGUOUS && !context.contains(hit.first, ignoreCase = true)) continue
-            s.brand = hit.first
-            s.domain = hit.second
-            n++
+        val tech = TECH.containsMatchIn(context + " " + scenes.joinToString(" ") { it.say })
+        for (s in scenes) {
+            if (s.type == "logo") continue
+            val found = (findAll(s.text, tech) + findAll(s.say, tech)).distinctBy { it.first }
+                // Names that are also everyday words (Apple, Amazon, Meta...) only when the video is about that brand,
+                // or (AI tools like Gemini, Claude) when the video is about tech.
+                .filter { (name, _) -> name !in AMBIGUOUS || context.contains(name, ignoreCase = true) || (tech && name in TECH_AMBIGUOUS) }
+            for ((name, domain) in found) {
+                val known = s.brand.equals(name, true) || s.brands.any { it.substringBefore('|').equals(name, true) }
+                if (known) continue
+                if (s.brand.isBlank()) { s.brand = name; s.domain = domain } else if (s.brands.size < 4) s.brands = s.brands + "$name|$domain"
+                n++
+            }
         }
         return n
+    }
+
+    /** Every brand named in [text], in order (sentence-start everyday words allowed in tech videos for AI tools). */
+    fun findAll(text: String, tech: Boolean = false): List<Pair<String, String>> {
+        if (text.isBlank()) return emptyList()
+        val starts = sentenceStarts(text)
+        val out = ArrayList<Pair<Int, Pair<String, String>>>()
+        val taken = ArrayList<IntRange>()
+        for ((name, domain) in BRANDS.entries.sortedByDescending { it.key.length }) {
+            val re = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name) + "(?![\\p{L}\\p{N}])")
+            for (m in re.findAll(text)) {
+                if (taken.any { it.first <= m.range.last && m.range.first <= it.last }) continue // part of a longer name
+                if (name in AMBIGUOUS && !(tech && name in TECH_AMBIGUOUS) && !ambiguousOk(text, m.range.first, name, starts)) continue
+                taken += m.range; out += m.range.first to (name to domain)
+                break
+            }
+        }
+        return out.sortedBy { it.first }.map { it.second }.distinctBy { it.second + "|" + it.first }
+    }
+
+    private fun sentenceStarts(text: String) = HashSet<Int>().apply { add(0); Regex("[.!?:]\\s+").findAll(text).forEach { add(it.range.last + 1) } }
+
+    /** An everyday-word brand counts only mid-sentence and not in its everyday sense (Nikola Tesla, apple pie...). */
+    private fun ambiguousOk(text: String, at: Int, name: String, sentenceStarts: Set<Int>): Boolean {
+        if (at in sentenceStarts || text.substring(0, at).isBlank()) return false
+        val before = text.substring(0, at).trimEnd()
+        if (name == "Tesla" && before.endsWith("Nikola")) return false
+        if (name == "Ford" && Regex("(Henry|Harrison|Gerald)$").containsMatchIn(before)) return false
+        if (name == "Amazon" && Regex("(?i)\\b(the)$").containsMatchIn(before) && Regex("^Amazon\\s+(river|rainforest|basin|jungle)", RegexOption.IGNORE_CASE).containsMatchIn(text.substring(at))) return false
+        if (name == "Apple" && Regex("^Apple\\s+(pie|tree|juice|seed)", RegexOption.IGNORE_CASE).containsMatchIn(text.substring(at))) return false
+        if (name == "WHO" && text == text.uppercase()) return false
+        return true
     }
 
     /** The first brand named in [text], with its domain. */
@@ -80,16 +140,7 @@ object BrandSpotter {
             val re = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name) + "(?![\\p{L}\\p{N}])")
             for (m in re.findAll(text)) {
                 val at = m.range.first
-                if (name in AMBIGUOUS) {
-                    val first = at in sentenceStarts || text.substring(0, at).trimStart().let { it.isEmpty() }
-                    if (first) continue
-                    val before = text.substring(0, at).trimEnd()
-                    if (name == "Tesla" && before.endsWith("Nikola")) continue
-                    if (name == "Ford" && Regex("(Henry|Harrison|Gerald)$").containsMatchIn(before)) continue
-                    if (name == "Amazon" && Regex("(?i)\\b(the)$").containsMatchIn(before) && Regex("^Amazon\\s+(river|rainforest|basin|jungle)", RegexOption.IGNORE_CASE).containsMatchIn(text.substring(at))) continue
-                    if (name == "Apple" && Regex("^Apple\\s+(pie|tree|juice|seed)", RegexOption.IGNORE_CASE).containsMatchIn(text.substring(at))) continue
-                    if (name == "WHO" && text == text.uppercase()) continue
-                }
+                if (name in AMBIGUOUS && !ambiguousOk(text, at, name, sentenceStarts)) continue
                 if (best == null || at < best.first) best = Triple(at, name, domain)
                 break
             }
