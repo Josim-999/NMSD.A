@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
+import { POSES, createFigure, poseIcon } from './poses.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -109,8 +110,8 @@ function initGL() {
         vec3 p=position;
         float n=snoise(normal*1.4+vec3(uTime*.25,uTime*.18,0.)+vec3(uMouse,0.)*.6);
         float n2=snoise(normal*3.2-uTime*.3)*.25;
-        float d=(n+n2)*(.16+uBreath*.07);
-        p+=normal*(d+uBreath*.12);
+        float d=(n+n2)*(.05+uBreath*.03);
+        p+=normal*(d+uBreath*.06);
         vD=d;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         vN=normalize(normalMatrix*normal); vView=normalize(-mv.xyz);
@@ -119,18 +120,17 @@ function initGL() {
     fragmentShader: /* glsl */`
       uniform float uTime; varying vec3 vN; varying vec3 vView; varying float vD;
       void main(){
-        float f=pow(1.-max(dot(vN,vView),0.),2.2);
-        vec3 gold=vec3(.95,.71,.42), coral=vec3(.93,.49,.36), teal=vec3(.31,.76,.72), deep=vec3(.03,.08,.10);
-        float t=.5+.5*sin(vD*6.+uTime*.6+vN.y*3.);
-        vec3 irid=mix(mix(coral,gold,t),teal,smoothstep(.3,1.,vN.x*.5+.5)*.55);
-        vec3 col=mix(deep,irid*.9,.12+f*.95);
-        col+=gold*pow(f,5.)*.9;
-        float a=.55+f*.45;
-        gl_FragColor=vec4(col,a);
+        float f=pow(1.-max(dot(vN,vView),0.),2.);
+        vec3 core=vec3(1.,.93,.72), gold=vec3(.98,.70,.38), coral=vec3(.93,.42,.30);
+        float h=vN.y*.5+.5;
+        vec3 col=mix(coral,gold,smoothstep(.0,.75,h));
+        col=mix(col,core,(1.-f)*.55*(.8+.2*sin(uTime*1.3+vD*8.)));
+        col+=vec3(1.,.8,.5)*pow(f,2.5)*.9;
+        gl_FragColor=vec4(col,1.);
       }`,
     transparent: true
   });
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, isMobile ? 48 : 96), orbMat);
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.95, isMobile ? 48 : 96), orbMat);
   group.add(orb);
 
   // Orbit rings (3D structures)
@@ -144,6 +144,40 @@ function initGL() {
     bead.position.x = r; m.add(bead);
     group.add(m); rings.push(m);
   });
+
+  // 3D lotus that opens with the breath
+  const lotus = new THREE.Group();
+  const petalGeo = new THREE.SphereGeometry(1, 32, 20);
+  petalGeo.translate(0, 1, 0);
+  const petalMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ float f=pow(1.-abs(dot(vN,vV)),1.6);
+        vec3 base=vec3(.93,.42,.40), mid=vec3(.98,.66,.55), tip=vec3(1.,.86,.62);
+        float h=vUv.y; vec3 c=mix(base,mid,smoothstep(.0,.5,h)); c=mix(c,tip,smoothstep(.5,1.,h));
+        c*= .55+.45*f; c+=tip*pow(f,3.)*.6;
+        gl_FragColor=vec4(c,.62+f*.38); }`,
+    transparent: true, side: THREE.DoubleSide, depthWrite: false
+  });
+  const petals = [];
+  [[9, .42, 1.15, 1.05, 0], [9, .34, .95, .55, Math.PI / 9], [6, .26, .7, .2, 0]].forEach(([n, w, len, tilt, off], layer) => {
+    for (let i = 0; i < n; i++) {
+      const pivot = new THREE.Group();
+      pivot.rotation.y = off + i * Math.PI * 2 / n;
+      const m = new THREE.Mesh(petalGeo, petalMat);
+      m.scale.set(w, len, w * .28);
+      m.position.z = .12 + layer * .02;
+      pivot.add(m);
+      m.userData.baseTilt = tilt; m.userData.layer = layer;
+      lotus.add(pivot); petals.push(m);
+    }
+  });
+  const lotusCore = new THREE.Mesh(new THREE.SphereGeometry(.28, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffd59a }));
+  lotusCore.position.y = .2; lotus.add(lotusCore);
+  lotus.position.y = -2.25; lotus.scale.setScalar(1.05);
+  group.add(lotus);
 
   // Wire geodesic cage
   const cage = new THREE.LineSegments(
@@ -179,9 +213,9 @@ function initGL() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    const s = w < 820 ? .5 : w < 1200 ? .85 : 1;
+    const s = w < 820 ? .38 : w < 1200 ? .85 : 1;
     group.scale.setScalar(s);
-    group.position.set(w < 820 ? 0.7 : 2.4, w < 820 ? 2.0 : 0.4, 0);
+    group.position.set(w < 820 ? 0.9 : 2.4, w < 820 ? 2.15 : 0.4, 0);
   }
   layout();
   addEventListener('resize', layout);
@@ -205,6 +239,11 @@ function initGL() {
     orb.rotation.y = t * .12;
     rings.forEach((r, i) => { r.rotation.z = t * .3 * r.userData.speed; r.rotation.y = smx * .3 * (i + 1) * .3; });
     cage.rotation.y = -t * .04; cage.rotation.x = t * .02;
+    petals.forEach(p => { p.rotation.x = p.userData.baseTilt + breath * (.35 - p.userData.layer * .1); });
+    lotus.rotation.y = t * .15;
+    lotus.position.y = -2.25 + Math.sin(t * Math.PI / 4) * .06;
+    orb.position.y = .55 + Math.sin(t * Math.PI / 4) * .12;
+    lotusCore.scale.setScalar(.9 + breath * .3);
     group.rotation.x = smy * .25; group.rotation.y = smx * .35;
     const p = glState.progress;
     group.position.z = -p * 4;
@@ -289,6 +328,58 @@ if (finePointer && !reduce) {
   });
 })();
 
+/* ---------- Yoga figures ---------- */
+const FLOW = ['mountain', 'salute', 'fold', 'plank', 'dog', 'warrior', 'triangle', 'tree', 'dancer', 'lotus'];
+const liveFigures = new Set();
+gsap.ticker.add(() => liveFigures.forEach(f => f.render()));
+
+// marquee pose icons
+const mqNames = ['tree', 'warrior', 'lotus', 'dancer', 'triangle', 'salute'];
+document.querySelectorAll('.mq-pose').forEach((b, i) => { b.innerHTML = poseIcon(mqNames[i % mqNames.length]); });
+
+// floating background poses
+document.querySelectorAll('.float-poses').forEach(box => {
+  box.dataset.poses.split(',').forEach((n, i) => {
+    box.insertAdjacentHTML('beforeend', poseIcon(n));
+    const el = box.lastElementChild;
+    el.style.left = [6, 72, 40][i] + '%'; el.style.top = [8, 30, 68][i] + '%';
+    if (!reduce) gsap.to(el, { y: -40 - i * 25, rotation: i % 2 ? 6 : -6, duration: 6 + i * 2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+  });
+});
+
+// contact: meditating figure that breathes
+const contactFig = createFigure(document.getElementById('contactFig'), { stroke: 8, ghosts: 0 });
+contactFig.set('lotus');
+
+// flow section setup
+const flowFig = createFigure(document.getElementById('flowFig'), { stroke: 6.5, ghosts: 3 });
+flowFig.set('mountain');
+liveFigures.add(flowFig);
+const flowList = document.getElementById('flowList');
+flowList.innerHTML = FLOW.map(n => `<li>${POSES[n].name}</li>`).join('');
+document.getElementById('flowTotal').textContent = String(FLOW.length).padStart(2, '0');
+const ring = document.getElementById('flowRing');
+const ringR = Math.min(innerWidth * .2, 270);
+FLOW.forEach((n, i) => {
+  const sp = document.createElement('span');
+  sp.textContent = POSES[n].sk;
+  sp.style.transform = `rotate(${i * 360 / FLOW.length}deg) translateY(-${ringR}px)`;
+  ring.appendChild(sp);
+});
+let flowIdx = -1;
+function setFlowText(i) {
+  if (i === flowIdx) return; flowIdx = i;
+  const p = POSES[FLOW[i]];
+  const els = ['flowName', 'flowSk', 'flowNote'].map(id => document.getElementById(id));
+  gsap.to(els, { y: -14, opacity: 0, duration: .2, stagger: .04, onComplete: () => {
+    els[0].textContent = p.name; els[1].textContent = p.sk; els[2].textContent = p.note;
+    gsap.fromTo(els, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .5, stagger: .06, ease: 'expo.out' });
+  } });
+  document.getElementById('flowNum').textContent = String(i + 1).padStart(2, '0');
+  [...flowList.children].forEach((li, k) => li.classList.toggle('on', k === i));
+}
+setFlowText(0);
+
 /* ---------- Count-up helper ---------- */
 function countUp(el) {
   const target = +el.dataset.count, obj = { v: 0 };
@@ -301,6 +392,17 @@ function setupScroll() {
     document.querySelectorAll('[data-count]').forEach(el => el.textContent = el.dataset.count);
     return;
   }
+
+  // flow: scroll scrubs the yogi through a sun salutation
+  const ftl = gsap.timeline({ defaults: { ease: 'power2.inOut', duration: 1 },
+    scrollTrigger: { trigger: '.flow', start: 'top top', end: 'bottom bottom', scrub: .8,
+      onUpdate: st => { setFlowText(Math.min(FLOW.length - 1, Math.round(st.progress * (FLOW.length - 1)))); gsap.set('#flowBar', { scaleX: st.progress }); } } });
+  FLOW.slice(1).forEach(n => ftl.to(flowFig.flat, { ...flowFig.target(n), onUpdate: flowFig.sync }).to({}, { duration: .35 }));
+  gsap.from('.flow-stage', { scale: .7, opacity: 0, ease: 'none', scrollTrigger: { trigger: '.flow', start: 'top 90%', end: 'top top', scrub: true } });
+  gsap.fromTo('.flow-ring', { rotateX: 62 }, { rotateX: 74, ease: 'none', scrollTrigger: { trigger: '.flow', start: 'top top', end: 'bottom bottom', scrub: true } });
+
+  // contact figure breathes
+  gsap.to('#contactFig', { scale: 1.06, transformOrigin: '50% 90%', duration: 2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 
   // progress bar
   gsap.to('.progress span', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: .3 } });
@@ -407,18 +509,47 @@ function intro() {
 
 (function loader() {
   const countEl = document.getElementById('count');
-  const word = document.querySelector('.loader-word');
-  const imgs = [...document.images].filter(i => !i.loading || i.loading !== 'lazy');
-  let loaded = 0;
-  const total = Math.max(imgs.length, 1);
-  const state = { v: 0 };
-  const bump = () => { loaded++; gsap.to(state, { v: Math.min(100, (loaded / total) * 100), duration: .6, onUpdate: () => { countEl.textContent = Math.round(state.v); } }); };
+  const ringEl = document.querySelector('.lr-fill');
+  const nameEl = document.getElementById('lpName'), skEl = document.getElementById('lpSk');
+  const fig = createFigure(document.getElementById('loaderFig'), { stroke: 7, ghosts: 3 });
+  fig.set('mountain');
+  liveFigures.add(fig);
+  const seq = ['salute', 'tree', 'warrior', 'triangle', 'dancer', 'lotus'];
+  const C = 880;
+  const imgs = [...document.images].filter(i => i.loading !== 'lazy');
+  let loaded = 0; const total = Math.max(imgs.length, 1);
+  const shown = { v: 0 };
+  let loadPct = 0, seqPct = 0;
+  const update = () => {
+    const target = Math.min(loadPct, seqPct);
+    gsap.to(shown, { v: target, duration: .5, overwrite: true, onUpdate: () => {
+      countEl.textContent = Math.round(shown.v);
+      ringEl.style.strokeDashoffset = C - (C * shown.v / 100);
+    } });
+  };
+  const bump = () => { loaded++; loadPct = loaded / total * 100; update(); };
   imgs.forEach(i => i.complete ? bump() : (i.addEventListener('load', bump, { once: true }), i.addEventListener('error', bump, { once: true })));
-  setTimeout(() => { word.textContent = 'Exhale'; }, 1200);
-  const minTime = new Promise(r => setTimeout(r, reduce ? 0 : 2200));
   const ready = Promise.all([document.fonts ? document.fonts.ready : null, new Promise(r => { if (document.readyState === 'complete') r(); else addEventListener('load', r, { once: true }); })]);
-  const cap = new Promise(r => setTimeout(r, 6000));
-  Promise.all([minTime, Promise.race([ready, cap])]).then(() => {
-    gsap.to(state, { v: 100, duration: .4, onUpdate: () => { countEl.textContent = Math.round(state.v); }, onComplete: intro });
+  const cap = new Promise(r => setTimeout(r, 7000));
+  Promise.race([ready, cap]).then(() => { loadPct = 100; update(); });
+
+  const flow = new Promise(res => {
+    if (reduce) { seqPct = 100; return res(); }
+    const tl = gsap.timeline({ delay: .5, onComplete: res });
+    seq.forEach((n, k) => {
+      tl.to(fig.flat, { ...fig.target(n), duration: .62, ease: 'power3.inOut', onUpdate: fig.sync,
+        onStart: () => {
+          gsap.to([nameEl, skEl], { opacity: 0, y: -8, duration: .15, onComplete: () => {
+            nameEl.textContent = POSES[n].name; skEl.textContent = POSES[n].sk;
+            gsap.to([nameEl, skEl], { opacity: 1, y: 0, duration: .35, ease: 'expo.out' });
+          } });
+        },
+        onComplete: () => { seqPct = (k + 1) / seq.length * 100; update(); } })
+        .to({}, { duration: .2 });
+    });
+  });
+  Promise.all([flow, Promise.race([ready, cap])]).then(() => {
+    loadPct = seqPct = 100; update();
+    gsap.delayedCall(.5, () => { liveFigures.delete(fig); intro(); });
   });
 })();

@@ -13,14 +13,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300;1,9..144,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="is-loading">
 
 <!-- Preloader -->
 <div class="loader" aria-hidden="true">
-  <div class="loader-orb"><span></span><span></span><span></span></div>
-  <p class="loader-word">Inhale</p>
+  <div class="loader-aura"></div>
+  <div class="loader-brand"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg-a" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd59a"/><stop offset=".55" stop-color="#f2b56b"/><stop offset="1" stop-color="#ee7d5b"/></linearGradient></defs><g fill="none" stroke="url(#lg-a)" stroke-linecap="round" stroke-linejoin="round"><circle class="lm-sun" cx="32" cy="30" r="21" stroke-width="2.4"/><path class="lm-fig" d="M32 21v18M32 39l-.5 9M32 39l7-5-6.5-2.5M26 20 32 11l6 9" stroke-width="3"/><path class="lm-wave" d="M10 50c4-3 8-3 12 0s8 3 12 0 8-3 12 0 6 2.5 8 1.5" stroke-width="2.2"/><path class="lm-wave2" d="M16 56c3-2 6-2 9 0s6 2 9 0 6-2 9 0 5 2 7 1" stroke-width="2.2" opacity=".6"/></g><circle class="lm-head" cx="32" cy="16.5" r="2.8" fill="url(#lg-a)"/></svg><span>Mike Lewis <i>Yoga</i></span></div>
+  <div class="loader-stage">
+    <svg class="loader-ring" viewBox="0 0 300 300"><circle cx="150" cy="150" r="140" class="lr-track"/><circle cx="150" cy="150" r="140" class="lr-fill"/></svg>
+    <div class="loader-breath"><span></span><span></span><span></span></div>
+    <svg class="loader-fig" id="loaderFig"></svg>
+  </div>
+  <div class="loader-pose"><p class="lp-name" id="lpName">Mountain</p><p class="lp-sk" id="lpSk">Tadasana</p></div>
   <p class="loader-count"><span id="count">0</span>%</p>
 </div>
 
@@ -29,7 +36,7 @@
 <div class="progress" aria-hidden="true"><span></span></div>
 
 <header class="nav">
-  <a href="#top" class="brand" data-magnetic><span class="brand-mark"></span>Mike Lewis<i>Yoga</i></a>
+  <a href="#top" class="brand" data-magnetic><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg-b" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd59a"/><stop offset=".55" stop-color="#f2b56b"/><stop offset="1" stop-color="#ee7d5b"/></linearGradient></defs><g fill="none" stroke="url(#lg-b)" stroke-linecap="round" stroke-linejoin="round"><circle class="lm-sun" cx="32" cy="30" r="21" stroke-width="2.4"/><path class="lm-fig" d="M32 21v18M32 39l-.5 9M32 39l7-5-6.5-2.5M26 20 32 11l6 9" stroke-width="3"/><path class="lm-wave" d="M10 50c4-3 8-3 12 0s8 3 12 0 8-3 12 0 6 2.5 8 1.5" stroke-width="2.2"/><path class="lm-wave2" d="M16 56c3-2 6-2 9 0s6 2 9 0 6-2 9 0 5 2 7 1" stroke-width="2.2" opacity=".6"/></g><circle class="lm-head" cx="32" cy="16.5" r="2.8" fill="url(#lg-b)"/></svg>Mike Lewis<i>Yoga</i></a>
   <nav aria-label="Main">
     <ul class="nav-links" id="menu">
       <li><a href="#schedule">Schedule</a></li>
@@ -70,8 +77,8 @@
   <!-- MARQUEE -->
   <div class="marquee" aria-hidden="true">
     <div class="marquee-track">
-      <span>Power Vinyasa</span><b>✦</b><span>Beach Yoga</span><b>✦</b><span>Partner Flow</span><b>✦</b><span>Gentle Yoga</span><b>✦</b><span>Mindful Meditation</span><b>✦</b><span>Costa Rica Retreats</span><b>✦</b>
-      <span>Power Vinyasa</span><b>✦</b><span>Beach Yoga</span><b>✦</b><span>Partner Flow</span><b>✦</b><span>Gentle Yoga</span><b>✦</b><span>Mindful Meditation</span><b>✦</b><span>Costa Rica Retreats</span><b>✦</b>
+      <span>Power Vinyasa</span><b class="mq-pose"></b><span>Beach Yoga</span><b class="mq-pose"></b><span>Partner Flow</span><b class="mq-pose"></b><span>Gentle Yoga</span><b class="mq-pose"></b><span>Mindful Meditation</span><b class="mq-pose"></b><span>Costa Rica Retreats</span><b class="mq-pose"></b>
+      <span>Power Vinyasa</span><b class="mq-pose"></b><span>Beach Yoga</span><b class="mq-pose"></b><span>Partner Flow</span><b class="mq-pose"></b><span>Gentle Yoga</span><b class="mq-pose"></b><span>Mindful Meditation</span><b class="mq-pose"></b><span>Costa Rica Retreats</span><b class="mq-pose"></b>
     </div>
   </div>
 
@@ -88,11 +95,36 @@
     </div>
   </section>
 
+  <!-- FLOW -->
+  <section class="flow" id="flow">
+    <div class="flow-pin">
+      <div class="flow-floor" aria-hidden="true"></div>
+      <div class="flow-ring" aria-hidden="true"><div class="flow-ring-inner" id="flowRing"></div></div>
+      <div class="flow-left">
+        <p class="eyebrow">02 — Sun salutation</p>
+        <h2 class="title"><span class="split">Flow with</span> <span class="split italic">every breath.</span></h2>
+        <ol class="flow-list" id="flowList"></ol>
+      </div>
+      <div class="flow-stage">
+        <div class="flow-halo"></div>
+        <svg class="flow-fig" id="flowFig" role="img" aria-label="Animated figure moving through a sun salutation"></svg>
+      </div>
+      <div class="flow-right">
+        <p class="flow-count"><span id="flowNum">01</span> / <span id="flowTotal">10</span></p>
+        <p class="flow-name" id="flowName">Mountain</p>
+        <p class="flow-sk" id="flowSk">Tadasana</p>
+        <p class="flow-note" id="flowNote">Root down, rise tall.</p>
+        <div class="flow-bar"><span id="flowBar"></span></div>
+      </div>
+    </div>
+  </section>
+
   <!-- SCHEDULE -->
   <section class="schedule" id="schedule">
+    <div class="float-poses" data-poses="warrior,tree,dancer"></div>
     <div class="wrap">
       <div class="section-head">
-        <p class="eyebrow">02 — Weekly schedule</p>
+        <p class="eyebrow">03 — Weekly schedule</p>
         <h2 class="title"><span class="split">Drop in.</span> <span class="split italic">All levels welcome.</span></h2>
         <p class="lede">No sign-up needed. Bring water, sunscreen and a mat if you have one. Kids and dogs are welcome at the beach.</p>
       </div>
@@ -141,7 +173,7 @@
   <section class="offers" id="classes">
     <div class="offers-pin">
       <div class="offers-head">
-        <p class="eyebrow">03 — Classes &amp; pricing</p>
+        <p class="eyebrow">04 — Classes &amp; pricing</p>
         <h2 class="title"><span class="split">Yoga that</span><br><span class="split italic">meets you where you are.</span></h2>
         <p class="lede">Scroll to explore →</p>
       </div>
@@ -190,7 +222,7 @@
     <div class="wrap mission-grid">
       <div class="mission-photo clip-reveal"><img src="img/hd/mike.webp" alt="Mike Lewis teaching by the ocean" loading="lazy"></div>
       <div class="mission-copy">
-        <p class="eyebrow">04 — Giving back</p>
+        <p class="eyebrow">05 — Giving back</p>
         <h2 class="title"><span class="split">Yoga behind bars</span> <span class="split italic">can free a man within.</span></h2>
         <p class="lede">Mike volunteers with the Prison Yoga Project Santa Barbara, which brings mindful yoga and meditation to the Santa Barbara County Jail every week. Half of every Sunday beach donation supports this work.</p>
         <blockquote>"Mindfulness is a way of doing things. It is a way of thinking, and it's a way of being."</blockquote>
@@ -207,7 +239,7 @@
     <div class="retreat-frame">
       <img src="img/hd/costa-rica.webp" alt="Aerial view of a turquoise bay and jungle coastline in Costa Rica" loading="lazy">
       <div class="retreat-copy">
-        <p class="eyebrow">05 — Retreats</p>
+        <p class="eyebrow">06 — Retreats</p>
         <h2 class="title"><span class="split">A mind, body &amp; soul</span><br><span class="split italic">reset in Costa Rica.</span></h2>
         <ul class="retreat-list">
           <li><span>Daily</span>Yoga at 7 a.m. &amp; 5 p.m. · meditation at 8 p.m.</li>
@@ -222,7 +254,7 @@
   <!-- REVIEWS 3D RING -->
   <section class="reviews" id="reviews">
     <div class="wrap section-head center">
-      <p class="eyebrow">06 — Voices</p>
+      <p class="eyebrow">07 — Voices</p>
       <h2 class="title"><span class="split">What students</span> <span class="split italic">say.</span></h2>
       <p class="lede">Drag to spin</p>
     </div>
@@ -242,8 +274,9 @@
 
   <!-- GALLERY -->
   <section class="gallery" id="gallery">
+    <div class="float-poses" data-poses="triangle,dog,lotus"></div>
     <div class="wrap section-head">
-      <p class="eyebrow">07 — Moments</p>
+      <p class="eyebrow">08 — Moments</p>
       <h2 class="title"><span class="split">Sun, salt</span> <span class="split italic">&amp; savasana.</span></h2>
     </div>
     <div class="gallery-grid">
@@ -260,7 +293,8 @@
   <section class="contact" id="contact">
     <div class="contact-bg"><img src="img/hd/dusk-sky.webp" alt="" loading="lazy"></div>
     <div class="wrap">
-      <p class="eyebrow">08 — Get in touch</p>
+      <div class="contact-fig-wrap"><div class="cf-rings"><span></span><span></span><span></span></div><svg class="contact-fig" id="contactFig" aria-hidden="true"></svg></div>
+      <p class="eyebrow">09 — Get in touch</p>
       <h2 class="mega"><span class="split">Let's roll</span><br><span class="split italic">out a mat.</span></h2>
       <div class="contact-row">
         <a href="tel:+18054036979" class="contact-pill" data-magnetic><small>Call or text</small>(805) 403-6979</a>

@@ -70,7 +70,7 @@ section{position:relative}
 .nav.hide{transform:translate(-50%,-140%)}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:1.15rem;font-weight:500}
 .brand i{font-style:italic;font-weight:300;color:var(--gold);margin-left:4px}
-.brand-mark{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 0deg,var(--gold),var(--coral),var(--teal),var(--gold));animation:spin 8s linear infinite;box-shadow:0 0 20px rgba(242,181,107,.5)}
+
 @keyframes spin{to{transform:rotate(360deg)}}
 .nav-links{display:flex;gap:34px;list-style:none}
 .nav-links a{font-size:.88rem;color:var(--muted);position:relative;transition:color .3s}
@@ -255,3 +255,95 @@ section{position:relative}
   .big-text .w{opacity:1}
   .retreat-frame{clip-path:none}
 }
+
+/* ===== v3: logo, yoga loader, flow, decor ===== */
+.logo-mark{width:34px;height:34px;flex:none;overflow:visible}
+.brand .logo-mark{filter:drop-shadow(0 0 10px rgba(242,181,107,.45))}
+.brand .lm-sun{transform-origin:32px 30px;animation:sunspin 14s linear infinite;stroke-dasharray:100 32}
+@keyframes sunspin{to{transform:rotate(360deg)}}
+.brand .lm-wave{animation:wave 3s ease-in-out infinite}
+.brand .lm-wave2{animation:wave 3s ease-in-out infinite reverse}
+@keyframes wave{50%{transform:translateX(2px)}}
+
+/* loader */
+.loader{gap:22px;overflow:hidden}
+.loader-aura{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,rgba(242,181,107,.16),transparent 45%),radial-gradient(circle at 20% 90%,rgba(79,194,184,.10),transparent 40%);animation:aura 6s ease-in-out infinite}
+@keyframes aura{50%{transform:scale(1.08);opacity:.75}}
+.loader-brand{position:relative;display:flex;align-items:center;gap:12px;font-family:var(--serif);font-size:1.15rem;letter-spacing:.02em}
+.loader-brand i{font-style:italic;font-weight:300;color:var(--gold)}
+.loader-brand .logo-mark{width:40px;height:40px}
+.loader-brand .lm-sun,.loader-brand .lm-fig,.loader-brand .lm-wave,.loader-brand .lm-wave2{stroke-dasharray:140;stroke-dashoffset:140;animation:draw 1.8s var(--ease) forwards}
+.loader-brand .lm-fig{animation-delay:.4s}.loader-brand .lm-wave{animation-delay:.7s}.loader-brand .lm-wave2{animation-delay:.9s}
+.loader-brand .lm-head{opacity:0;animation:fadein .6s .9s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadein{to{opacity:1}}
+.loader-stage{position:relative;width:min(300px,70vw);aspect-ratio:1;display:grid;place-items:center}
+.loader-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.lr-track{fill:none;stroke:rgba(243,237,226,.08);stroke-width:1.5}
+.lr-fill{fill:none;stroke:url(#lrg);stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-dasharray:880;stroke-dashoffset:880;filter:drop-shadow(0 0 6px rgba(242,181,107,.8))}
+.loader-breath{position:absolute;inset:14%}
+.loader-breath span{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(242,181,107,.35);animation:breathe 4s var(--ease) infinite}
+.loader-breath span:nth-child(2){animation-delay:1.3s;border-color:rgba(238,125,91,.3)}
+.loader-breath span:nth-child(3){animation-delay:2.6s;border-color:rgba(79,194,184,.3)}
+.loader-fig{position:relative;width:74%;height:74%;overflow:visible}
+.loader-pose{text-align:center;min-height:62px}
+.lp-name{font-family:var(--serif);font-size:1.9rem;font-weight:300;font-style:italic}
+.lp-sk{font-size:.72rem;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.loader-count{position:absolute;bottom:32px;left:50%;transform:translateX(-50%)}
+
+/* marquee pose icons */
+.mq-pose{display:inline-flex;width:.9em;height:1.1em;color:var(--gold)}
+.mq-pose svg,.pose-icon{width:100%;height:100%}
+
+/* flow section */
+.flow{height:520vh;background:radial-gradient(ellipse at 50% 60%,#0f2a33 0%,var(--bg) 65%)}
+.flow-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;grid-template-columns:1fr minmax(320px,1.1fr) 1fr;align-items:center;gap:24px;padding:90px clamp(20px,4vw,48px) 40px;max-width:1440px;margin:0 auto;perspective:1200px}
+.flow-floor{position:absolute;left:-30%;right:-30%;bottom:-38%;height:80%;transform:rotateX(76deg);transform-origin:50% 0;background-image:linear-gradient(rgba(242,181,107,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(242,181,107,.16) 1px,transparent 1px);background-size:70px 70px;-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 0%,transparent 60%);mask-image:radial-gradient(ellipse at 50% 20%,#000 0%,transparent 60%);animation:floor 6s linear infinite}
+@keyframes floor{to{background-position:0 70px}}
+.flow-ring{position:absolute;z-index:1;left:50%;top:calc(50% + min(30vh,265px));width:0;height:0;transform-style:preserve-3d;transform:rotateX(68deg)}
+.flow-ring-inner{position:absolute;transform-style:preserve-3d;animation:ringspin 30s linear infinite}
+.flow-ring-inner span{position:absolute;left:0;top:0;font-family:var(--serif);font-style:italic;font-size:clamp(1rem,1.6vw,1.5rem);white-space:nowrap;color:rgba(242,181,107,.45);transform-origin:0 0;translate:-50% -50%;letter-spacing:.04em}
+@keyframes ringspin{to{transform:rotateZ(360deg)}}
+.flow-left,.flow-right{position:relative;z-index:3}
+.flow-list{list-style:none;margin-top:36px;display:grid;gap:6px;counter-reset:f}
+.flow-list li{font-size:.86rem;color:var(--dim);display:flex;gap:12px;align-items:center;transition:color .4s,transform .4s var(--ease);counter-increment:f}
+.flow-list li::before{content:counter(f,decimal-leading-zero);font-size:.68rem;letter-spacing:.1em;width:22px}
+.flow-list li.on{color:var(--ink);transform:translateX(10px)}
+.flow-list li.on::before{color:var(--gold)}
+.flow-stage{position:relative;z-index:2;height:min(58vh,500px);display:grid;place-items:center}
+.flow-halo{position:absolute;width:85%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(242,181,107,.22),rgba(238,125,91,.06) 45%,transparent 70%);animation:halo 4s ease-in-out infinite}
+@keyframes halo{50%{transform:scale(1.12)}}
+.flow-fig{position:relative;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 20px 40px rgba(0,0,0,.5))}
+.flow-count{font-size:.78rem;letter-spacing:.24em;color:var(--dim)}
+.flow-count span:first-child{color:var(--gold)}
+.flow-name{font-family:var(--serif);font-weight:300;font-size:clamp(2.4rem,4.6vw,4.4rem);line-height:1;letter-spacing:-.02em;margin-top:18px}
+.flow-sk{font-family:var(--serif);font-style:italic;color:var(--gold);font-size:1.25rem;margin-top:10px}
+.flow-note{color:var(--muted);font-weight:300;margin-top:18px;max-width:280px}
+.flow-bar{margin-top:30px;height:2px;width:220px;background:var(--line);border-radius:2px;overflow:hidden}
+.flow-bar span{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--gold),var(--coral));transform-origin:0;transform:scaleX(0)}
+
+/* floating pose decor */
+.float-poses{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.float-poses svg{position:absolute;color:rgba(242,181,107,.06);width:clamp(140px,18vw,260px);height:auto}
+.schedule .wrap,.gallery .wrap,.gallery-grid{position:relative;z-index:1}
+
+/* contact meditating figure */
+.contact-fig-wrap{position:relative;width:170px;height:170px;margin:0 auto 26px;display:grid;place-items:center}
+.cf-rings{position:absolute;inset:0}
+.cf-rings span{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(242,181,107,.35);animation:breathe 4s var(--ease) infinite}
+.cf-rings span:nth-child(2){animation-delay:1.3s}.cf-rings span:nth-child(3){animation-delay:2.6s}
+.contact-fig{width:120px;height:140px;overflow:visible;animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+
+@media (max-width:980px){
+  .flow{height:440vh}
+  .flow-pin{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;align-content:center;padding-top:96px;gap:8px;text-align:center}
+  .flow-left .title{font-size:2rem}
+  .flow-list{display:none}
+  .flow-ring{display:none}
+  .flow-stage{height:42vh}
+  .flow-note{margin-inline:auto}
+  .flow-bar{margin-inline:auto}
+  .flow-name{font-size:2.2rem;margin-top:6px}
+}
+@media (prefers-reduced-motion:reduce){.flow{height:auto}.flow-pin{position:relative}}
