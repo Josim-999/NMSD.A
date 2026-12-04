@@ -238,6 +238,14 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.32: sign in, choose the account, done
+
+- **No key fields for social media at all.** The Upload-Post key, Paste, "Get my key" and the YouTube client ID/secret screen are gone.
+- **One Sign in button** (on the video screen and in Settings) opens the one-click sign-in page for YouTube, Instagram, Facebook and TikTok. Afterwards it comes back to Shorts Studio by itself.
+- Each network shows ✓ and the account name; with one Facebook Page it is chosen for you, with several you pick one.
+- The posting service key is built into the app when it is made (never stored in the repository).
+- Upload-Post free plan: 10 uploads a month; TikTok needs a paid plan.
+
 ## 3.31: connect without hassle
 
 - **One button: Connect my accounts.** Upload-Post opens; sign up (Google sign-in works) and copy your API key.

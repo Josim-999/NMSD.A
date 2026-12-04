@@ -1,4 +1,4 @@
-# Video Studio: master prompt (state at version 3.31)
+# Video Studio: master prompt (state at version 3.32)
 
 The full app (every feature up to 3.29) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-c9d677db-4z40j4`**.
@@ -17,7 +17,7 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.31). Do not start over.
+You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.32). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-c9d677db-4z40j4 (git fetch origin ccr-c9d677db-4z40j4) and work on it.
@@ -47,7 +47,9 @@ MY STANDING RULES (never break them)
    call AI services over plain HTTPS with OkHttp.
 7. Renders must never fail or hang: keep RenderSafetyTest and ParallelRenderTest passing, never decode media during
    rendering, pictures capped with MediaLoad.fit, one render at a time, safe-mode retry before any error.
-8. Never put my API keys in code, the repo or the APK; they go in the app's Settings only.
+8. Never put my API keys in code or the repo. AI keys go in the app's Settings. Exception since 3.32 (my request): the
+   Upload-Post key is built into the APK from android/keystore.properties (upload.post.key, git-ignored), so the app has
+   no social key fields: only Sign in.
 9. Do not bring up logos again unless I ask (they are verified by Gemini since 3.13).
 10. SCRIPT SPEED IS LOCKED: about 35-65 s per script on my paid Gemini key. Never add AI rounds, raise thinking levels
     or put a slower model/studio (Pro, Claude) before gemini-3.8-flash. Before shipping changes to ai/ or Pipeline, ask
@@ -86,8 +88,10 @@ MY STANDING RULES (never break them)
 25. Since 3.30 the app is named Shorts Studio and is its own app (applicationId com.shortsstudio.app, signing key
     shortsstudio-release.jks, alias shortsstudio). Auto-post setup: Paste key once, Connect accounts, the check runs by
     itself on return, a single Facebook Page is picked automatically.
-26. Since 3.31: one "Connect my accounts" button; the copied Upload-Post key is taken from the clipboard by itself on
+26. Since 3.31 (replaced by 27 in 3.32): one "Connect my accounts" button; the copied Upload-Post key is taken from the clipboard by itself on
     return, checked, saved, and the sign-in page opens next; a row per network shows ✓ or Sign in.
+27. Since 3.32: social posting is SIGN IN ONLY. No key fields for social networks anywhere (ui/Connect.kt). Build with
+    upload.post.key in android/keystore.properties (ask me for it if missing; never commit it).
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the

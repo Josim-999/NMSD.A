@@ -46,6 +46,8 @@ jobs:
 
       - name: Build the signed APK
         env:
+          # 3.32: the posting service key built into the app (sign-in only, no key fields). Repository secret UPLOAD_POST_KEY.
+          UPLOAD_POST_KEY: ${{ secrets.UPLOAD_POST_KEY }}
           STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}

@@ -95,52 +95,9 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 )
             }
 
-            // 3.28: automatic upload like posting services (Upload-Post is the approved app; no developer account).
-            Section("Auto-post: upload directly (one key, one-click sign-in)") {
-                Hint("Like Buffer or Metricool: Upload-Post is already approved by Meta and TikTok, so you need no developer account. Make a free Upload-Post account (10 uploads a month free), copy your API key here, then tap Connect accounts and sign in to Instagram, Facebook and TikTok with one click each. Pick your Facebook Page below; videos go to the Page.")
-                TextButton(onClick = { open(com.videostudio.app.upload.AutoPost.SIGNUP) }) { Text("Make a free Upload-Post account") }
-                SecretField("Upload-Post API key", s.autoPostKey) { s.autoPostKey = it }
-                val scope = rememberCoroutineScope()
-                var status by remember { mutableStateOf("") }
-                var pages by remember { mutableStateOf<List<com.videostudio.app.upload.AutoPost.Page>>(emptyList()) }
-                var pageId by remember { mutableStateOf(s.autoPostPageId) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = s.autoPostKey.isNotBlank(), onClick = {
-                        status = "Opening the sign-in page…"
-                        scope.launch {
-                            val r = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.upload.AutoPost(s.autoPostKey).connectUrl(s.autoPostProfile) } }
-                            r.onSuccess { open(it); status = "Sign in to Instagram, Facebook and TikTok there, then come back and tap Check." }
-                                .onFailure { status = it.message ?: "Could not open the sign-in page." }
-                        }
-                    }) { Text("Connect accounts") }
-                    TextButton(enabled = s.autoPostKey.isNotBlank(), onClick = {
-                        status = "Checking…"
-                        scope.launch {
-                            val r = withContext(Dispatchers.IO) { runCatching {
-                                val ap = com.videostudio.app.upload.AutoPost(s.autoPostKey)
-                                ap.connected(s.autoPostProfile) to runCatching { ap.facebookPages(s.autoPostProfile) }.getOrDefault(emptyList())
-                            } }
-                            r.onSuccess { (c, p) -> pages = p; status = if (c.isEmpty()) "No account connected yet." else "Connected: " + c.joinToString { com.videostudio.app.upload.AutoPost.name(it) } }
-                                .onFailure { status = it.message ?: "Could not check." }
-                        }
-                    }) { Text("Check") }
-                }
-                if (status.isNotBlank()) Hint(status)
-                if (s.autoPostPageName.isNotBlank()) Hint("Facebook Page: ${s.autoPostPageName}")
-                if (pages.isNotEmpty()) {
-                    Text("Choose your Facebook Page", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    for (pg in pages) Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = pageId == pg.id, onClick = { pageId = pg.id; s.autoPostPageId = pg.id; s.autoPostPageName = pg.name })
-                        Text(pg.name.ifBlank { pg.id }, fontSize = 14.sp)
-                    }
-                }
-                var plats by remember { mutableStateOf(s.autoPostPlatforms.toSet()) }
-                Text("Post to", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (pl in com.videostudio.app.upload.AutoPost.PLATFORMS) FilterChip(selected = pl in plats, onClick = {
-                        plats = if (pl in plats) plats - pl else plats + pl; s.autoPostPlatforms = com.videostudio.app.upload.AutoPost.PLATFORMS.filter { it in plats }
-                    }, label = { Text(com.videostudio.app.upload.AutoPost.name(pl)) })
-                }
+            // 3.32 (owner): sign in, choose the account, done. No key fields (the posting service's key is built in).
+            Section("Sign in to your accounts (automatic upload)") {
+                ConnectAccounts(app)
             }
 
             // 3.28: connect Instagram, the Facebook PAGE and TikTok once (no keys, no passwords shared with anyone).
@@ -405,7 +362,8 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 Hint("Liquid glass: frosted UI cards, theme switches, cursor clicks. Paper sketch: whiteboard explainer with marker and highlighter. Kinetic type: the spoken words slam in huge. Every video still differs from the last.")
             }
 
-            YouTubeSettings(app)
+            // 3.32 (owner): no key fields. YouTube signs in on the same page as the other networks, so the old
+            // Google Cloud client ID/secret screen (YouTubeSettings) is no longer shown.
 
             Section("Get monetized") {
                 Hint("Every video is checked against YouTube's rules before you post (see \"YouTube check\" on the Video tab). What YouTube asks for:")

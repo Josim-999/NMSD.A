@@ -30,4 +30,18 @@ class V330Test {
         assertEquals(false, AutoPostChoice.needsSignIn(setOf("instagram", "facebook", "tiktok"), emptyList())) // YouTube may use the direct upload
         assertEquals(true, AutoPostChoice.isConnected("tiktok", setOf("TikTok")))
     }
+
+    @Test fun accountNamesAreRead() {
+        val fake = java.net.ServerSocket(0)
+        kotlin.concurrent.thread(isDaemon = true) {
+            fake.accept().use { sock ->
+                val r = sock.getInputStream().bufferedReader(); while (r.readLine().orEmpty().isNotEmpty()) { }
+                val body = "{\"success\":true,\"profiles\":[{\"username\":\"videostudio\",\"social_accounts\":{\"instagram\":{\"username\":\"ai_educator100\"},\"facebook\":\"My Page\",\"tiktok\":\"\",\"youtube\":true}}]}"
+                sock.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray())
+            }
+        }
+        val a = AutoPost("k", "http://127.0.0.1:${fake.localPort}").accounts("videostudio")
+        assertEquals(mapOf("instagram" to "ai_educator100", "facebook" to "My Page", "youtube" to ""), a)
+        fake.close()
+    }
 }

@@ -44,23 +44,42 @@ class AutoPost(private val apiKey: String, private val base: String = BASE) {
     }
 
     /** The one-click connect page: the owner signs in to Instagram, Facebook and TikTok there (no developer account). */
-    fun connectUrl(profile: String): String {
+    fun connectUrl(profile: String, redirect: String? = null): String {
         ensureProfile(profile)
-        val o = call(req("/api/uploadposts/users/generate-jwt").post(JSONObject().put("username", profile).toString().toRequestBody(JSON)).build())
+        fun jwt(withRedirect: Boolean): JSONObject {
+            val b = JSONObject().put("username", profile)
+            if (withRedirect && redirect != null) b.put("redirect_url", redirect).put("connect_title", "Shorts Studio").put("platforms", JSONArray(PLATFORMS))
+            return call(req("/api/uploadposts/users/generate-jwt").post(b.toString().toRequestBody(JSON)).build())
+        }
+        // 3.32: ask to come straight back to the app afterwards; if the service refuses the extras, the plain link still works.
+        val o = runCatching { jwt(true) }.getOrElse { if (redirect == null) throw it else jwt(false) }
         return o.optString("access_url").ifBlank { o.optString("url") }.ifBlank { throw AutoPostError("Upload-Post did not return a connect link.") }
     }
 
     /** Which networks are connected on the profile (for the "Connected ✓" marks). */
-    fun connected(profile: String): Set<String> {
+    fun connected(profile: String): Set<String> = accounts(profile).keys
+
+    /** 3.32: connected networks with the account name for each (empty when the service gives no name). */
+    fun accounts(profile: String): Map<String, String> {
         val o = call(req("/api/uploadposts/users").get().build())
         val users = o.optJSONArray("profiles") ?: o.optJSONArray("users") ?: JSONArray()
         for (i in 0 until users.length()) {
             val u = users.optJSONObject(i) ?: continue
             if (u.optString("username") != profile) continue
-            val social = u.optJSONObject("social_accounts") ?: return emptySet()
-            return social.keys().asSequence().filter { k -> social.opt(k).let { it != null && it != JSONObject.NULL && it.toString().isNotBlank() && it.toString() != "false" } }.toSet()
+            val social = u.optJSONObject("social_accounts") ?: return emptyMap()
+            val out = LinkedHashMap<String, String>()
+            for (k in social.keys()) {
+                val v = social.opt(k)
+                if (v == null || v == JSONObject.NULL || v.toString().isBlank() || v.toString() == "false") continue
+                out[k] = when (v) {
+                    is JSONObject -> listOf("display_name", "username", "name", "handle").map { v.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" } ?: ""
+                    is String -> v.takeIf { it != "true" } ?: ""
+                    else -> ""
+                }
+            }
+            return out
         }
-        return emptySet()
+        return emptyMap()
     }
 
     /** The Facebook Pages the owner can post to (picked once in Settings). */
