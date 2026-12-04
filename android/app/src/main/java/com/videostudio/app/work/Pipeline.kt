@@ -698,7 +698,7 @@ class Pipeline(
                 log("Trying the natural Gemini voice once more…")
                 return@run GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
             }
-            throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). Video Studio never uses a robotic voice, so it will record this video again by itself in a few minutes.")
+            throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). Shorts Studio never uses a robotic voice, so it will record this video again by itself in a few minutes.")
         }
         p.voiceUsed = voice.voice
         File(dir, "words.json").writeText(

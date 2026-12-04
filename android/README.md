@@ -238,6 +238,15 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.30: renamed to Shorts Studio, sign-in-only setup
+
+- **New name: Shorts Studio.** It installs as its own app (`com.shortsstudio.app`) next to Video Studio, with its own signing key. Every feature up to 3.29 is kept.
+- **Automatic upload setup is simpler:**
+  - a **Paste** button for the Upload-Post key (the only thing you paste, once);
+  - after **Connect accounts** (one-click sign-in for YouTube, Instagram, Facebook and TikTok), the app **checks by itself** when you come back;
+  - if you have only one Facebook Page, it is **chosen for you**; with several, you pick one.
+- Shorts Studio has its own data: videos and settings from Video Studio are not copied over.
+
 ## 3.29: automatic upload first, no app opens
 
 - The video screen now starts with **Upload automatically**.

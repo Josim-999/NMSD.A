@@ -20,8 +20,8 @@ plugins {
 //    generated from the build time (minutes since 2025-01-01), so every later build is higher,
 //    whatever branch or machine builds it. VERSION_CODE in the environment overrides it.
 
-/** SHA-256 of the Video Studio release certificate (CN=Video Studio). Every update must match. */
-val releaseCertSha256 = "2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14"
+/** SHA-256 of the Shorts Studio release certificate (CN=Shorts Studio, since 3.30). Every update must match. */
+val releaseCertSha256 = "191b2e8ead83101dc6b54788313702e430e111331dc5b041dfe979db5131da2e"
 
 val keyProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -48,7 +48,7 @@ fun checkReleaseKey() {
     val cert = ks.getCertificate(alias) ?: throw GradleException("No key named '$alias' in the keystore")
     val sha = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
     if (sha != releaseCertSha256) throw GradleException(
-        "This keystore is not the Video Studio release key (certificate $sha). Updates signed with it would not install."
+        "This keystore is not the Shorts Studio release key (certificate $sha). Updates signed with it would not install."
     )
 }
 
@@ -60,12 +60,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.videostudio.app"
+        // 3.30: renamed to Shorts Studio and installed as its own app (owner's choice), next to Video Studio.
+        applicationId = "com.shortsstudio.app"
         minSdk = 26
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.29"
+        versionName = "3.30"
     }
 
     signingConfigs {

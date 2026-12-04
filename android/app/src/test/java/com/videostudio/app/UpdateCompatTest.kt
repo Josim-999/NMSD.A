@@ -114,6 +114,7 @@ class UpdateCompatTest {
     fun versionCodeIsAboveEveryPublishedBuild() {
         // 1.0 = 1, 1.1 = 2, 1.2 = 3: anything at or below would be refused as an update.
         assertTrue(BuildConfig.VERSION_CODE > 3)
-        assertEquals("com.videostudio.app", BuildConfig.APPLICATION_ID)
+        // 3.30 (owner's choice): Shorts Studio is its own app; its updates must keep this id.
+        assertEquals("com.shortsstudio.app", BuildConfig.APPLICATION_ID)
     }
 }

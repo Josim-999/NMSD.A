@@ -140,7 +140,7 @@ object Share {
 
     /**
      * The video as a gallery item, saved once per render. Sharing a gallery Uri works with every app,
-     * and the video is in Movies/Video Studio if an app wants it picked by hand.
+     * and the video is in Movies/Shorts Studio if an app wants it picked by hand.
      */
     fun galleryUri(context: Context, video: File, name: String): Uri {
         val prefs = context.getSharedPreferences("gallery", Context.MODE_PRIVATE)
@@ -155,10 +155,10 @@ object Share {
         return u
     }
 
-    /** Copies the video to Movies/Video Studio. Returns where it went, for a message. */
+    /** Copies the video to Movies/Shorts Studio. Returns where it went, for a message. */
     fun saveToGallery(context: Context, video: File, name: String): String {
         saveToGalleryUri(context, video, name)
-        return "Movies/Video Studio/" + fileName(name)
+        return "Movies/Shorts Studio/" + fileName(name)
     }
 
     private fun fileName(name: String) = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80).ifBlank { "video" } + ".mp4"
@@ -168,7 +168,7 @@ object Share {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, fileName(name))
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Video Studio")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Shorts Studio")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -181,7 +181,7 @@ object Share {
             return uri
         }
         // Android 8-9: app-specific Movies folder, shared through our FileProvider.
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Video Studio")
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Shorts Studio")
         dir.mkdirs()
         val dest = File(dir, fileName(name))
         video.copyTo(dest, overwrite = true)

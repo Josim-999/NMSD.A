@@ -7,7 +7,7 @@
 - When a request is unclear, ask with clickable options; otherwise keep the old behaviour and add the new one.
 - After each change: add the new feature to `FEATURES.md` and `FeatureGuardTest`, bump `versionName`,
   run `cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease`,
-  check the signer SHA-256 is `2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14`, and send the APK.
+  check the signer SHA-256 is `191b2e8ead83101dc6b54788313702e430e111331dc5b041dfe979db5131da2e`, and send the APK.
 - Free first, paid last (owner's order, 3.26): free Gemini keys, then every free AI raced 3 at a time, the paid Gemini key
   only when all free ones failed; scripts must never stop. Script speed is locked (~35-65 s): never add AI rounds, raise
   thinking levels or put a slower model/studio first. Before shipping changes to ai/ or Pipeline, run `LIVE_GEMINI_KEY=<key> LIVE_TOPICS='a|b|c' gradle

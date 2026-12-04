@@ -23,9 +23,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Repository secrets (Settings → Secrets and variables → Actions):
-      #   RELEASE_KEYSTORE_BASE64   contents of videostudio-release.jks.base64.txt
-      #   RELEASE_KEYSTORE_PASSWORD the password from SIGNING-KEY-README.txt
-      #   RELEASE_KEY_ALIAS         videostudio
+      #   RELEASE_KEYSTORE_BASE64   contents of shortsstudio-release.jks.base64.txt
+      #   RELEASE_KEYSTORE_PASSWORD the password from signing-info.txt
+      #   RELEASE_KEY_ALIAS         shortsstudio
       - name: Restore the signing key
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -57,14 +57,14 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           SHA=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           echo "Signed with $SHA"
-          [ "$SHA" = "2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14" ] || { echo "::error::Wrong signing key"; exit 1; }
+          [ "$SHA" = "191b2e8ead83101dc6b54788313702e430e111331dc5b041dfe979db5131da2e" ] || { echo "::error::Wrong signing key"; exit 1; }
           AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
           NAME=$("$AAPT" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           CODE=$("$AAPT" dump badging "$APK" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
-          cp "$APK" "VideoStudio-$NAME-$CODE.apk"
-          echo "APK_NAME=VideoStudio-$NAME-$CODE" >> "$GITHUB_ENV"
+          cp "$APK" "ShortsStudio-$NAME-$CODE.apk"
+          echo "APK_NAME=ShortsStudio-$NAME-$CODE" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
-          path: android/VideoStudio-*.apk
+          path: android/ShortsStudio-*.apk

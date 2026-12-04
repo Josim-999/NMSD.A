@@ -137,7 +137,7 @@ class BackupAi(
             .header("User-Agent", "VideoStudioApp/2.0 (Android)")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
         if (p.key.isNotBlank()) req.header("Authorization", "Bearer ${p.key}")
-        if (p.id == "openrouter") req.header("X-Title", "Video Studio")
+        if (p.id == "openrouter") req.header("X-Title", "Shorts Studio")
         val (code, text) = http.newCall(req.build()).execute().use { it.code to (it.body?.string() ?: "") }
         when {
             code == 200 -> {

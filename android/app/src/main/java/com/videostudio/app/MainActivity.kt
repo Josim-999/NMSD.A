@@ -42,9 +42,9 @@ class MainActivity : ComponentActivity() {
         handleReturn(intent)
     }
 
-    /** videostudio://signed-in (Google sign-in for the optional direct YouTube upload) brings us back here. */
+    /** shortsstudio://signed-in (Google sign-in for the optional direct YouTube upload) brings us back here. */
     private fun handleReturn(intent: Intent?) {
-        val host = intent?.data?.takeIf { it.scheme == "videostudio" }?.host ?: return
+        val host = intent?.data?.takeIf { it.scheme == "shortsstudio" }?.host ?: return
         returns.value = host to System.currentTimeMillis()
     }
 

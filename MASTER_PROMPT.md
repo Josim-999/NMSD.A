@@ -1,39 +1,39 @@
-# Video Studio: master prompt (state at version 3.29)
+# Video Studio: master prompt (state at version 3.30)
 
 The full app (every feature up to 3.29) lives in this repository:
-**github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
+**github.com/Josim-999/NMSD.A**, branch **`ccr-c9d677db-4z40j4`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
 
 ## Before you start a new session
 
 1. Open Claude Code on the web (claude.ai/code) with the repository **Josim-999/NMSD.A**.
-2. Keep your two signing files somewhere safe: `videostudio-release.jks` and `signing-info.txt`.
+2. Keep your two signing files somewhere safe: `shortsstudio-release.jks` and `signing-info.txt`.
    - Without them, a new APK will **not** install over the app on your phone.
    - Never put them in the repository or post them anywhere.
-3. In the new session, paste the prompt below, then **attach `videostudio-release.jks`** and **type the password from
+3. In the new session, paste the prompt below, then **attach `shortsstudio-release.jks`** and **type the password from
    `signing-info.txt`** in the same message.
 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.29). Do not start over.
+You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.30). Do not start over.
 
 REPOSITORY AND BRANCH
-- Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
+- Repo: Josim-999/NMSD.A. Check out branch ccr-c9d677db-4z40j4 (git fetch origin ccr-c9d677db-4z40j4) and work on it.
   This branch has every feature up to 3.29. If it was merged into main, continue from the newest commit that contains
   "3.29" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
 SIGNING (updates must install over my phone's app)
-- I attached videostudio-release.jks and typed its password. Save the .jks in your scratchpad (never in the repo) and
+- I attached shortsstudio-release.jks and typed its password. Save the .jks in your scratchpad (never in the repo) and
   create android/keystore.properties (it is git-ignored) with:
     store.file=<absolute path of the .jks>
     store.password=<password>
-    key.alias=videostudio
+    key.alias=shortsstudio
     key.password=<same password>
-- Every release APK's signer SHA-256 must be 2b18af1117d2e064e5c52e4c4272cb9471658ec4ea3804a4e46432c4f60d6c14
+- Every release APK's signer SHA-256 must be 191b2e8ead83101dc6b54788313702e430e111331dc5b041dfe979db5131da2e
   (the build checks this). If I did not attach the key, stop and ask me for it before building any APK.
 
 MY STANDING RULES (never break them)
@@ -83,6 +83,9 @@ MY STANDING RULES (never break them)
     Platforms do not allow uploads without a registered app; never ask me for social passwords.
 24. Automatic upload is the main path (since 3.29): one button uploads to YouTube, Instagram, the Facebook Page and
     TikTok with no app opening (YouTube direct upload + Upload-Post); opening each app is only the fallback.
+25. Since 3.30 the app is named Shorts Studio and is its own app (applicationId com.shortsstudio.app, signing key
+    shortsstudio-release.jks, alias shortsstudio). Auto-post setup: Paste key once, Connect accounts, the check runs by
+    itself on return, a single Facebook Page is picked automatically.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
@@ -91,7 +94,7 @@ AFTER EVERY CHANGE (the routine)
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
-- Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
+- Commit, push to the branch, and send me the APK as a file (ShortsStudio-X.Y.apk). Tell me honestly what was not tested live.
 
 WHAT THE APP IS (3.29)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
@@ -134,6 +137,6 @@ NOW CONTINUE WITH MY NEXT REQUEST:
 
 ## If the repository is ever lost
 
-Download a ZIP of the branch from GitHub now and then (Code → Download ZIP on branch `ccr-48b99180-tgx8af`) and keep it
+Download a ZIP of the branch from GitHub now and then (Code → Download ZIP on branch `ccr-c9d677db-4z40j4`) and keep it
 next to your signing files. With the ZIP and the signing key, any new session can continue: upload the ZIP to a new
 repository and use the same prompt.

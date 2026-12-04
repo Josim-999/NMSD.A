@@ -37,7 +37,7 @@ class JobService : Service() {
     private fun notification(text: String, progress: Float?): Notification {
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Video Studio")
+            .setContentTitle("Shorts Studio")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

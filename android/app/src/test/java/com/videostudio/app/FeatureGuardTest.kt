@@ -395,4 +395,14 @@ class FeatureGuardTest {
         assertTrue("setup right on the video screen", ps.contains("private fun AutoPostSetup(app: App)"))
         assertTrue("YouTube in the same button", ps.contains("pipeline.uploadYouTube(") && com.videostudio.app.upload.AutoPost.PLATFORMS.contains("youtube"))
     }
+
+    @Test fun shortsStudioRenameAndSignInSetup() {
+        // 3.30, owner: rename to Shorts Studio as a separate app; keep every feature; setup is sign-in only after one paste.
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("applicationId = \"com.shortsstudio.app\""))
+        assertTrue(File("src/main/res/values/strings.xml").readText().contains(">Shorts Studio<"))
+        assertTrue(File("src/main/AndroidManifest.xml").readText().contains("android:scheme=\"shortsstudio\""))
+        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue(ps.contains("Text(\"Paste\")") && ps.contains("awaitingSignIn") && ps.contains("AutoPostChoice.onlyPage("))
+    }
 }
