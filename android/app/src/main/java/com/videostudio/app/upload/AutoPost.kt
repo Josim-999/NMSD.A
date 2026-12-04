@@ -83,6 +83,7 @@ class AutoPost(private val apiKey: String, private val base: String = BASE) {
         captions["tiktok"]?.let { body.addFormDataPart("tiktok_title", it.take(2200)) }
         captions["instagram"]?.let { body.addFormDataPart("instagram_title", it.take(2200)); body.addFormDataPart("media_type", "REELS") }
         captions["facebook"]?.let { body.addFormDataPart("facebook_title", it.take(5000)) }
+        captions["youtube"]?.let { body.addFormDataPart("youtube_title", it.take(100)) }
         if (facebookPageId.isNotBlank()) body.addFormDataPart("facebook_page_id", facebookPageId)
         val o = call(req("/api/upload").post(body.build()).build())
         val results = o.optJSONObject("results")
@@ -98,7 +99,7 @@ class AutoPost(private val apiKey: String, private val base: String = BASE) {
         const val SIGNUP = "https://app.upload-post.com"
         private val JSON = "application/json".toMediaType()
         /** The networks auto-post supports here, in the owner's order. */
-        val PLATFORMS = listOf("instagram", "facebook", "tiktok")
-        fun name(p: String) = when (p) { "facebook" -> "Facebook Page"; "instagram" -> "Instagram"; "tiktok" -> "TikTok"; else -> p }
+        val PLATFORMS = listOf("youtube", "instagram", "facebook", "tiktok")
+        fun name(p: String) = when (p) { "facebook" -> "Facebook Page"; "instagram" -> "Instagram"; "tiktok" -> "TikTok"; "youtube" -> "YouTube"; else -> p }
     }
 }

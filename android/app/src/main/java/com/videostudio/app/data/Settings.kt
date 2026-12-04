@@ -87,7 +87,7 @@ class Settings(context: Context) {
     var autoPostPageId: String get() = str("autopost_page_id"); set(v) = put("autopost_page_id", v.trim())
     var autoPostPageName: String get() = str("autopost_page_name"); set(v) = put("autopost_page_name", v.trim())
     var autoPostPlatforms: List<String>
-        get() = str("autopost_platforms", "instagram,facebook,tiktok").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        get() = str("autopost_platforms", "youtube,instagram,facebook,tiktok").split(',').map { it.trim() }.filter { it.isNotEmpty() }
         set(v) = put("autopost_platforms", v.joinToString(","))
 
     fun lastAutoPost(projectId: String) = str("autopost_last_$projectId")

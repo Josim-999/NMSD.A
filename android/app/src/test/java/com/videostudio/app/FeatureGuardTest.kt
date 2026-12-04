@@ -384,7 +384,15 @@ class FeatureGuardTest {
         val settingsUi = File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText()
         assertTrue(settingsUi.contains("Section(\"Connected accounts\")") && settingsUi.contains("Choose your Facebook Page"))
         assertTrue(File("src/main/java/com/videostudio/app/upload/AutoPost.kt").readText().contains("fun facebookPages(") )
-        assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Section(\"Upload directly\")"))
+        assertTrue("3.28 Upload directly; 3.29 automatic upload first", File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Section(\"Upload automatically (no app opens)\")"))
         assertTrue("Android 11+ must be able to see Business Suite", File("src/main/AndroidManifest.xml").readText().contains("<package android:name=\"com.facebook.pages.app\" />"))
+    }
+
+    @Test fun automaticUploadLikeYouTube() {
+        // 3.29, owner: upload to TikTok, Instagram, the Facebook Page and YouTube automatically, without opening any app.
+        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue("automatic upload comes before the open-each-app fallback", ps.indexOf("Upload automatically (no app opens)") in 1 until ps.indexOf("Or post in each app yourself"))
+        assertTrue("setup right on the video screen", ps.contains("private fun AutoPostSetup(app: App)"))
+        assertTrue("YouTube in the same button", ps.contains("pipeline.uploadYouTube(") && com.videostudio.app.upload.AutoPost.PLATFORMS.contains("youtube"))
     }
 }

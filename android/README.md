@@ -238,6 +238,13 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.29: automatic upload first, no app opens
+
+- The video screen now starts with **Upload automatically**.
+  - **Before setup:** the one-time setup is right there (free Upload-Post account, key, Connect accounts, Check, Facebook Page). There's no need to go to Settings.
+  - **After setup:** one button uploads to YouTube, Instagram, your Facebook Page and TikTok by itself, with results shown per network. YouTube uses your direct YouTube upload when it's signed in.
+- "Or post in each app yourself" (the old Post to all) stays below as a fallback.
+
 ## 3.28: post to your Facebook Page, Instagram and TikTok
 
 - **Connected accounts (no keys):** Sign in or Install buttons for Instagram, your Facebook Page and TikTok, plus your Page and account names.
