@@ -323,6 +323,8 @@ def waves(c, t, y0, cols, amp=14):
         pts = [(x, y0 + k * 55 + amp * math.sin(x / 120 + t * (1 + k * 0.3) + k)) for x in range(-100, 2060, 30)]
         c.poly(pts + [(2020, 1180), (-100, 1180)], col, w=4)
 
+exec(open("humans.py").read())
+
 def bg_draw(name, t, D):
     k = ease(t / max(D, 1e-3)); G = 920
     if name in ("title", "end_title"):
@@ -452,10 +454,7 @@ def fx_draw(c, name, t, D, pos, G, phase):
                 c.circ(x, y, 7, lerpc((255, 240, 200), (20, 10, 30), die), ink=False); c.gcirc(x, y, 30, lerpc((100, 90, 60), (0, 0, 0), die))
         elif name == "sea_night": waves(c, t, 900, [(20, 40, 80), (15, 30, 65)])
         elif name == "elder_tree":
-            c.rect((1350, 200, 1550, 920), (90, 60, 40), w=6)
-            for dx, dy, r in [(1450, 180, 280), (1250, 300, 180), (1650, 300, 180)]: c.circ(dx, dy, r, (50, 120, 60), w=6)
-            for sx in (-1, 1): c.circ(1450 + sx * 40, 520, 14, (255, 220, 120), ink=False); c.gcirc(1450 + sx * 40, 520, 50, (100, 80, 20))
-            c.d.arc([1400 + OX, 560 + OY, 1500 + OX, 620 + OY], 20, 160, fill=INK, width=6)
+            elder_tree(c, t)
         elif name == "campfire":
             c.poly([(900, 900), (960, 880), (1020, 900)], (90, 60, 40), w=4)
             fl = [(900, 900)] + [(900 + i * 20, 880 - (60 if i % 2 else 20) - 25 * math.sin(t * 8 + i)) for i in range(1, 6)] + [(1020, 900)]
@@ -746,6 +745,8 @@ base = total_len(timeline(0))
 PAD = max(0.0, (1800 - base) / (len(S) - 2))
 PLAN = timeline(PAD)
 
+_yy, _xx = np.mgrid[0:H, 0:W]
+VIGN = (1 - 0.38 * np.clip(((_xx - W / 2) / (W * 0.62)) ** 2 + ((_yy - H / 2) / (H * 0.62)) ** 2 - 0.25, 0, 1)).astype(np.float32)
 def render(i):
     sh = S[i]; D, items = PLAN[i]; nA = int(D * AFPS)
     out = f"shots/shot_{i:02d}.mp4"; os.makedirs("shots", exist_ok=True)
@@ -772,7 +773,7 @@ def render(i):
             elif cid == "wraith": draw_wraith(c, x, G, s, t, widx, pos); widx += 1
             else: draw_hero(c, cid, x, G, pose, s, facing, t, pos)
         for fx in sh["fx"]: fx_draw(c, fx, t, D, pos, G, "front")
-        img = c.finish(blur=9)
+        img = c.finish(blur=9).filter(ImageFilter.GaussianBlur(0.75))  # anti-alias / painted softness
         # camera
         u = t / D; cam = sh["cam"]
         zoom = {"push": 1.0 + 0.09 * u, "pull": 1.09 - 0.09 * u, "pan": 1.05, "shake": 1.06}[cam]
@@ -784,7 +785,8 @@ def render(i):
         a = np.asarray(img, dtype=np.float32); L = a.mean(axis=2)
         dark = np.clip((150 - L) / 150, 0, 1) * 0.32 * ht
         a *= (1 - dark)[:, :, None]
-        img = Image.fromarray(a.astype(np.uint8)).convert("RGBA")
+        a *= VIGN[:, :, None]
+        img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(2, 60, 2)).convert("RGBA")
         # sfx
         if sh["sfx"]:
             st = 0.6 if not sh["part"] else 4.4
