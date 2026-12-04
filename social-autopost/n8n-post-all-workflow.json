@@ -1,0 +1,129 @@
+{
+  "name": "Post All - YouTube + Facebook + Instagram + TikTok",
+  "nodes": [
+    {
+      "id": "1", "name": "Receive video", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 300],
+      "webhookId": "post-all",
+      "parameters": { "httpMethod": "POST", "path": "post-all", "responseMode": "onReceived", "options": { "rawBody": false } }
+    },
+    {
+      "id": "2", "name": "Prepare", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [220, 300],
+      "parameters": {
+        "jsCode": "// ==== YOUR SETTINGS (fill these in once) ====\nconst CONFIG = {\n  appSecret: 'CHANGE_ME_LONG_RANDOM_STRING',     // must match the app\n  fbPageId: 'YOUR_FACEBOOK_PAGE_ID',\n  fbPageToken: 'YOUR_LONG_LIVED_PAGE_TOKEN',\n  igUserId: 'YOUR_INSTAGRAM_BUSINESS_ACCOUNT_ID',\n  tiktokClientKey: 'YOUR_TIKTOK_CLIENT_KEY',\n  tiktokClientSecret: 'YOUR_TIKTOK_CLIENT_SECRET',\n  tiktokRefreshToken: 'YOUR_TIKTOK_REFRESH_TOKEN',\n  graphVersion: 'v21.0'\n};\n// ============================================\nconst item = $input.first();\nconst body = item.json.body || {};\nconst headers = item.json.headers || {};\nif (headers['x-app-secret'] !== CONFIG.appSecret) throw new Error('Wrong app secret');\nif (!item.binary || !item.binary.video) throw new Error('No video file in field \"video\"');\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'video');\nreturn [{\n  json: {\n    ...CONFIG,\n    title: (body.title || 'New video').slice(0, 100),\n    caption: body.caption || '',\n    targets: (body.targets || 'youtube,facebook,instagram,tiktok').toLowerCase(),\n    size: buf.length\n  },\n  binary: { video: item.binary.video }\n}];"
+      }
+    },
+    { "id": "10", "name": "YouTube?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 0],
+      "parameters": { "conditions": { "string": [ { "value1": "={{$json.targets}}", "operation": "contains", "value2": "youtube" } ] } } },
+    { "id": "11", "name": "Upload to YouTube", "type": "n8n-nodes-base.youTube", "typeVersion": 1, "position": [680, 0],
+      "onError": "continueRegularOutput",
+      "parameters": { "resource": "video", "operation": "upload", "title": "={{$json.title}}", "regionCode": "US", "categoryId": "22", "binaryProperty": "video",
+        "options": { "description": "={{$json.caption}}", "privacyStatus": "public" } },
+      "credentials": { "youTubeOAuth2Api": { "id": "", "name": "YouTube account" } } },
+
+    { "id": "20", "name": "Facebook?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 200],
+      "parameters": { "conditions": { "string": [ { "value1": "={{$json.targets}}", "operation": "contains", "value2": "facebook" } ] } } },
+    { "id": "21", "name": "Upload to Facebook Page", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [680, 200],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "POST", "url": "=https://graph-video.facebook.com/{{$json.graphVersion}}/{{$json.fbPageId}}/videos",
+        "sendBody": true, "contentType": "multipart-form-data",
+        "bodyParameters": { "parameters": [
+          { "parameterType": "formBinaryData", "name": "source", "inputDataFieldName": "video" },
+          { "name": "description", "value": "={{$json.caption}}" },
+          { "name": "access_token", "value": "={{$json.fbPageToken}}" } ] },
+        "options": { "timeout": 600000 } } },
+
+    { "id": "30", "name": "Instagram?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 420],
+      "parameters": { "conditions": { "string": [ { "value1": "={{$json.targets}}", "operation": "contains", "value2": "instagram" } ] } } },
+    { "id": "31", "name": "IG: create Reel container", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [680, 420],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "POST", "url": "=https://graph.facebook.com/{{$json.graphVersion}}/{{$json.igUserId}}/media",
+        "sendQuery": true, "queryParameters": { "parameters": [
+          { "name": "media_type", "value": "REELS" },
+          { "name": "upload_type", "value": "resumable" },
+          { "name": "caption", "value": "={{$json.caption}}" },
+          { "name": "access_token", "value": "={{$json.fbPageToken}}" } ] },
+        "options": {} } },
+    { "id": "32", "name": "IG: attach video", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [900, 420],
+      "parameters": { "jsCode": "const p = $('Prepare').first();\nreturn [{ json: { ...p.json, containerId: $json.id, uploadUri: $json.uri }, binary: p.binary }];" } },
+    { "id": "33", "name": "IG: upload bytes", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1120, 420],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "POST", "url": "={{$json.uploadUri}}",
+        "sendHeaders": true, "headerParameters": { "parameters": [
+          { "name": "Authorization", "value": "=OAuth {{$json.fbPageToken}}" },
+          { "name": "offset", "value": "0" },
+          { "name": "file_size", "value": "={{$json.size}}" } ] },
+        "sendBody": true, "contentType": "binaryData", "inputDataFieldName": "video",
+        "options": { "timeout": 600000 } } },
+    { "id": "34", "name": "IG: wait for processing", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [1340, 420],
+      "parameters": { "amount": 20, "unit": "seconds" } },
+    { "id": "35", "name": "IG: check status", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1560, 420],
+      "parameters": { "method": "GET", "url": "=https://graph.facebook.com/{{$('Prepare').first().json.graphVersion}}/{{$('IG: attach video').first().json.containerId}}",
+        "sendQuery": true, "queryParameters": { "parameters": [
+          { "name": "fields", "value": "status_code" },
+          { "name": "access_token", "value": "={{$('Prepare').first().json.fbPageToken}}" } ] },
+        "options": {} } },
+    { "id": "36", "name": "IG: ready?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [1780, 420],
+      "parameters": { "conditions": { "string": [ { "value1": "={{$json.status_code}}", "operation": "equal", "value2": "FINISHED" } ] } } },
+    { "id": "37", "name": "IG: publish Reel", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [2000, 400],
+      "parameters": { "method": "POST", "url": "=https://graph.facebook.com/{{$('Prepare').first().json.graphVersion}}/{{$('Prepare').first().json.igUserId}}/media_publish",
+        "sendQuery": true, "queryParameters": { "parameters": [
+          { "name": "creation_id", "value": "={{$('IG: attach video').first().json.containerId}}" },
+          { "name": "access_token", "value": "={{$('Prepare').first().json.fbPageToken}}" } ] },
+        "options": {} } },
+
+    { "id": "40", "name": "TikTok?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 640],
+      "parameters": { "conditions": { "string": [ { "value1": "={{$json.targets}}", "operation": "contains", "value2": "tiktok" } ] } } },
+    { "id": "41", "name": "TikTok: refresh token", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [680, 640],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "POST", "url": "https://open.tiktokapis.com/v2/oauth/token/",
+        "sendBody": true, "contentType": "form-urlencoded",
+        "bodyParameters": { "parameters": [
+          { "name": "client_key", "value": "={{$json.tiktokClientKey}}" },
+          { "name": "client_secret", "value": "={{$json.tiktokClientSecret}}" },
+          { "name": "grant_type", "value": "refresh_token" },
+          { "name": "refresh_token", "value": "={{$json.tiktokRefreshToken}}" } ] },
+        "options": {} } },
+    { "id": "42", "name": "TikTok: init upload", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [900, 640],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "POST", "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+        "sendHeaders": true, "headerParameters": { "parameters": [
+          { "name": "Authorization", "value": "=Bearer {{$json.access_token}}" } ] },
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_info: { title: $('Prepare').first().json.caption.slice(0, 2200), privacy_level: 'SELF_ONLY', disable_comment: false, disable_duet: false, disable_stitch: false }, source_info: { source: 'FILE_UPLOAD', video_size: $('Prepare').first().json.size, chunk_size: $('Prepare').first().json.size, total_chunk_count: 1 } }) }}",
+        "options": {} } },
+    { "id": "43", "name": "TikTok: attach video", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1120, 640],
+      "parameters": { "jsCode": "const p = $('Prepare').first();\nreturn [{ json: { uploadUrl: $json.data.upload_url, publishId: $json.data.publish_id, size: p.json.size }, binary: p.binary }];" } },
+    { "id": "44", "name": "TikTok: upload bytes", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1340, 640],
+      "onError": "continueRegularOutput",
+      "parameters": { "method": "PUT", "url": "={{$json.uploadUrl}}",
+        "sendHeaders": true, "headerParameters": { "parameters": [
+          { "name": "Content-Type", "value": "video/mp4" },
+          { "name": "Content-Range", "value": "=bytes 0-{{$json.size - 1}}/{{$json.size}}" } ] },
+        "sendBody": true, "contentType": "binaryData", "inputDataFieldName": "video",
+        "options": { "timeout": 600000 } } }
+  ],
+  "connections": {
+    "Receive video": { "main": [[ { "node": "Prepare", "type": "main", "index": 0 } ]] },
+    "Prepare": { "main": [[
+      { "node": "YouTube?", "type": "main", "index": 0 },
+      { "node": "Facebook?", "type": "main", "index": 0 },
+      { "node": "Instagram?", "type": "main", "index": 0 },
+      { "node": "TikTok?", "type": "main", "index": 0 } ]] },
+    "YouTube?": { "main": [[ { "node": "Upload to YouTube", "type": "main", "index": 0 } ], []] },
+    "Facebook?": { "main": [[ { "node": "Upload to Facebook Page", "type": "main", "index": 0 } ], []] },
+    "Instagram?": { "main": [[ { "node": "IG: create Reel container", "type": "main", "index": 0 } ], []] },
+    "IG: create Reel container": { "main": [[ { "node": "IG: attach video", "type": "main", "index": 0 } ]] },
+    "IG: attach video": { "main": [[ { "node": "IG: upload bytes", "type": "main", "index": 0 } ]] },
+    "IG: upload bytes": { "main": [[ { "node": "IG: wait for processing", "type": "main", "index": 0 } ]] },
+    "IG: wait for processing": { "main": [[ { "node": "IG: check status", "type": "main", "index": 0 } ]] },
+    "IG: check status": { "main": [[ { "node": "IG: ready?", "type": "main", "index": 0 } ]] },
+    "IG: ready?": { "main": [
+      [ { "node": "IG: publish Reel", "type": "main", "index": 0 } ],
+      [ { "node": "IG: wait for processing", "type": "main", "index": 0 } ] ] },
+    "TikTok?": { "main": [[ { "node": "TikTok: refresh token", "type": "main", "index": 0 } ], []] },
+    "TikTok: refresh token": { "main": [[ { "node": "TikTok: init upload", "type": "main", "index": 0 } ]] },
+    "TikTok: init upload": { "main": [[ { "node": "TikTok: attach video", "type": "main", "index": 0 } ]] },
+    "TikTok: attach video": { "main": [[ { "node": "TikTok: upload bytes", "type": "main", "index": 0 } ]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
