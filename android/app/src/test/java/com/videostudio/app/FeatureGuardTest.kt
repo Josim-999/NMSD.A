@@ -1,0 +1,408 @@
+package com.videostudio.app
+
+import androidx.test.core.app.ApplicationProvider
+import com.videostudio.app.ai.BackupAi
+import com.videostudio.app.ai.BrandSpotter
+import com.videostudio.app.ai.ClaudeStudio
+import com.videostudio.app.ai.Prompts
+import com.videostudio.app.data.Project
+import com.videostudio.app.data.Settings
+import com.videostudio.app.render.Look
+import com.videostudio.app.render.MotionPlan
+import com.videostudio.app.render.Palettes
+import com.videostudio.app.render.ScenePainter
+import com.videostudio.app.upload.Captions
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * Guards every feature the owner asked for, release after release (see FEATURES.md).
+ * A new version must keep all of these; if one has to change, FEATURES.md and this test change
+ * together, on purpose, never by accident.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FeatureGuardTest {
+    private val settings = Settings(ApplicationProvider.getApplicationContext())
+
+    @Test fun looksStylesAndMotionLibraryStayComplete() {
+        assertEquals("14 style families (3.14: blueprint, synthwave, newsprint, chalkboard, cinema, minimal, comic, HUD added)", 14, Look.BACKGROUNDS)
+        assertEquals(224, Look.COUNT)
+        assertTrue("at least 8 colour palettes", Palettes.all.size >= 8)
+        assertTrue("115+ motion techniques", MotionPlan.TOTAL >= 115)
+        assertEquals(21, MotionPlan.TRANSITIONS.size)
+        assertEquals(20, MotionPlan.ENTRANCES.size)
+        assertEquals(15, MotionPlan.EMPHASIS.size)
+        assertEquals(5.0, ScenePainter.HOOK_FX_END, 0.0) // hook intro: first 5 seconds
+        assertTrue("backdrops behind talking scenes", ScenePainter.wantsBackdrop("statement") && !ScenePainter.wantsBackdrop("chart"))
+    }
+
+    @Test fun defaultsTheOwnerChose() {
+        assertEquals("auto", settings.palette)          // palette rotates every video
+        assertEquals("mix", settings.lookMode)          // every look family in rotation
+        assertEquals("+0%", settings.voiceRate)
+        assertTrue(settings.premiumScript)              // premium studio used whenever a key is set
+        assertEquals("claude-opus-5-5", settings.premiumModel)
+        assertTrue(settings.backdrops)                  // pictures/clips behind talking scenes
+        assertTrue(settings.autoSwitchModels)           // free models switch automatically
+    }
+
+    @Test fun scriptRulesStayInEveryPrompt() {
+        assertEquals(50, Prompts.MIN_SEC); assertEquals(60, Prompts.MAX_SEC)
+        for (sec in listOf(50, 55, 60)) Prompts.wordRange(sec).let { assertTrue("$sec s -> $it", it.first >= 140 && it.last <= 160) }
+        val prompt = Prompts.script(Project(id = "g", topic = "Why we dream"), "", "", "")
+        for (rule in listOf("FACTS ONLY", "what_if", "myth_vs_fact", "loop", "brand", "domain", "\"query\"", "logo", "sources"))
+            assertTrue("script prompt keeps: $rule", prompt.contains(rule))
+        assertTrue(ClaudeStudio.researchPrompt(Project(id = "g", topic = "x"), java.time.LocalDate.now()).contains("FACTS:"))
+    }
+
+    @Test fun scriptsNeverStopAndLogosAreNeverMissed() {
+        assertTrue("10 free AI services in the chain", BackupAi.all(settings.aiKeys()).size >= 9)
+        assertEquals("ChatGPT" to "chatgpt.com", BrandSpotter.find("I asked ChatGPT."))
+    }
+
+    @Test fun captionsForEveryApp() {
+        for (app in listOf("tiktok", "instagram", "facebook", "youtube", "x", "threads", "linkedin", "whatsapp")) assertTrue(app, app in Captions.RULES)
+        assertEquals(5, Captions.RULES.getValue("instagram").maxTags)
+    }
+
+    @Test fun installableNoForbiddenPermissions() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (bad in listOf("BIND_ACCESSIBILITY_SERVICE", "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "BIND_NOTIFICATION_LISTENER_SERVICE"))
+            assertTrue("Play Protect blocks $bad", bad !in manifest)
+    }
+
+    @Test fun clipsAreNeverDecodedWhileRendering() {
+        // 3.4: decoding a clip frame by frame inside the render made one frame take over a minute.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("SceneMedia.Clip.prepare("))
+        assertTrue("no lazy clip decoding during the render", !pipeline.contains("Lazy { SceneMedia.Clip.load("))
+    }
+
+    @Test fun preparedClipFramesLoadBack() {
+        val dir = File("build/clip-frames-test").apply { deleteRecursively(); mkdirs() }
+        repeat(5) { i ->
+            val b = android.graphics.Bitmap.createBitmap(54, 96, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(40 * i, 80, 120)) }
+            File(dir, "f%03d.jpg".format(i)).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+        }
+        val clip = com.videostudio.app.render.SceneMedia.Clip.loadFrames(dir)!!
+        assertEquals(54, clip.width)
+        clip.release()
+    }
+
+    @Test fun oneRenderAtATimeAndClipsMatchTheScene() {
+        // 3.5: several renders at once each ran ~3x slower; they now queue.
+        assertEquals(1, com.videostudio.app.render.RenderGate.render.availablePermits())
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("RenderGate.acquire(RenderGate.render"))
+        assertTrue(pipeline.contains("RenderGate.with(RenderGate.decode)"))
+        // A queued video waits and can be stopped while waiting.
+        val gate = java.util.concurrent.Semaphore(1); gate.acquire()
+        var stop = false
+        val t = Thread { Thread.sleep(300); stop = true }; t.start()
+        assertTrue(!com.videostudio.app.render.RenderGate.acquire(gate, { stop }))
+        gate.release()
+        assertTrue(com.videostudio.app.render.RenderGate.acquire(gate, { false })); gate.release()
+        // Clips must match the scene's words, like photos.
+        val stock = File("src/main/java/com/videostudio/app/ai/Stock.kt").readText()
+        val finder = File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText()
+        assertTrue("3.22: same check; about = the search words unless told otherwise", stock.contains("MediaFinder.relevance(about, slug)") && stock.contains("about: String = query"))
+        assertTrue(finder.contains("relevance(query, h.optString(\"tags\")) < minRelevance(query)) return@mapNotNull null"))
+        assertTrue(com.videostudio.app.ai.MediaFinder.relevance("man sleeping bed", "man sleeping in bed 4821") >= com.videostudio.app.ai.MediaFinder.minRelevance("man sleeping bed"))
+        assertTrue(com.videostudio.app.ai.MediaFinder.relevance("man sleeping bed", "city traffic night 22") < com.videostudio.app.ai.MediaFinder.minRelevance("man sleeping bed"))
+    }
+
+    @Test fun lightAppAndSafeRenderRules() {
+        // 3.6 rules: no heavy SDKs (the Claude SDK added ~10 MB and a newer Kotlin runtime), more memory for renders,
+        // two frame buffers at most, pictures capped to the frame, and an automatic safe-mode retry.
+        val gradle = File("build.gradle.kts").readText()
+        for (heavy in listOf("com.anthropic", "jackson", "opentelemetry", "kotlin-reflect")) assertTrue("no $heavy dependency", heavy !in gradle)
+        assertTrue(File("src/main/AndroidManifest.xml").readText().contains("android:largeHeap=\"true\""))
+        val renderer = File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText()
+        assertTrue("two frame buffers per painter at most", renderer.contains("ArrayBlockingQueue<Bitmap>(if (threaded) 2 else 1)"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("MediaLoad.fit(f)"))
+        assertTrue("safe one-thread retry is always the last resort", pipeline.contains("RenderMode.ONE_THREAD)") && pipeline.contains("painter = newPainter()"))
+    }
+
+    @Test fun fastOneTapPipelineRules() {
+        // 3.7: one tap -> online step with a time limit -> offline render on the graphics chip.
+        assertTrue(settings.autoMake)
+        assertTrue(settings.gpuRender)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("downloads have a time limit", pipeline.contains("GATHER_LIMIT_MS = 75_000L"))
+        assertTrue("script step has a time limit", pipeline.contains("SCRIPT_LIMIT_MS = 150_000L"))
+        assertTrue("voice records while pictures download", pipeline.indexOf("jobs += pool.submit") < pipeline.indexOf("EdgeTts.speak("))
+        assertTrue("GPU first, then all CPU cores, then one thread", pipeline.contains("listOf(RenderMode.GPU)") && pipeline.contains("listOf(RenderMode.PARALLEL, RenderMode.ONE_THREAD)"))
+        val renderer = File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText()
+        assertTrue("GPU frames keep exact timestamps (EGL present)", renderer.contains("lockHardwareCanvas") && renderer.contains("egl.present(i * 1_000_000_000L / fps)"))
+        assertTrue("GPU output is checked for real pictures", renderer.contains("drew an empty frame"))
+        for (f in listOf("ai/BackupAi.kt", "ai/Gemini.kt", "ai/MediaFinder.kt", "ai/Stock.kt"))
+            assertTrue("$f has a call time limit", File("src/main/java/com/videostudio/app/$f").readText().contains("callTimeout("))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("it.render(q)"))
+        assertTrue("a GPU render that kills the app switches that phone to the CPU", pipeline.contains("settings.gpuAttempt = true") && pipeline.contains("settings.gpuRender = false"))
+    }
+
+    @Test fun fastestRenderRules() {
+        // 3.8: painters on every core, audio alongside the frames, encoder unpaced, live time left.
+        val renderer = File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText()
+        assertTrue("audio is mixed and encoded alongside the video", renderer.contains("audioJob.submit<EncodedAudio> { encodeAudio(audioFile, audioPlan) }"))
+        assertTrue("video waits for audio without stopping the frames", renderer.contains("mux.waiting.add("))
+        assertTrue("encoder told not to pace at real time, with its own fallback", renderer.contains("KEY_OPERATING_RATE") && renderer.contains("Triple(true, true, false)"))
+        assertTrue("frame i comes from painter i % workers", renderer.contains("val k = i % workers"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("as many painters as memory allows", pipeline.contains("fun parallelWorkers()") && pipeline.contains("(cores / 2).coerceIn(2, 4)"))
+        assertTrue("time left shown while rendering", pipeline.contains("left\""))
+        assertTrue(File("src/main/java/com/videostudio/app/render/SceneMedia.kt").readText().contains("private val users = HashSet<Any>()"))
+    }
+
+    @Test fun reputationRules() {
+        // 3.9: the specialist's audit. Nothing hallucinated, cut off, repeated or off-topic reaches the audience.
+        assertTrue(settings.geminiPremium)
+        assertTrue(settings.checkPictures)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("gate before every render", pipeline.contains("ContentGate.check(p, p.writer, BUILT_IN)") && pipeline.contains("Not made, to protect your channel"))
+        assertTrue("built-in writer saves a draft only and never makes a video", pipeline.contains("p.writer = BUILT_IN") && pipeline.contains("throw GeminiQuotaError(\"No AI could write a checked script"))
+        assertTrue("no pasted Wikipedia sentences to pad the length", !pipeline.contains("BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())\n            .map"))
+        assertTrue("Gemini premium studio is used", pipeline.contains("GeminiStudio(settings.geminiKey"))
+        assertTrue("backdrops from the script's own search, else the main topic (checked by Gemini); never words guessed from a line",
+            pipeline.contains("MediaFinder.isAbstract(own)") && !pipeline.contains("MediaFinder.keywords(scene"))
+        assertTrue("every picture checked", pipeline.contains("checkedPhoto(") && pipeline.contains("VisionCheck("))
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue("years do not count up", painter.contains("val isYear"))
+        assertTrue("text contrast guard", painter.contains("private fun readable(color: Int)") && painter.contains("ratio >= 4.5"))
+        val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        for (rule in listOf("Stay on the exact topic", "COMPLETE phrase", "Never repeat a line", "never for years", "COMPLETE sentence"))
+            assertTrue("prompt keeps: $rule", prompts.contains(rule))
+    }
+
+    @Test fun selfRepairAndClearKeyHelp() {
+        // 3.10: a failing check is fixed by the AI before rendering; a free-tier key is explained, not hidden.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("private fun fixScript(") && pipeline.contains("Fixing the script before making the video"))
+        assertTrue("a used-up editor hands over to the free chain", pipeline.contains("// Free AI chain as the last editor."))
+        assertTrue(pipeline.contains("Gemini.BILLING_HELP"))
+        val gate = File("src/main/java/com/videostudio/app/ai/ContentGate.kt").readText()
+        assertTrue("questions are complete phrases", gate.contains("endsWith(\"?\")"))
+        assertTrue("topic by stems and title; drift beyond that is advice", gate.contains("fun topicStems(") && gate.contains("fun advice("))
+    }
+
+    @Test fun paidGeminiQualityAndKeyTest() {
+        // 3.11: the owner's paid Gemini credit is used for scripts; quality settings per pass; key test in Settings.
+        val studio = File("src/main/java/com/videostudio/app/ai/GeminiStudio.kt").readText()
+        assertTrue("precise research and fact-check, lively writer", studio.contains("temperature = 0.2") && studio.contains("temperature = 0.75") && studio.contains("temperature = 0.35"))
+        val gemini = File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText()
+        assertTrue(gemini.contains("fun test(testPreferred: List<String> = emptyList()): KeyTest") && gemini.contains("fun quotaDetail("))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("Test my Gemini key"))
+        assertTrue("a new key clears old quota marks", File("src/main/java/com/videostudio/app/data/Settings.kt").readText().contains("Gemini.forgetQuotas()"))
+    }
+
+    @Test fun originalAppGeminiModelsFirst() {
+        // 3.12: scripts use the same Gemini API models as the owner's original app (research + script on gemini-3.8-flash).
+        assertEquals("gemini-3.8-flash", settings.researchModel)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("preferred = listOf(settings.researchModel, settings.scriptModel)"))
+    }
+
+    @Test fun accurateLogosAndMorePictures() {
+        // 3.13: the owner never wants to see a wrong logo again; 5-10 relevant pictures per video.
+        val finder = File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText()
+        assertTrue("every logo candidate is checked", finder.contains("verify: ((Logo, File) -> Boolean)? = null") && finder.contains("if (accept(v))") && finder.contains("wd != null && accept(wd)") && finder.contains("if (accept(r))"))
+        assertTrue("no blurry logos", finder.contains("opt.outWidth >= 128") && finder.contains(">= 200"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("vision?.isOfficialLogo(f, name, scene.domain)") && pipeline.contains("null -> l is Logo.Vector || f.name.startsWith(\"wdlogo_\")"))
+        assertTrue(pipeline.contains("BrandSpotter.mark(p.scenes, p.topic + \" \" + p.title)"))
+        assertTrue("pictures of the main topic when a scene has no search", pipeline.contains("vision != null && topicQuery.isNotBlank() -> topicQuery"))
+        assertTrue("3.13: 3-5 photo scenes; 3.27 (owner): 5-8", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("use \"photo\" for 5 to 8 scenes"))
+    }
+
+    @Test fun scriptPathAndStyleRotation() {
+        // 3.14: the proven script path always gets its own full time; a free-tier key skips the premium studio.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("Gemini.keyOnFreeTier != true) studios += GeminiStudio("))
+        assertTrue("the proven path resets its time limit", Regex("The proven path gets its own full time limit[\\s\\S]{0,120}scriptDeadline = System.currentTimeMillis\\(\\) \\+ SCRIPT_LIMIT_MS").containsMatchIn(pipeline))
+        assertTrue("style memory covers all 14 families", File("src/main/java/com/videostudio/app/data/Settings.kt").readText().contains("v.take(16)"))
+    }
+
+    @Test fun storyJudgeSplit3dAndFastScript() {
+        // 3.15: one story per video, viewer as judge, A/B verdict ending, 3D split screen, faster script step.
+        val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(prompts.contains("STORY, JUDGE AND VALUE") && prompts.contains("ONE video = ONE story") && prompts.contains("\"verdict\""))
+        assertTrue("judge format", prompts.contains("- judge: one real case with two sides"))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("verdict goes on the outro", pipeline.contains("optJSONObject(\"verdict\")"))
+        assertTrue("Gemini Flash first for the script", pipeline.contains("g.generate(prompt, settings.researchModel, json = true"))
+        assertTrue("editor only when the draft fails a check", pipeline.contains("needsEdit"))
+        assertTrue(pipeline.contains("split3d = split3d"))
+        assertEquals("3.16: the owner asked for 3D in every video", "always", settings.split3dMode)
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("fun verdictOutro(") && painter.contains("fun split3dPanel("))
+        assertTrue("10 shots in 3.15, 11 since 3.16", com.videostudio.app.render.Scene3D.SHOTS.size >= 11)
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("3D split screen"))
+    }
+
+    @Test fun fastScriptsAnd3dEveryVideo() {
+        // 3.16: the owner said scripts were still slow and no 3D appeared. Thinking levels, one editor pass, 3D on by default.
+        val studio = File("src/main/java/com/videostudio/app/ai/GeminiStudio.kt").readText()
+        assertTrue("3.18: every step thinks \"low\" (measured fastest, same quality)", studio.contains("thinking = \"low\"") && !studio.contains("thinking = \"high\""))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("fun thinkingConfig("))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("topic advice alone never costs an editor round (3.19: a missing judge poll/verdict does)",
+            Regex("val needsEdit = hard.isNotEmpty\\(\\) \\|\\| JudgeMode.advice\\(p\\).isNotEmpty\\(\\) \\|\\| \\(check.score < 80").containsMatchIn(pipeline) && !Regex("val needsEdit[^\\n]*ContentGate.advice").containsMatchIn(pipeline))
+        assertTrue("timings in the log", pipeline.contains("Script time: "))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("Section(\"3D animation\")"))
+        assertEquals("3d-word", com.videostudio.app.render.Scene3D.SHOTS[10])
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue("mid-video judge poll", painter.contains("You be the judge"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("Questions that pull comments"))
+    }
+
+    @Test fun audienceIsJudgeInEveryVideo() {
+        // 3.17: owner: "Make audience as judge". Poll + verdict guaranteed, never an invented claim.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("JudgeMode.ensure(p)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/ContentGate.kt").readText().contains("out += JudgeMode.advice(p)"))
+        val prompts = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(prompts.contains("REQUIRED in every video: make the viewer the JUDGE") && prompts.contains("like a fair trial"))
+    }
+
+    @Test fun lockedScriptSpeedAndBackgroundFinish() {
+        // 3.19: owner: the script must be as fast as possible, stay fast in every later update, and finish when the app is closed.
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("ContentGate.dropRepeats(p)") && pipeline.contains("LENGTH_TOLERANCE"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("fun scheduleResume("))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("fun BackgroundWorkCard()"))
+        assertTrue("the live speed test exists", File("src/test/java/com/videostudio/app/LiveScriptSpeedTest.kt").readText().contains("SPEED_LIMIT_S = 90"))
+        assertTrue("speed rule in the ledger", File("../FEATURES.md").readText().contains("SCRIPT SPEED IS LOCKED"))
+    }
+
+    @Test fun halfAndHalfWithRelevant3d() {
+        // 3.20, owner: exact halves (pictures and info on top, 3D below) and only 3D that matches the content and voice.
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("val SPLIT_INFO = RectF(0f, 0f, 1080f, 960f)") && painter.contains("val SPLIT_3D = RectF(0f, 960f, 1080f, 1920f)"))
+        assertTrue("the logo coin uses the official logo", painter.contains("drawLogoTile(cv, l, x, y, size, -1f)"))
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (name in listOf("logo-coin", "phone", "rocket", "clock", "padlock", "people", "trend-up", "trend-down", "skyline", "lightbulb", "scales", "3d-word")) assertTrue(name, name in shots)
+        assertEquals("no subject named: the key word in 3D, never filler", "3d-word", shots[com.videostudio.app.render.Scene3D.pick("statement", "Nobody expected this", 2, -1)])
+        assertTrue(File("../../CLAUDE.md").readText().contains("3D must match what the scene says"))
+    }
+
+    @Test fun naturalVoicesAndAi3dLibrary() {
+        // 3.21, owner: only natural human voices (never robotic), and AI/digital 3D, always different and relevant.
+        assertEquals("gemini-3.8-flash-tts", com.videostudio.app.voice.GeminiTts.MODELS.first())
+        assertTrue("natural Gemini voice on by default", settings.expressiveVoice)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("never the phone's robotic voice", !pipeline.contains("DeviceTts.speak(") && pipeline.contains("throw NoNaturalVoice("))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("KIND_VIDEO -> {"))
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("neural-net", "ai-chip", "server-racks", "cloud", "robot", "chat", "laptop-code", "signal", "blockchain", "vision-eye", "vr-headset", "battery", "search", "gears", "quantum", "data-stream")) assertTrue(n, n in shots)
+        assertTrue("3.22: the painter uses the shared plan, which picks fresh shots", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("Scene3D.planShots(") && File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("val first = pickFresh("))
+        assertTrue(File("../../CLAUDE.md").readText().contains("Only natural human voices"))
+    }
+
+    @Test fun realThreeDClipsInTheBottomHalf() {
+        // 3.22, owner: Zach D Films-style bottom half, free and best quality: real 3D-rendered clips, cinematic 3D otherwise.
+        assertTrue(settings.stageClips)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("finder.pixabayVideo(subject, f, seconds, animation = true)") && pipeline.contains("\"\$subject 3d animation\""))
+        assertTrue("checked by Gemini", pipeline.contains("fits(mid, \"\$subject (3D animation)\", scene.say)"))
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("private val stage: Map<Int, SceneMedia.Lazy>") && painter.contains("Built-in 3D with a cinematic look"))
+        assertTrue(File("../../CLAUDE.md").readText().contains("real 3D-rendered clips"))
+    }
+
+    @Test fun everyFreeLlmApiFromTheList() {
+        // 3.23, owner: all free providers from awesome-free-llm-apis as script writers (the paid Gemini key stays first).
+        val ids = com.videostudio.app.ai.BackupAi.all(com.videostudio.app.ai.BackupAi.Keys()).map { it.id }
+        for (id in listOf("llm7", "modelscope", "opencode", "gonka", "ollama", "kilo", "cohere", "agnes", "xai", "chutes", "glhf", "ovh")) assertTrue(id, id in ids)
+        assertTrue(ids.size >= 21)
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("KeyRow(\"llm7\""))
+    }
+
+    @Test fun thousandsOfDifferent3dLooksAndLatestAi() {
+        // 3.24, owner: no repeated 3D structures (every scene a new look, recent videos remembered); latest AI as examples.
+        assertTrue(com.videostudio.app.render.Scene3D.SHOTS.size >= 50)
+        assertTrue("3.24: 3,072 looks; 3.25: 2,048 styles, 98,304 looks", com.videostudio.app.render.StageLooks.STYLES >= 2048 && com.videostudio.app.render.StageLooks.TOTAL >= 98304)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("StageLooks.plan(p.scenes, ") && pipeline.contains("settings.stageHistory = stageLooks.map { it.key } + settings.stageHistory"))
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("scene3d.material = look.material"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("Latest AI only:"))
+    }
+
+    @Test fun twoThousandStylesAtTheRightMoment() {
+        // 3.25, owner: 1,000-2,000 more 3D styles, each used at the correct time.
+        assertTrue("2,048 general + AI/tech/ICT styles", com.videostudio.app.render.StageLooks.STYLES >= 5200)
+        val p = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(p.contains("stageLight(c, r, look.light, lt)") && p.contains("stageMotion(c, look.motion, lt)"))
+        assertTrue("fits the moment", File("src/main/java/com/videostudio/app/render/StageLooks.kt").readText().contains("fun mood(s: Scene, index: Int, last: Int): Mood"))
+    }
+
+    @Test fun noAnimationTwiceAndTechStyles() {
+        // 3.25, owner: never the same animation twice in a video; AI/tech/ICT styles from smart tech creators.
+        val sc = File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText()
+        assertTrue(sc.contains("never the same animation twice in one video") && sc.contains("private val FALLBACK"))
+        val looks = File("src/main/java/com/videostudio/app/render/StageLooks.kt").readText()
+        for (n in listOf("\"glitch\"", "\"x-ray\"", "\"circuit board\"", "\"code rain\"", "\"data tunnel\"", "\"HUD rings\"", "\"blueprint grid\"", "\"cyber cyan\"", "\"matrix green\"")) assertTrue(n, looks.contains(n))
+        assertTrue("research stays fast", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("at most two, from the searches you already do; no extra searching"))
+    }
+
+    @Test fun fastFlashBeforeProWhenTheMainModelFails() {
+        // 3.25, owner's choice: a briefly unavailable 3.8 Flash falls back to other Flash models, not a slow Pro (347 s seen).
+        val chain = com.videostudio.app.ai.Gemini.premiumChain(listOf("gemini-3.8-flash", "gemini-3.7-flash", "gemini-pro-latest", "gemini-3.1-pro-preview"), listOf("gemini-3.8-flash"))
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.7-flash"), chain.take(2))
+    }
+
+    @Test fun freeFirstPaidLast() {
+        // 3.26, owner: free AIs first (free Gemini keys, then every free AI raced), the paid Gemini key only as the last resort.
+        assertTrue(settings.freeFirst)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.indexOf("freeGemini(prompt, json = true, search = false)") < pipeline.indexOf(".race(prompt, isScript)") &&
+            pipeline.indexOf(".race(prompt, isScript)") < pipeline.indexOf("(last resort)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText().contains("fun race("))
+        assertTrue(File("../../CLAUDE.md").readText().contains("Free first, paid last"))
+    }
+
+    @Test fun charactersLogosForEveryToolAndMorePictures() {
+        // 3.27, owner: 3D characters doing tasks (trending), a logo for every company and tool, 15-20 pictures a video.
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("char-walking", "char-typing", "char-thinking", "char-presenting", "char-celebrating", "char-detective")) assertTrue(n, n in shots)
+        assertTrue(File("src/main/java/com/videostudio/app/ai/BrandSpotter.kt").readText().contains("fun findAll("))
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pipeline.contains("for (b in scene.brands)") && pipeline.contains("aim: 15-20"))
+        assertTrue("logos visible in the split screen", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("val cy = if (split3d) 345f else 244f"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("EVERY company, app, product and AI tool a line names must get its logo"))
+    }
+
+    @Test fun pagePostingAndAutoPost() {
+        // 3.28, owner: sign in once to Instagram, the Facebook PAGE and TikTok; uploads go to the Page; one-click like posting services.
+        assertTrue(com.videostudio.app.upload.Share.target("facebook_page")!!.packages.contains("com.facebook.pages.app"))
+        val settingsUi = File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText()
+        assertTrue(settingsUi.contains("Section(\"Connected accounts\")") && settingsUi.contains("Choose your Facebook Page"))
+        assertTrue(File("src/main/java/com/videostudio/app/upload/AutoPost.kt").readText().contains("fun facebookPages(") )
+        assertTrue("3.28 Upload directly; 3.29 automatic upload first", File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Section(\"Upload automatically (no app opens)\")"))
+        assertTrue("Android 11+ must be able to see Business Suite", File("src/main/AndroidManifest.xml").readText().contains("<package android:name=\"com.facebook.pages.app\" />"))
+    }
+
+    @Test fun automaticUploadLikeYouTube() {
+        // 3.29, owner: upload to TikTok, Instagram, the Facebook Page and YouTube automatically, without opening any app.
+        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue("automatic upload comes before the open-each-app fallback", ps.indexOf("Upload automatically (no app opens)") in 1 until ps.indexOf("Or post in each app yourself"))
+        assertTrue("setup right on the video screen", ps.contains("private fun AutoPostSetup(app: App)"))
+        assertTrue("YouTube in the same button", ps.contains("pipeline.uploadYouTube(") && com.videostudio.app.upload.AutoPost.PLATFORMS.contains("youtube"))
+    }
+
+    @Test fun shortsStudioRenameAndSignInSetup() {
+        // 3.30, owner: rename to Shorts Studio as a separate app; keep every feature; setup is sign-in only after one paste.
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("applicationId = \"com.shortsstudio.app\""))
+        assertTrue(File("src/main/res/values/strings.xml").readText().contains(">Shorts Studio<"))
+        assertTrue(File("src/main/AndroidManifest.xml").readText().contains("android:scheme=\"shortsstudio\""))
+        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue(ps.contains("Text(\"Paste\")") && ps.contains("awaitingSignIn") && ps.contains("AutoPostChoice.onlyPage("))
+    }
+}

@@ -1,0 +1,142 @@
+# Video Studio: master prompt (state at version 3.30)
+
+The full app (every feature up to 3.29) lives in this repository:
+**github.com/Josim-999/NMSD.A**, branch **`ccr-c9d677db-4z40j4`**.
+A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
+tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
+
+## Before you start a new session
+
+1. Open Claude Code on the web (claude.ai/code) with the repository **Josim-999/NMSD.A**.
+2. Keep your two signing files somewhere safe: `shortsstudio-release.jks` and `signing-info.txt`.
+   - Without them, a new APK will **not** install over the app on your phone.
+   - Never put them in the repository or post them anywhere.
+3. In the new session, paste the prompt below, then **attach `shortsstudio-release.jks`** and **type the password from
+   `signing-info.txt`** in the same message.
+
+## The master prompt (copy everything in the box)
+
+```text
+You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.30). Do not start over.
+
+REPOSITORY AND BRANCH
+- Repo: Josim-999/NMSD.A. Check out branch ccr-c9d677db-4z40j4 (git fetch origin ccr-c9d677db-4z40j4) and work on it.
+  This branch has every feature up to 3.29. If it was merged into main, continue from the newest commit that contains
+  "3.29" in android/app/build.gradle.kts (versionName).
+- Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
+  version, newest first), MASTER_PROMPT.md (this file).
+
+SIGNING (updates must install over my phone's app)
+- I attached shortsstudio-release.jks and typed its password. Save the .jks in your scratchpad (never in the repo) and
+  create android/keystore.properties (it is git-ignored) with:
+    store.file=<absolute path of the .jks>
+    store.password=<password>
+    key.alias=shortsstudio
+    key.password=<same password>
+- Every release APK's signer SHA-256 must be 191b2e8ead83101dc6b54788313702e430e111331dc5b041dfe979db5131da2e
+  (the build checks this). If I did not attach the key, stop and ask me for it before building any APK.
+
+MY STANDING RULES (never break them)
+1. Never drop a feature. Every update keeps everything in FEATURES.md and adds the new request. FeatureGuardTest must pass.
+   If a ledger item truly has to change, ask me first with clickable options.
+2. When my request is unclear, ask with clickable options; otherwise keep the old behaviour and add the new one.
+3. Facts only: no invented numbers, names or claims in scripts. The content gate must stay strict.
+4. Keep the cost the same, except paid options I chose (my paid Gemini key; Claude key if I add one).
+5. Never add accessibility, SMS or notification-listener permissions.
+6. Keep the APK light (about 14-16 MB, now 13.7 MB): no heavy SDKs, no libraries that pull a newer Kotlin runtime;
+   call AI services over plain HTTPS with OkHttp.
+7. Renders must never fail or hang: keep RenderSafetyTest and ParallelRenderTest passing, never decode media during
+   rendering, pictures capped with MediaLoad.fit, one render at a time, safe-mode retry before any error.
+8. Never put my API keys in code, the repo or the APK; they go in the app's Settings only.
+9. Do not bring up logos again unless I ask (they are verified by Gemini since 3.13).
+10. SCRIPT SPEED IS LOCKED: about 35-65 s per script on my paid Gemini key. Never add AI rounds, raise thinking levels
+    or put a slower model/studio (Pro, Claude) before gemini-3.8-flash. Before shipping changes to ai/ or Pipeline, ask
+    me for my Gemini key and run LiveScriptSpeedTest.manyTopics (LIVE_GEMINI_KEY and LIVE_TOPICS env vars; never save
+    the key in a file). It must pass: every topic < 90 s, judge poll + verdict kept, content gate passed.
+11. A started script must always finish, even if I close the app (resume job + battery exemption, since 3.19).
+12. Everything I asked for in earlier updates stays in every later update.
+13. The split screen is exact halves (pictures and info on top, 3D below), and every 3D animation must match what the
+    scene says. No irrelevant or filler 3D, ever (since 3.20).
+14. Only natural human voices (since 3.21): the Gemini voice first (gemini-3.8-flash-tts, style in speechMetadata),
+    then Microsoft Multilingual neural voices. Never the phone's robotic voice; if none answers, the video is re-made
+    later by itself. 3D library has 38 shots incl. 16 AI/digital ones; each scene gets a relevant shot not used yet.
+15. Bottom half in Zach D Films style (since 3.22, free): a real 3D-rendered animation clip per scene (Pixabay
+    animation category, then Pexels, with my free keys), checked by Gemini; otherwise the built-in 3D with a cinematic
+    look (bokeh, contact shadow, slow dolly-in, vignette). Exact shots (logo coin, judge scales, chart, numbers) stay built-in.
+16. Backup script writers (since 3.23): all 21 free OpenAI-compatible providers from the awesome-free-llm-apis list
+    (BackupAi.all), strongest writers first; my paid Gemini key always writes first. Keep adding new free providers there.
+17. 3D never repeats (since 3.24): 50 subjects, each shown with a new look per scene (StageLooks: 8 materials x 8 camera
+    moves x 8 stages x 6 entrances), no shared look element between neighbouring scenes, 240-look history across videos.
+18. When a script names an AI model or product as an example, it must be the newest one (since 3.24).
+19. 2,048 named 3D styles (since 3.25: material x stage x 8 lighting moods x 4 motions), each scene picking from the
+    styles that fit its moment (StageLooks.mood: hook, numbers, good news, bad news, tech, people, judge, ending).
+20. Never the same animation twice in one video (Scene3D.planShots). AI/tech/ICT styles (glitch, x-ray, circuit board,
+    code rain, data tunnel, HUD rings, blueprint, cyber/matrix light): 5,200 named styles. Latest-AI research must stay
+    inside the normal searches (an all-companies lookup broke the speed lock in testing).
+21. FREE FIRST, PAID LAST (since 3.26, remember always): free Gemini keys (no-billing projects) first, then all 26 free
+    AI providers raced three at a time, my paid Gemini key only as the last resort; scripts must never stop and keep
+    the same quality checks. Keyless free AIs no longer exist (tested Dec 2026): free means free keys.
+22. Since 3.27: 15-20 relevant pictures a video; a logo for EVERY company and tool named (none skipped); 3D characters
+    doing tasks (12 actions) mixed into the 3D, with trending and different animations every time.
+23. Social posting (since 3.28): no-key "Connected accounts" (Facebook posts go to my PAGE via Meta Business Suite) and
+    optional auto-post through Upload-Post (one key, one-click sign-in per network, Facebook Page picked in the app).
+    Platforms do not allow uploads without a registered app; never ask me for social passwords.
+24. Automatic upload is the main path (since 3.29): one button uploads to YouTube, Instagram, the Facebook Page and
+    TikTok with no app opening (YouTube direct upload + Upload-Post); opening each app is only the fallback.
+25. Since 3.30 the app is named Shorts Studio and is its own app (applicationId com.shortsstudio.app, signing key
+    shortsstudio-release.jks, alias shortsstudio). Auto-post setup: Paste key once, Connect accounts, the check runs by
+    itself on return, a single Facebook Page is picked automatically.
+
+AFTER EVERY CHANGE (the routine)
+- Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.29 -> 3.30).
+- Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
+  (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
+- Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
+- For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
+- Commit, push to the branch, and send me the APK as a file (ShortsStudio-X.Y.apk). Tell me honestly what was not tested live.
+
+WHAT THE APP IS (3.29)
+Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
+- Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
+  pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s
+  on gemini-3.8-flash, whole script 35-64 s; repeats fixed instantly; Pro and Claude are backups only. A resume job
+  finishes a script if the app is closed. Settings models: researchModel gemini-3.8-flash, scriptModel
+  gemini-3.1-flash-lite. Optional ClaudeStudio (own Anthropic key, only after Gemini). Then the proven path (Gemini research + free AI
+  chain in BackupAi), then a built-in draft that is never made into a video. Prompts.kt rules:
+  - one video = one story
+  - a hook with the shock in the first 5 words
+  - re-hook questions about every 12 s
+  - the viewer as JUDGE: a fair trial (evidence for A, then B), a mid-video A/B poll, an A/B verdict ending; JudgeMode
+    guarantees both from the script's own question
+  - one concrete takeaway
+  - a loop ending
+  Checks: ScriptCheck score; ContentGate hard rules (topic, complete on-screen text of 9 words or fewer, no repeats,
+  only sourced numbers, no bio sentences) plus self-repair before render.
+- Visuals (render/): ScenePainter draws every frame on Canvas:
+  - 14 style families (Look, 224 looks, least-recently-used rotation over 16)
+  - about 115 motion techniques (MotionPlan)
+  - 3D split screen in every video by default, exact halves since 3.20: top half (0-960 px) the scene at full size and
+    full width (pictures, text, motion graphics), bottom half (960-1920) a 3D stage, captions on the seam. The 3D comes
+    ONLY from what the scene says (Scene3D.pick, 22 shots): the brand's official logo on a 3D coin, the stat's number in
+    3D, the chart's real values, money -> coins, phone/apps -> phone, users/people -> crowd, growth -> trend up,
+    decline -> trend down, time -> clock, security/ban -> padlock, company/city -> skyline, idea -> light bulb,
+    space/launch -> rocket, world -> globe, AI/data -> network, the judge poll and verdict -> scales of justice; anything
+    else -> the scene's own key word in 3D. Never a random filler shape. The choice is on the New video screen and in Settings
+  - A/B judge cards
+  - backdrops, verified logos, 5-10 checked pictures and clips (MediaFinder + VisionCheck)
+- Rendering: GPU on Android 10+, else parallel CPU painters (up to 4), else one thread. Audio is encoded in parallel.
+  Online gathering takes at most 75 s, then everything works offline. RenderGate limits; safe-mode retry.
+- Voice (voice/): Gemini TTS / Edge TTS / device TTS. Captions, sound effects, music mix.
+- Posting (upload/): YouTube upload with US time-zone scheduling, Post everywhere via phone apps.
+- Background work (work/): Pipeline, jobs, keep-alive service, auto make (one tap from topic to video).
+
+NOW CONTINUE WITH MY NEXT REQUEST:
+<write your new request here>
+```
+
+## If the repository is ever lost
+
+Download a ZIP of the branch from GitHub now and then (Code → Download ZIP on branch `ccr-c9d677db-4z40j4`) and keep it
+next to your signing files. With the ZIP and the signing key, any new session can continue: upload the ZIP to a new
+repository and use the same prompt.

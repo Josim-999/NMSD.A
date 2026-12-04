@@ -1,0 +1,350 @@
+package com.videostudio.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** Everything the user sets up once. Stored only on this phone, in the app's private storage. */
+class Settings(context: Context) {
+    private val p: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private fun str(key: String, def: String = ""): String = p.getString(key, def) ?: def
+    private fun put(key: String, value: String) = p.edit().putString(key, value).apply()
+
+    var geminiKey: String
+        get() = str("gemini_key")
+        set(v) { if (v.trim() != str("gemini_key")) { com.videostudio.app.ai.Gemini.forgetQuotas(); com.videostudio.app.ai.Gemini.keyOnFreeTier = null }; put("gemini_key", v.trim()) }
+
+    /**
+     * 3.26: free Gemini keys (projects WITHOUT billing in AI Studio: same models, Google Search included, free daily
+     * quota), one per line or comma. Used before every other AI; the paid key is only the last resort.
+     */
+    val geminiFreeKeys: List<String>
+        get() = str("gemini_free_keys").split(',', '\n', ' ').map { it.trim() }.filter { it.length > 20 && it != geminiKey }.distinct()
+    var geminiFreeKeysText: String
+        get() = str("gemini_free_keys")
+        set(v) = put("gemini_free_keys", v.trim())
+    /** 3.26 (owner's rule): free AIs first, the paid Gemini key only when every free one has failed. */
+    var freeFirst: Boolean
+        get() = p.getBoolean("free_first", true)
+        set(v) = p.edit().putBoolean("free_first", v).apply()
+
+    var scriptModel: String
+        get() = str("script_model", "gemini-3.1-flash-lite")
+        set(v) = put("script_model", v.trim())
+
+    var researchModel: String
+        get() = str("research_model", "gemini-3.8-flash")
+        set(v) = put("research_model", v.trim())
+
+    var pexelsKey: String
+        get() = str("pexels_key")
+        set(v) = put("pexels_key", v.trim())
+
+    // ---- Direct YouTube upload (advanced: your own Google Cloud OAuth client) ----
+
+    var youtubeClientId: String
+        get() = str("yt_client_id")
+        set(v) = put("yt_client_id", v.trim())
+
+    var youtubeClientSecret: String
+        get() = str("yt_client_secret")
+        set(v) = put("yt_client_secret", v.trim())
+
+    var youtubeRefreshToken: String
+        get() = str("yt_refresh")
+        set(v) = put("yt_refresh", v)
+
+    var youtubeAccessToken: String
+        get() = str("yt_access")
+        set(v) = put("yt_access", v)
+
+    var youtubeAccessExpires: Long
+        get() = p.getLong("yt_access_exp", 0L)
+        set(v) = p.edit().putLong("yt_access_exp", v).apply()
+
+    var youtubeChannelName: String
+        get() = str("yt_channel")
+        set(v) = put("yt_channel", v)
+
+    fun signOutYouTube() {
+        p.edit().remove("yt_refresh").remove("yt_access").remove("yt_access_exp").remove("yt_channel").apply()
+    }
+
+    /** Apps "Post to all" opens, in order. Empty means the main four that are installed. */
+    /** 3.28 connected accounts (no keys): the Page and accounts the owner picked, and which ones are signed in. */
+    var fbPageName: String get() = str("fb_page_name"); set(v) = put("fb_page_name", v.trim())
+    var igAccountName: String get() = str("ig_account_name"); set(v) = put("ig_account_name", v.trim())
+    var tiktokName: String get() = str("tiktok_name"); set(v) = put("tiktok_name", v.trim())
+    /** Instagram is posted from the Facebook Page in Meta Business Suite (business account), not separately. */
+    var igViaPage: Boolean get() = p.getBoolean("ig_via_page", false); set(v) = p.edit().putBoolean("ig_via_page", v).apply()
+    var connectedAccounts: Set<String>
+        get() = str("connected_accounts").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        set(v) = put("connected_accounts", v.joinToString(","))
+
+    /** 3.28 auto-post (Upload-Post: one key, one-click sign-in per network, no developer account). */
+    var autoPostKey: String get() = str("autopost_key"); set(v) = put("autopost_key", v.trim())
+    var autoPostProfile: String get() = str("autopost_profile", "videostudio"); set(v) = put("autopost_profile", v.trim().ifBlank { "videostudio" })
+    var autoPostPageId: String get() = str("autopost_page_id"); set(v) = put("autopost_page_id", v.trim())
+    var autoPostPageName: String get() = str("autopost_page_name"); set(v) = put("autopost_page_name", v.trim())
+    var autoPostPlatforms: List<String>
+        get() = str("autopost_platforms", "youtube,instagram,facebook,tiktok").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("autopost_platforms", v.joinToString(","))
+
+    fun lastAutoPost(projectId: String) = str("autopost_last_$projectId")
+    fun setLastAutoPost(projectId: String, text: String) = put("autopost_last_$projectId", text)
+
+    var postTargets: List<String>
+        get() = str("post_targets").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("post_targets", v.joinToString(","))
+
+    // ---- Voice, look and publishing defaults ----
+
+    var voice: String
+        get() = str("voice", "en-US-AndrewNeural")
+        set(v) = put("voice", v)
+
+    var voiceRate: String
+        get() = str("voice_rate", "+0%")
+        set(v) = put("voice_rate", v)
+
+    var language: String
+        get() = str("language", "English")
+        set(v) = put("language", v)
+
+    var seriesName: String
+        get() = str("series_name")
+        set(v) = put("series_name", v)
+
+    var seriesPromise: String
+        get() = str("series_promise", "One surprising idea, explained in under a minute.")
+        set(v) = put("series_promise", v)
+
+    var palette: String
+        get() = str("palette", "auto")
+        set(v) = put("palette", v)
+
+    var quality: String
+        get() = str("quality", "1080")
+        set(v) = put("quality", v)
+
+    /** 60 frames a second: smoother motion graphics, about twice the render time. */
+    var smooth60: Boolean
+        get() = p.getBoolean("fps60", false)
+        set(v) = p.edit().putBoolean("fps60", v).apply()
+
+    /** Soft background music made on the phone, ducked under the voice. */
+    var music: Boolean
+        get() = p.getBoolean("music", true)
+        set(v) = p.edit().putBoolean("music", v).apply()
+
+    /** Whoosh on scene changes. */
+    var soundEffects: Boolean
+        get() = p.getBoolean("sfx", true)
+        set(v) = p.edit().putBoolean("sfx", v).apply()
+
+    /** Style of the previous video, so the next one looks different. */
+    var lastStyle: Int
+        get() = p.getInt("last_style", -1)
+        set(v) = p.edit().putInt("last_style", v).apply()
+
+    var defaultHashtags: String
+        get() = str("hashtags", "ai shorts learnai tech")
+        set(v) = put("hashtags", v)
+
+    var aiLabel: Boolean
+        get() = p.getBoolean("ai_label", true)
+        set(v) = p.edit().putBoolean("ai_label", v).apply()
+
+    var aiLabelText: String
+        get() = str("ai_label_text", "Made with AI tools (script and voice). Facts are sourced below.")
+        set(v) = put("ai_label_text", v)
+
+    var defaultVisibility: String
+        get() = str("visibility", "private")
+        set(v) = put("visibility", v)
+
+    /** Try every free model on the key (Gemini Flash, then Gemma) when the usual ones run out. */
+    var autoSwitchModels: Boolean
+        get() = p.getBoolean("auto_switch_models", true)
+        set(v) = p.edit().putBoolean("auto_switch_models", v).apply()
+
+    /** Free Pixabay key (optional): HD photos and vertical stock video. */
+    var pixabayKey: String
+        get() = str("pixabay_key", "")
+        set(v) = put("pixabay_key", v.trim())
+
+    /** Time zone of the audience for scheduled posts (IANA id). */
+    var scheduleZone: String
+        get() = str("schedule_zone", "America/New_York")
+        set(v) = put("schedule_zone", v)
+
+    /** Last chosen posting time, minutes after midnight in [scheduleZone]. */
+    var scheduleMinutes: Int
+        get() = p.getInt("schedule_minutes", 19 * 60)
+        set(v) = p.edit().putInt("schedule_minutes", v).apply()
+
+    // Backup AI for scripts when Gemini's free quota is used up (all optional, all free).
+    var groqKey: String
+        get() = str("groq_key", "")
+        set(v) = put("groq_key", v.trim())
+    var openRouterKey: String
+        get() = str("openrouter_key", "")
+        set(v) = put("openrouter_key", v.trim())
+    var mistralKey: String
+        get() = str("mistral_key", "")
+        set(v) = put("mistral_key", v.trim())
+    var nvidiaKey: String
+        get() = str("nvidia_key", "")
+        set(v) = put("nvidia_key", v.trim())
+    /** A keyless public AI as the very last resort. */
+    var keylessBackup: Boolean
+        get() = p.getBoolean("keyless_backup", true)
+        set(v) = p.edit().putBoolean("keyless_backup", v).apply()
+
+    var zaiKey: String
+        get() = str("zai_key", "")
+        set(v) = put("zai_key", v.trim())
+    var alibabaKey: String
+        get() = str("alibaba_key", "")
+        set(v) = put("alibaba_key", v.trim())
+    var siliconFlowKey: String
+        get() = str("siliconflow_key", "")
+        set(v) = put("siliconflow_key", v.trim())
+    var cloudflareAccount: String
+        get() = str("cloudflare_account", "")
+        set(v) = put("cloudflare_account", v.trim())
+    var cloudflareToken: String
+        get() = str("cloudflare_token", "")
+        set(v) = put("cloudflare_token", v.trim())
+    var pollinationsKey: String
+        get() = str("pollinations_key", "")
+        set(v) = put("pollinations_key", v.trim())
+    // 3.23: more free script writers (awesome-free-llm-apis list).
+    var llm7Key: String get() = str("llm7_key", ""); set(v) = put("llm7_key", v.trim())
+    var modelScopeKey: String get() = str("modelscope_key", ""); set(v) = put("modelscope_key", v.trim())
+    var openCodeKey: String get() = str("opencode_key", ""); set(v) = put("opencode_key", v.trim())
+    var kiloKey: String get() = str("kilo_key", ""); set(v) = put("kilo_key", v.trim())
+    var gonkaKey: String get() = str("gonka_key", ""); set(v) = put("gonka_key", v.trim())
+    var ollamaKey: String get() = str("ollama_key", ""); set(v) = put("ollama_key", v.trim())
+    var cohereKey: String get() = str("cohere_key", ""); set(v) = put("cohere_key", v.trim())
+    var agnesKey: String get() = str("agnes_key", ""); set(v) = put("agnes_key", v.trim())
+    var chutesKey: String get() = str("chutes_key", ""); set(v) = put("chutes_key", v.trim())
+    var glhfKey: String get() = str("glhf_key", ""); set(v) = put("glhf_key", v.trim())
+    var xaiKey: String get() = str("xai_key", ""); set(v) = put("xai_key", v.trim())
+    var ovhKey: String get() = str("ovh_key", ""); set(v) = put("ovh_key", v.trim())
+    var cerebrasKey: String get() = str("cerebras_key", ""); set(v) = put("cerebras_key", v.trim())
+    var sambanovaKey: String get() = str("sambanova_key", ""); set(v) = put("sambanova_key", v.trim())
+    var huggingfaceKey: String get() = str("huggingface_key", ""); set(v) = put("huggingface_key", v.trim())
+    var githubModelsKey: String get() = str("github_models_key", ""); set(v) = put("github_models_key", v.trim())
+    var scalewayKey: String get() = str("scaleway_key", ""); set(v) = put("scaleway_key", v.trim())
+
+    fun aiKeys() = com.videostudio.app.ai.BackupAi.Keys(
+        zai = zaiKey, nvidia = nvidiaKey, groq = groqKey, alibaba = alibabaKey, mistral = mistralKey,
+        openRouter = openRouterKey, siliconFlow = siliconFlowKey, cloudflareAccount = cloudflareAccount,
+        cloudflareToken = cloudflareToken, pollinations = pollinationsKey, keyless = keylessBackup,
+        llm7 = llm7Key, modelScope = modelScopeKey, openCode = openCodeKey, kilo = kiloKey, gonka = gonkaKey, ollama = ollamaKey,
+        cohere = cohereKey, agnes = agnesKey, chutes = chutesKey, glhf = glhfKey, xai = xaiKey, ovh = ovhKey,
+        cerebras = cerebrasKey, sambanova = sambanovaKey, huggingface = huggingfaceKey, github = githubModelsKey, scaleway = scalewayKey,
+    )
+
+    /** "mix" (all looks), "glass" (liquid glass only) or "classic" (dark looks only). */
+    var lookMode: String
+        get() = str("look_mode", "mix")
+        set(v) = put("look_mode", v)
+
+    /** Graphics animate at 12 fps (handmade documentary feel); the Paper look always does. */
+    /** 3.22: real, free 3D-rendered animation clips in the bottom half (Pixabay/Pexels with free keys), checked by Gemini. */
+    var stageClips: Boolean
+        get() = p.getBoolean("stage_clips", true)
+        set(v) = p.edit().putBoolean("stage_clips", v).apply()
+
+    var stutter12: Boolean
+        get() = p.getBoolean("stutter12", false)
+        set(v) = p.edit().putBoolean("stutter12", v).apply()
+
+    /** Expressive Gemini voice (falls back to the Microsoft voice). */
+    var expressiveVoice: Boolean
+        get() {
+            // 3.21: the owner wants only natural human voices, so the natural Gemini voice is on for everyone once.
+            if (!p.getBoolean("natural_voice_v321", false)) p.edit().putBoolean("expressive_voice", true).putBoolean("natural_voice_v321", true).apply()
+            return p.getBoolean("expressive_voice", true)
+        }
+        set(v) = p.edit().putBoolean("expressive_voice", v).apply()
+
+    var expressiveVoiceName: String
+        get() = str("expressive_voice_name", "Puck")
+        set(v) = put("expressive_voice_name", v)
+
+    /** The looks of the last videos, newest first (so no look repeats soon). */
+    var styleHistory: List<Int>
+        get() = str("style_history", "").split(',').mapNotNull { it.trim().toIntOrNull() }
+        set(v) = put("style_history", v.take(16).joinToString(","))
+
+    /** 3.24: the 3D looks (material, camera, stage, entrance) of the last videos, newest first; never repeated soon. */
+    var stageHistory: List<String>
+        get() = str("stage_history", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("stage_history", v.take(240).joinToString(","))
+
+    /** The colour palettes of the last videos, newest first. */
+    var paletteHistory: List<String>
+        get() = str("palette_history", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("palette_history", v.take(8).joinToString(","))
+
+    /** The motion plans (motif:caption) of the last videos, newest first. */
+    var motionHistory: List<String>
+        get() = str("motion_history", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        set(v) = put("motion_history", v.take(10).joinToString(","))
+
+    /** Premium script studio: the user's own Anthropic key (paid per use). */
+    var anthropicKey: String
+        get() = str("anthropic_key", "")
+        set(v) = put("anthropic_key", v.trim())
+
+    /** Use the premium studio (research, writer, editor) when a key is set. */
+    var premiumScript: Boolean
+        get() = str("premium_script", "true") == "true"
+        set(v) = put("premium_script", v.toString())
+
+    var premiumModel: String
+        get() = str("premium_model", com.videostudio.app.ai.ClaudeStudio.DEFAULT_MODEL)
+        set(v) = put("premium_model", v)
+
+    /** Talking scenes get a matching picture or clip behind the words. */
+    var backdrops: Boolean
+        get() = str("backdrops", "true") == "true"
+        set(v) = put("backdrops", v.toString())
+
+    /** Render on the graphics chip (Android 10+); falls back to the CPU by itself. */
+    var gpuRender: Boolean
+        get() = str("gpu_render", "true") == "true"
+        set(v) = put("gpu_render", v.toString())
+
+    /** New videos go straight from the script to the finished video. */
+    var autoMake: Boolean
+        get() = str("auto_make", "true") == "true"
+        set(v) = put("auto_make", v.toString())
+
+    /** Set while a GPU render runs; still set at the next render means the app was killed by it. */
+    var gpuAttempt: Boolean
+        get() = str("gpu_attempt", "false") == "true"
+        set(v) = put("gpu_attempt", v.toString())
+
+    /** Gemini premium studio (Pro models on the Gemini key) writes the scripts. */
+    var geminiPremium: Boolean
+        get() = str("gemini_premium", "true") == "true"
+        set(v) = put("gemini_premium", v.toString())
+
+    /** Gemini looks at every picture and clip before it is used. */
+    var checkPictures: Boolean
+        get() = str("check_pictures", "true") == "true"
+        set(v) = put("check_pictures", v.toString())
+
+    /** 3D split screen: "mix" (every other video), "always" or "off". */
+    var split3dMode: String
+        get() {
+            // 3.16: the owner wants 3D in every video; the old "every other video" default moves to "always" once.
+            if (str("split3d_v316").isEmpty()) { if (str("split3d_mode") == "mix") put("split3d_mode", "always"); put("split3d_v316", "1") }
+            return str("split3d_mode", "always")
+        }
+        set(v) = put("split3d_mode", v)
+}
