@@ -5,8 +5,13 @@ import com.videostudio.app.upload.AutoPost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** 3.30: helpers behind the sign-in-only auto-post setup. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class V330Test {
     @Test fun singlePageIsChosenAutomatically() {
         val one = listOf(AutoPost.Page("111", "My Page"))

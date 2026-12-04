@@ -29,7 +29,8 @@ class ScreensTest {
         rule.onNodeWithText("Make your first Short").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Posting").assertIsDisplayed()
-        rule.onNodeWithText("Advanced: YouTube direct upload (optional)").performScrollTo().assertIsDisplayed()
+        // 3.32: the YouTube key screen is gone; the sign-in-only panel is there instead.
+        rule.onNodeWithText("Sign in to your accounts (automatic upload)").performScrollTo().assertIsDisplayed()
     }
 
     @Test
