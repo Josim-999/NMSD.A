@@ -1,4 +1,4 @@
-# Video Studio: master prompt (state at version 3.30)
+# Video Studio: master prompt (state at version 3.31)
 
 The full app (every feature up to 3.29) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-c9d677db-4z40j4`**.
@@ -17,7 +17,7 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.30). Do not start over.
+You are continuing my Android app "Shorts Studio" (formerly Video Studio) exactly from where it stopped (version 3.31). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-c9d677db-4z40j4 (git fetch origin ccr-c9d677db-4z40j4) and work on it.
@@ -86,6 +86,8 @@ MY STANDING RULES (never break them)
 25. Since 3.30 the app is named Shorts Studio and is its own app (applicationId com.shortsstudio.app, signing key
     shortsstudio-release.jks, alias shortsstudio). Auto-post setup: Paste key once, Connect accounts, the check runs by
     itself on return, a single Facebook Page is picked automatically.
+26. Since 3.31: one "Connect my accounts" button; the copied Upload-Post key is taken from the clipboard by itself on
+    return, checked, saved, and the sign-in page opens next; a row per network shows ✓ or Sign in.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the

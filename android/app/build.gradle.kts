@@ -66,7 +66,7 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.30"
+        versionName = "3.31"
     }
 
     signingConfigs {

@@ -238,6 +238,13 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.31: connect without hassle
+
+- **One button: Connect my accounts.** Upload-Post opens; sign up (Google sign-in works) and copy your API key.
+- **No pasting:** when you come back, Shorts Studio takes the copied key by itself, checks it, saves it and opens the one-click sign-in page for Instagram, Facebook, TikTok and YouTube.
+- **After that:** a row per network shows ✓ when connected, or a **Sign in** button when not.
+- Upload-Post's free plan (Dec 2026): 10 uploads a month; TikTok needs a paid plan. Every posting service needs one account key; Upload-Post is the cheapest one.
+
 ## 3.30: renamed to Shorts Studio, sign-in-only setup
 
 - **New name: Shorts Studio.** It installs as its own app (`com.shortsstudio.app`) next to Video Studio, with its own signing key. Every feature up to 3.29 is kept.

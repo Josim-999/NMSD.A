@@ -866,6 +866,9 @@ private fun AutoPostSetup(app: App) {
     var pageId by remember { mutableStateOf(s.autoPostPageId) }
     // 3.30: after "Connect accounts" the check runs by itself when the owner comes back from the sign-in page.
     var awaitingSignIn by remember { mutableStateOf(false) }
+    // 3.31: after "Get my key" the app picks the copied key up by itself when the owner comes back (no Paste tap).
+    var awaitingKey by remember { mutableStateOf(false) }
+    var connectedNow by remember { mutableStateOf<Set<String>>(emptySet()) }
     fun check() {
         status = "Checking…"
         scope.launch {
@@ -875,6 +878,7 @@ private fun AutoPostSetup(app: App) {
             } }
             r.onSuccess { (c, pg) ->
                 pages = pg
+                connectedNow = c
                 // Only one Page: choose it without asking.
                 AutoPostChoice.onlyPage(pg, pageId)?.let { only -> pageId = only.id; s.autoPostPageId = only.id; s.autoPostPageName = only.name }
                 status = if (c.isEmpty()) "No account connected yet. Tap Connect accounts and sign in." else "Connected: " + c.joinToString { com.videostudio.app.upload.AutoPost.name(it) } +
@@ -882,33 +886,57 @@ private fun AutoPostSetup(app: App) {
             }.onFailure { status = it.message ?: "Could not check." }
         }
     }
+    fun openConnect() {
+        status = "Opening the sign-in page…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.upload.AutoPost(key).connectUrl(s.autoPostProfile) } }
+            r.onSuccess { awaitingSignIn = true; open(it); status = "Sign in to YouTube, Instagram, Facebook and TikTok there, then come back: the app checks by itself." }.onFailure { status = it.message ?: "Could not open the sign-in page." }
+        }
+    }
+    /** Reads a copied key from the clipboard, checks it with Upload-Post, saves it and goes straight on to sign-in. */
+    fun takeKeyFromClipboard(auto: Boolean) {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val pasted = AutoPostChoice.cleanKey(runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString() }.getOrNull())
+        if (pasted == null) { status = if (auto) "No key copied yet. On Upload-Post open API Keys, copy your key, then come back." else "Copy your API key on Upload-Post first, then tap Paste."; return }
+        status = "Checking your key…"
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.upload.AutoPost(pasted).connected(s.autoPostProfile) } }
+            ok.onSuccess { c ->
+                key = pasted; s.autoPostKey = pasted; connectedNow = c
+                if (AutoPostChoice.needsSignIn(c, s.autoPostPlatforms)) openConnect() else { status = "Key saved. Everything is connected."; check() }
+            }.onFailure { status = "That key did not work (${it.message?.take(120)}). Copy it again from API Keys." }
+        }
+    }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && awaitingSignIn && key.isNotBlank()) { awaitingSignIn = false; check() }
+            // Android lets an app read the clipboard only once its window has focus: wait a moment after resuming.
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && awaitingKey) { awaitingKey = false; scope.launch { kotlinx.coroutines.delay(700); takeKeyFromClipboard(auto = true) } }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    if (key.isBlank()) Hint("TikTok, Instagram and Facebook only allow automatic uploads through an approved app, so this uses Upload-Post (like Buffer or Metricool): no developer account, one free key. One-time setup, about 2 minutes:\n1. Make a free Upload-Post account and copy your API key.\n2. Tap Paste.\n3. Tap Connect accounts and sign in to each network with one click (YouTube, Instagram, Facebook, TikTok).\n4. Come back: the app checks by itself and picks your Facebook Page (or lets you choose one).")
-    TextButton(onClick = { open(com.videostudio.app.upload.AutoPost.SIGNUP) }) { Text("1. Make a free Upload-Post account") }
+    if (key.isBlank()) {
+        Hint("Instagram, Facebook, TikTok and YouTube only allow automatic uploads through an approved posting app, so Shorts Studio uses Upload-Post (like Buffer). One-time, about a minute:\n1. Tap Connect my accounts: Upload-Post opens. Sign up (Google sign-in works), open API Keys and copy your key.\n2. Come back: Shorts Studio takes the key by itself and opens the sign-in page.\n3. Sign in to each network with one click, come back, done.\nUpload-Post's free plan: 10 uploads a month, TikTok on paid plans.")
+        Button(onClick = { awaitingKey = true; status = "Copy your API key on Upload-Post, then come back to Shorts Studio."; open(com.videostudio.app.upload.AutoPost.SIGNUP) }, modifier = Modifier.fillMaxWidth()) { Text("Connect my accounts") }
+    } else {
+        // One row per network: connected marks, and one tap to (re)connect.
+        for (pl in com.videostudio.app.upload.AutoPost.PLATFORMS) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            val on = AutoPostChoice.isConnected(pl, connectedNow)
+            Text((if (on) "✓ " else "○ ") + com.videostudio.app.upload.AutoPost.name(pl), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (!on) TextButton(onClick = { openConnect() }) { Text("Sign in") }
+        }
+        LaunchedEffect(key) { if (connectedNow.isEmpty()) check() }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value = key, onValueChange = { key = it.trim(); s.autoPostKey = key }, label = { Text("2. Upload-Post API key") }, singleLine = true, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = {
-            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val pasted = AutoPostChoice.cleanKey(cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString())
-            if (pasted == null) status = "Copy your API key on Upload-Post first, then tap Paste." else { key = pasted; s.autoPostKey = pasted; status = "Key pasted. Now tap Connect accounts." }
-        }) { Text("Paste") }
+        OutlinedTextField(value = key, onValueChange = { key = it.trim(); s.autoPostKey = key }, label = { Text("Upload-Post API key (filled in by itself)") }, singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { takeKeyFromClipboard(auto = false) }) { Text("Paste") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = key.isNotBlank(), onClick = {
-            status = "Opening the sign-in page…"
-            scope.launch {
-                val r = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.upload.AutoPost(key).connectUrl(s.autoPostProfile) } }
-                r.onSuccess { awaitingSignIn = true; open(it); status = "Sign in to YouTube, Instagram, Facebook and TikTok there, then come back: the app checks by itself." }.onFailure { status = it.message ?: "Could not open the sign-in page." }
-            }
-        }) { Text("3. Connect accounts") }
-        TextButton(enabled = key.isNotBlank(), onClick = { check() }) { Text("4. Check") }
+        OutlinedButton(enabled = key.isNotBlank(), onClick = { openConnect() }) { Text("Connect accounts") }
+        TextButton(enabled = key.isNotBlank(), onClick = { check() }) { Text("Check") }
+        TextButton(onClick = { awaitingKey = true; open(com.videostudio.app.upload.AutoPost.SIGNUP) }) { Text("Get my key") }
     }
     if (status.isNotBlank()) Hint(status)
     if (s.autoPostPageName.isNotBlank()) Hint("Facebook Page: ${s.autoPostPageName}")
@@ -930,6 +958,13 @@ internal object AutoPostChoice {
     /** The only Facebook Page, when there is exactly one and none is chosen yet. */
     fun onlyPage(pages: List<com.videostudio.app.upload.AutoPost.Page>, chosen: String): com.videostudio.app.upload.AutoPost.Page? =
         pages.singleOrNull()?.takeIf { chosen.isBlank() || pages.none { p -> p.id == chosen } }
+
+    /** Upload-Post names Instagram/Facebook/TikTok/YouTube the same way the app does; "facebook" also covers a Page. */
+    fun isConnected(platform: String, connected: Set<String>): Boolean = connected.any { it.equals(platform, true) }
+
+    /** True when a chosen network is not connected yet, so the sign-in page should open. */
+    fun needsSignIn(connected: Set<String>, chosen: List<String>): Boolean =
+        (chosen.ifEmpty { com.videostudio.app.upload.AutoPost.PLATFORMS }).filter { it != "youtube" }.any { !isConnected(it, connected) }
 
     /** A pasted Upload-Post key without spaces, quotes or a leading "Apikey "; null when the clipboard has nothing usable. */
     fun cleanKey(raw: String?): String? {

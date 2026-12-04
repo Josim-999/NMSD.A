@@ -24,4 +24,10 @@ class V330Test {
         assertNull(AutoPostChoice.cleanKey("short"))
         assertNull(AutoPostChoice.cleanKey("https://app.upload-post.com/settings"))
     }
+
+    @Test fun signInOpensOnlyWhenSomethingIsMissing() {
+        assertEquals(true, AutoPostChoice.needsSignIn(setOf("instagram"), listOf("instagram", "facebook")))
+        assertEquals(false, AutoPostChoice.needsSignIn(setOf("instagram", "facebook", "tiktok"), emptyList())) // YouTube may use the direct upload
+        assertEquals(true, AutoPostChoice.isConnected("tiktok", setOf("TikTok")))
+    }
 }

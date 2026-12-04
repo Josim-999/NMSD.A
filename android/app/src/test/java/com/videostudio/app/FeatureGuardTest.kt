@@ -405,4 +405,11 @@ class FeatureGuardTest {
         val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
         assertTrue(ps.contains("Text(\"Paste\")") && ps.contains("awaitingSignIn") && ps.contains("AutoPostChoice.onlyPage("))
     }
+
+    @Test fun hassleFreeConnect() {
+        // 3.31, owner: easy connection without hassle: one button, key taken from the clipboard by itself, sign-in opens next.
+        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue(ps.contains("Text(\"Connect my accounts\")") && ps.contains("awaitingKey") && ps.contains("takeKeyFromClipboard(auto = true)"))
+        assertTrue("one row per network with Sign in", ps.contains("AutoPostChoice.isConnected(pl, connectedNow)"))
+    }
 }
