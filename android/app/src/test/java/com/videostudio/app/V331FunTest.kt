@@ -113,8 +113,9 @@ class V331FunTest {
             val c = Canvas(bmp); c.scale(0.5f, 0.5f)
             painter.draw(c, at)
             File(out, "fun_$k.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            // The 3D stage (bottom half) is not blank: the characters and the room are drawn.
-            val colours = (480 until 960 step 12).map { bmp.getPixel(270, it) }.toSet() + (480 until 960 step 12).map { bmp.getPixel(150, it) }.toSet()
+            // The bottom half is not blank: the characters and the place are drawn.
+            // 3.32: the whole frame is the 2D cartoon; sample several columns (a close-up can fill one with a shirt).
+            val colours = listOf(110, 200, 270, 340, 430).flatMap { x -> (480 until 960 step 12).map { bmp.getPixel(x, it) } }.toSet()
             assertTrue("frame $k bottom looks blank", colours.size > 6)
         }
         painter.release()

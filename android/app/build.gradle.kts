@@ -86,7 +86,7 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.31"
+        versionName = "3.32"
     }
 
     // Two apps from one code base: Video Studio (unchanged identity) and Fun Video Studio (3.31).
@@ -104,7 +104,7 @@ android {
         create("fun") {
             dimension = "app"
             applicationId = "com.funvideostudio.app"
-            versionName = "1.0"
+            versionName = "1.1"
             resValue("string", "app_name", "Fun Video Studio")
             buildConfigField("boolean", "FUN", "true")
             buildConfigField("String", "APP_NAME", "\"Fun Video Studio\"")

@@ -70,7 +70,9 @@ class ScenePainter(
     private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
-    private val captionY = if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
+    private val captionY = if (skit != null) FUN_CAPTION_Y else if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
+    /** 3.32: a funny skit is one full-screen 2D cartoon scene (no picture half, no 3D half). */
+    private val toon: Toon2D? = skit?.let { Toon2D(scenes, timeline, it.cast) }
     /**
      * The 3D shot of every scene: relevant to its words, logo and numbers (3.20), not used yet in the video (3.21);
      * the same plan the pipeline used to find real 3D clips (3.22).
@@ -335,6 +337,7 @@ class ScenePainter(
     private var pt0 = 0L
     fun draw(c: Canvas, t: Double, captions: Boolean = true) {
         now = t
+        if (toon != null) { drawSkit(c, t, captions); return }
         if (profiling) pt0 = System.nanoTime()
         background(c, t)
         if (profiling) { val nt = System.nanoTime(); prof["background"] = (prof["background"] ?: 0L) + nt - pt0; pt0 = nt }
@@ -430,6 +433,20 @@ class ScenePainter(
                 else -> captions(c, t)
             }
         }
+    }
+
+    /**
+     * 3.32 (Fun Video Studio): the whole frame is the 2D cartoon (place, characters, camera, marks); on top only the
+     * white header banner, the "Moments later..." card and the word captions, like the reference reels.
+     */
+    private fun drawSkit(c: Canvas, t: Double, captions: Boolean) {
+        val span = timeline.sceneAt(t)
+        val lt = t - span.start
+        toon!!.draw(c, t)
+        val card = scenes[span.index].cut && lt < MOMENTS_CARD
+        if (card) momentsLater(c, lt)
+        headerBanner(c, t)
+        if (captions && !card) captions(c, t)
     }
 
     /** Zoom punch on emphasis words: a quick push-in that eases back. */
@@ -749,7 +766,7 @@ class ScenePainter(
      */
     private fun captions(c: Canvas, t: Double) {
         val g = timeline.captionAt(t) ?: return
-        val style = motion.captionVariant.takeIf { it in 0..5 } ?: look.captions
+        val style = if (skit != null) 1 else motion.captionVariant.takeIf { it in 0..5 } ?: look.captions
         val pop = outBack((t - g.start) / 0.18).toFloat()
         tp.typeface = display
         tp.textSize = if (style == 1) 86f else 82f
@@ -779,7 +796,7 @@ class ScenePainter(
             val nextStart = g.words.getOrNull(i + 1)?.start ?: g.end
             val active = t >= start && t < nextStart
             val emph = emphasisTimes.any { kotlin.math.abs(it - start) < 1e-6 }
-            val hot = if (emph) palette.accent2 else palette.accent
+            val hot = if (skit != null) FUN_YELLOW else if (emph) palette.accent2 else palette.accent
             val wordPop = if (active) 1f + 0.12f * (1f - spring((t - start) / 0.25).toFloat()).coerceAtLeast(-0.2f) else 1f
             c.save()
             val grow = if (active && style == 1) 1.14f * wordPop else wordPop
@@ -3097,6 +3114,9 @@ class ScenePainter(
         const val STAGE_Y = 1340f
         const val STAGE_SIZE = 195f
         const val SPLIT_CAPTION_Y = 1010f
+        /** 3.32: skit captions sit on the floor under the characters' feet. */
+        const val FUN_CAPTION_Y = 1700f
+        val FUN_YELLOW = Color.rgb(255, 221, 0)
 
         /** Talking scenes that get a matching picture or clip behind the words. */
         /** 3.31: wall colours (top, bottom) of each skit place. */

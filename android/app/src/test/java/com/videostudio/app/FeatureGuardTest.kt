@@ -423,4 +423,16 @@ class FeatureGuardTest {
         assertTrue("language tracks", File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText().contains("fun addAudioTracks("))
         assertTrue("explainer still offered", File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("Explainer"))
     }
+
+    @Test fun funSkitsAreFullScreen2dCartoons() {
+        // 3.32, owner: full-screen 2D cartoon with talking characters like the reference reels; no pictures, no 3D half.
+        val toon = File("src/main/java/com/videostudio/app/render/Toon2D.kt").readText()
+        assertTrue("characters, places, camera", toon.contains("private fun character(") && toon.contains("private fun background(") && toon.contains("private fun camera("))
+        assertTrue("lip-sync and springs", toon.contains("private fun mouthOpen(") && toon.contains("private fun spring("))
+        assertTrue("twist impact frame", toon.contains("private fun impactFrame("))
+        val sp = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue("skits draw full screen", sp.contains("if (toon != null) { drawSkit(c, t, captions); return }"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("no pictures or 3D for skits", pl.contains("val photoScenes = if (p.isFun) emptyList()") && pl.contains("val split3d = !p.isFun &&"))
+    }
 }

@@ -17,8 +17,8 @@ import org.json.JSONObject
  * - Word-by-word captions in the lower middle; a "Moments later..." time card between setup and twist.
  * - Caption: setup + tease of the twist (never the answer) + 😂, then #ComedySketch #AnimatedComedy #FunnyReels
  *   #PlotTwist and the country tags #USA #UK #Canada #Australia.
- * Fun Video Studio adds what the owner asked for on top: 3D characters below, 15-20 matching pictures above, and the
- * skit dubbed into other languages. Their reels use a celebrity reaction clip and a TV time card; the app makes its own
+ * 3.32 (owner): the video is the cartoon itself, full screen, in 2D like the reels (render/Toon2D): no picture half and
+ * no 3D half. The skit can be dubbed into other languages. Their reels use a celebrity reaction clip and a TV time card; the app makes its own
  * laughing payoff and time card instead (never someone else's footage).
  */
 object FunSkit {
@@ -56,10 +56,8 @@ FOR THE VIDEO (every line):
 - "speaker": index of the character who says it (0, 1 or 2).
 - "pose": how the speaker acts it, one of: ${POSES.joinToString()}.
 - "setting": where it happens, one of: ${SETTINGS.joinToString()} (usually the same for the whole skit).
-- "query": 2-4 concrete English words for a real PHOTO that shows what this line is about (e.g. "school building
-  fire", "alarm clock bed", "doctor stethoscope"). Things a camera can photograph, never feelings or abstract words.
-  A different query for every line: the video shows 15-20 different pictures.
-- "wiki": exact English Wikipedia title if the line names a real place, object or thing with an article, else "".
+- Pick poses that ACT the line (the cartoon shows them): "shock" for a surprise, "facepalm" for a silly answer,
+  "proud" for a smug line, "think" for a question, "angry" for a comeback, "point" when blaming someone.
 - "emphasis": the one funniest word of the line (it gets a zoom punch).
 - "cut": true only on the first line after a time jump ("Moments later..." card), else false. At most once.
 
@@ -69,8 +67,8 @@ Answer only JSON:
  "header": "white banner text on top: a teaser of 3-7 words + 2 laughing emoji, e.g. \"The definition of real love 😂😂\"",
  "cast": [{"name": "first name", "gender": "male|female", "age": "kid|adult|old", "shirt": "#RRGGBB"}],
  "scenes": [
-  {"say": "exact spoken words", "type": "skit", "speaker": 0, "pose": "talk", "setting": "classroom", "query": "...", "wiki": "", "emphasis": "...", "cut": false},
-  {"say": "Ha ha ha!", "type": "laugh", "speaker": 1, "pose": "laugh", "setting": "classroom", "query": "...", "emphasis": "ha", "cut": false}
+  {"say": "exact spoken words", "type": "skit", "speaker": 0, "pose": "talk", "setting": "classroom", "emphasis": "...", "cut": false},
+  {"say": "Ha ha ha!", "type": "laugh", "speaker": 1, "pose": "laugh", "setting": "classroom", "emphasis": "ha", "cut": false}
  ],
  "comment_question": "a question that makes viewers tag a friend or answer in the comments",
  "mood": "playful",
@@ -143,7 +141,6 @@ Answer only JSON:
         if (w < MIN_WORDS - 15) out += "The skit is too short ($w words); make it $MIN_WORDS-$MAX_WORDS words."
         if (w > MAX_WORDS + 25) out += "The skit is too long ($w words); cut it to $MIN_WORDS-$MAX_WORDS words."
         if (p.scenes.count { it.type == "skit" } < 6) out += "Use at least 8 lines so the setup builds before the twist."
-        if (p.scenes.map { it.query.lowercase() }.distinct().size < p.scenes.size * 2 / 3) out += "Give every line its own photo query."
         if (p.scenes.any { it.say.split(Regex("\\s+")).size > 18 }) out += "Keep every line at most 14 words."
         return out
     }

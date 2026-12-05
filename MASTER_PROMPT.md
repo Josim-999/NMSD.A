@@ -1,4 +1,4 @@
-# Video Studio: master prompt (state at version 3.31)
+# Video Studio: master prompt (state at version 3.32)
 
 The full app (every feature up to 3.30) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.31). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.32). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.31. If it was merged into main, continue from the newest commit that contains
-  "3.31" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.32. If it was merged into main, continue from the newest commit that contains
+  "3.32" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -97,10 +97,14 @@ MY STANDING RULES (never break them)
     08176ac08f93ca02cc5af8387454cef66d85ec9b37c060977f1662f4b8b34122), given to the owner as funvideostudio-release.jks;
     restore it with fun.store.file/fun.store.password/fun.key.alias/fun.key.password in android/keystore.properties.
     Tasks: testStudioDebugUnitTest / testFunDebugUnitTest, assembleStudioRelease / assembleFunRelease.
+27. Since 3.32: funny skits are ONE FULL-SCREEN 2D CARTOON (owner: "like the reference reels; forget the pictures and
+    the 3D section"): render/Toon2D draws the place (18), the characters (springs, lip-sync, blinking, 16 poses,
+    reactions), the camera (wide / close-up / crash zoom + impact frame on the twist) and cartoon marks; ScenePainter
+    .drawSkit adds the banner, Moments-later card and captions. Skits skip pictures, logos and 3D. Explainers unchanged.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.31 -> 3.32).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.32 -> 3.33; Fun Video Studio's own versionName 1.1 -> 1.2).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.

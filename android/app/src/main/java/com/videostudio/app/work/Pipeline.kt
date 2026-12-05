@@ -517,23 +517,23 @@ class Pipeline(
         val logos = LinkedHashMap<Int, Logo>()
         val credits = java.util.Collections.synchronizedList(ArrayList<String>())
         // Brand names the script forgot to mark still get their logo (checked against the official site).
-        val autoBrands = BrandSpotter.mark(p.scenes, p.topic + " " + p.title)
+        val autoBrands = if (p.isFun) 0 else BrandSpotter.mark(p.scenes, p.topic + " " + p.title)
         if (autoBrands > 0) { log("Found $autoBrands brand name(s) in the script without a logo; adding them."); store.save(p) }
-        // 3.31: every line of a funny skit gets its own pictures in the top half (15-20 a video).
-        val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" || (p.isFun && it.value.type in setOf("skit", "laugh")) }
+        // 3.32 (owner): a funny skit is one full-screen 2D cartoon: no pictures, no logos, no 3D stage to fetch.
+        val photoScenes = if (p.isFun) emptyList() else p.scenes.withIndex().filter { it.value.type == "photo" }
         // The main subject of the video, for scenes that need a picture but have no search of their own.
         val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().take(3).joinToString(" ")
-        val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() || it.value.brands.isNotEmpty() }
+        val brandScenes = if (p.isFun) emptyList() else p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() || it.value.brands.isNotEmpty() }
         val extraLogos = java.util.concurrent.ConcurrentHashMap<Int, MutableList<Logo>>()
         // Text scenes get a relevant picture or clip behind the words (darkened so the text stays readable).
         // 3.27: the hook gets a picture too (15-20 relevant pictures a video).
-        val backdropScenes = if (settings.backdrops) p.scenes.withIndex().filter { (it.index > 0 || it.value.type == "hook") && ScenePainter.wantsBackdrop(it.value.type) } else emptyList()
+        val backdropScenes = if (settings.backdrops && !p.isFun) p.scenes.withIndex().filter { (it.index > 0 || it.value.type == "hook") && ScenePainter.wantsBackdrop(it.value.type) } else emptyList()
         val clips = java.util.concurrent.atomic.AtomicInteger()
         val pictures = java.util.concurrent.atomic.AtomicInteger()
         val backdrops = java.util.concurrent.atomic.AtomicInteger()
         val stock = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank()
         // 3D split screen: decided before the downloads (3.22), so the bottom half's real 3D clips download with the rest.
-        val split3d = p.isFun || when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
+        val split3d = !p.isFun && when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
         val stageFound = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
         // Every picture and clip is looked at by Gemini before use: unrelated ones are thrown away.
         // 3.27: free Gemini keys look first, the paid key only when none of them can.
@@ -877,6 +877,7 @@ class Pipeline(
         }
         if (split3d) log("Layout: 3D split screen (pictures and motion graphics on top, 3D animation below)." +
             if (stage.isNotEmpty()) " Real 3D animation clips for ${stage.size} scene(s); the built-in cinematic 3D for the rest." else "")
+        if (p.isFun) log("Layout: full-screen 2D cartoon skit (${p.cast.size} characters acting, talking and reacting).")
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
             animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks, extraLogos = extraFinal,

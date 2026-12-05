@@ -238,6 +238,25 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.32 (Fun Video Studio 1.1): full-screen 2D cartoon skits
+
+- **The owner asked for a full-screen 2D cartoon with talking characters, exactly like the reference reels, and no pictures or 3D.** A funny skit is now one 2D cartoon filling the whole screen. The picture half and the 3D half are gone from skits.
+  - **The place** is drawn in bold outlines. There are 18 places: classroom, school hallway, store, office, home, party, street, car, doctor, hospital, court, plane, park, restaurant, kitchen, gym, bedroom and a police line-up.
+  - **The characters** have round white heads and bold outlines, with hair, dot eyes, eyebrows, flat shirts and trousers. There are kids and older people (with glasses).
+- **The animation** uses methods from the three skills the owner picked: Lemo-Opuscar (character rigs), PixelFX (acting) and Video Shotcraft (camera shots). They are web tools, so the app re-makes their methods in its own drawing code.
+  - Poses move on springs, so forearms arrive a little late and overshoot.
+  - A dip comes before a jump, and the character lands after it.
+  - Each character breathes and sways on their own rhythm.
+  - Mouths move with the voice's words. Characters blink and turn to whoever is speaking, and the speaker nods and moves a hand on each word.
+  - Listeners react: they lean back at a shock and smile at a joke.
+- **The camera works like a comedy editor.**
+  - A wide two-shot for the setup, and close-ups on punch lines and reactions.
+  - The twist gets a crash zoom, a 3-frame impact flash and a shake. The laughing ending shakes too.
+  - Cartoon marks: !, ?, sweat drops, an anger mark, tears, sparkles, music notes and HA HA pops.
+- **On screen:** the white header banner, the Moments-later card, and big word captions on the floor with the spoken word in yellow.
+- **Faster:** skits no longer search for pictures, logos or 3D clips, and the AI is no longer asked for photo searches.
+- **Explainers are unchanged:** pictures and 3D still work there, in both apps.
+
 ## 3.31: Fun Video Studio, pictures that really differ, dubbed languages
 
 - **Pictures (owner: still only 1-2 pictures).** Two real causes, both fixed:
