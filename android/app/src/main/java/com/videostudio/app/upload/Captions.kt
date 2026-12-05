@@ -46,7 +46,9 @@ object Captions {
             return if (withTags.length <= r.maxChars) withTags else title.take(r.maxChars)
         }
         val parts = ArrayList<String>()
-        parts += title
+        // 3.30 (tactic of fast-growing Reels pages): on Instagram, Facebook and TikTok the first line is a teaser
+        // ("X happened. Then Y.") that makes people watch to the end; the title stays on YouTube.
+        parts += if (r.long && p.teaser.isNotBlank() && key in setOf("instagram", "facebook", "tiktok")) p.teaser.trim() else title
         when {
             r.long -> {
                 val body = listOf(firstSentences(p.description, if (key == "facebook") 1 else 2), p.commentQuestion.trim()).filter { it.isNotBlank() }

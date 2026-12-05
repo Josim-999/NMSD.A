@@ -108,6 +108,8 @@ data class Project(
     var sources: List<Source> = emptyList(),
     var ytTitle: String = "",
     var description: String = "",
+    /** 3.30: the Instagram/Facebook/TikTok first line: the setup, then a tease of the twist (not the answer). */
+    var teaser: String = "",
     var hashtags: List<String> = emptyList(),
     var titleOptions: List<String> = emptyList(),
     var commentQuestion: String = "",
@@ -154,7 +156,7 @@ data class Project(
         .put("status", status).put("title", title).put("researchNotes", researchNotes)
         .put("scenes", JSONArray(scenes.map { it.toJson() }))
         .put("sources", JSONArray(sources.map { JSONObject().put("claim", it.claim).put("url", it.url) }))
-        .put("ytTitle", ytTitle).put("description", description)
+        .put("ytTitle", ytTitle).put("description", description).put("teaser", teaser)
         .put("hashtags", JSONArray(hashtags)).put("titleOptions", JSONArray(titleOptions))
         .put("commentQuestion", commentQuestion)
         .put("uploads", JSONArray(uploads.map {
@@ -183,6 +185,7 @@ data class Project(
             sources = objects(o.optJSONArray("sources")).map { Source(it.optString("claim"), it.optString("url")) },
             ytTitle = o.optString("ytTitle"),
             description = o.optString("description"),
+            teaser = o.optString("teaser"),
             hashtags = strings(o.optJSONArray("hashtags")),
             titleOptions = strings(o.optJSONArray("titleOptions")),
             commentQuestion = o.optString("commentQuestion"),

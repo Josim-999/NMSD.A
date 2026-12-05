@@ -64,7 +64,7 @@ class YouTubeSignInTest {
         // The keep-alive service runs while the user is on Google's page.
         val service = shadowOf(ApplicationProvider.getApplicationContext<App>()).nextStartedService
         assertEquals(KeepAliveService::class.java.name, service.component!!.className)
-        assertEquals("https://www.googleapis.com/auth/youtube.upload", page.getQueryParameter("scope"))
+        assertEquals("https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl", page.getQueryParameter("scope"))
 
         // Google redirects the browser to the app after "Continue".
         val redirect = page.getQueryParameter("redirect_uri")!!

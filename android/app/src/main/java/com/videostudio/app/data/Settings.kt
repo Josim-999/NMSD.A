@@ -173,6 +173,21 @@ class Settings(context: Context) {
         get() = str("pixabay_key", "")
         set(v) = put("pixabay_key", v.trim())
 
+    /** 3.30: YouTube title, description and subtitles in other languages (viewers pick theirs). On by default. */
+    var multiLanguage: Boolean
+        get() = p.getBoolean("multi_language", true)
+        set(v) = p.edit().putBoolean("multi_language", v).apply()
+
+    /** 3.30: the languages (codes from Translate.LANGUAGES), most important first. */
+    var languages: List<String>
+        get() = str("languages", com.videostudio.app.ai.Translate.DEFAULT.joinToString(",")).split(",").map { it.trim() }.filter { it in com.videostudio.app.ai.Translate.LANGUAGES }
+        set(v) = put("languages", v.filter { it in com.videostudio.app.ai.Translate.LANGUAGES }.distinct().joinToString(","))
+
+    /** 3.30: how many of them also get a subtitle track (each costs 400 of YouTube's 10,000 daily API units). */
+    var subtitleTracks: Int
+        get() = p.getInt("subtitle_tracks", 5)
+        set(v) = p.edit().putInt("subtitle_tracks", v.coerceIn(0, 15)).apply()
+
     /** Time zone of the audience for scheduled posts (IANA id). */
     var scheduleZone: String
         get() = str("schedule_zone", "America/New_York")

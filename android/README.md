@@ -238,6 +238,23 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.30: 15-20 pictures for real, multi-language, Reels tactics
+
+- **Pictures (owner: recent videos had only 0-2).** The free photo sites (Openverse, Wikimedia Commons) refuse busy connections with "too many requests", and each scene stopped after its first miss. Now:
+  - Every scene in the picture half fills all its picture slots (one per ~1.9 s, the slideshow pace).
+  - Each scene works down a ladder until its slots are full: its own search, its Wikipedia article's photos (10-30 per company, product or person, no key needed), each company it names, then the video's main topic and the topic's own article.
+  - A busy site gets one short wait and a second try. 8 downloads run at once. Every picture still passes the picture check.
+  - With a free Pollinations key, a scene about an idea (no named person or company) can get a made-to-measure illustration as the last step.
+- **Multi-language (on by default).**
+  - YouTube shows each viewer the title and description in their own language, with 8 languages by default, picked in Settings.
+  - Viewers can pick subtitles in their language from the CC menu: English plus 5 languages by default.
+  - All of this is one free AI call per upload, after the video is made, so script speed is unchanged.
+  - Facebook and Instagram: the app shows how to turn on Meta's "Translate your voice with Meta AI". Viewers then hear the voice in their language. Only Meta can switch that on.
+- **Tactics from the owner's reference Reels page** (78.9K followers; reels with 3.6M, 582K and 217K plays):
+  - A delayed reveal: three quick escalating beats, then the twist at 70-80% and a short reaction line.
+  - A teaser first line on Instagram, Facebook and TikTok ("X happened. Then Y. 😳") instead of the plain title.
+- YouTube sign-in now also asks to manage captions. An account signed in before 3.30 signs in once more to get subtitle tracks.
+
 ## 3.29: automatic upload first, no app opens
 
 - The video screen now starts with **Upload automatically**.

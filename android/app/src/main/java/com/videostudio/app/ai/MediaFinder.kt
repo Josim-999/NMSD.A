@@ -36,6 +36,8 @@ class MediaFinder(
     private val endpoints: Endpoints = Endpoints(),
     /** Free Pixabay key (optional): HD photos and stock video. */
     private val pixabayKey: String = "",
+    /** 3.30: free Pollinations key (optional): an illustration for a scene no photo site has a picture for. */
+    private val pollinationsKey: String = "",
 ) {
     /** Base URLs, replaceable in tests. */
     data class Endpoints(
@@ -49,6 +51,11 @@ class MediaFinder(
         val pixabay: String = "https://pixabay.com/api/",
         val wikidata: String = "https://www.wikidata.org/w/api.php",
         val commonsFile: String = "https://commons.wikimedia.org/wiki/Special:FilePath/",
+        /** 3.30: every picture in a Wikipedia article. */
+        val wikiMedia: String = "https://en.wikipedia.org/api/rest_v1/page/media-list/",
+        /** 3.30: Wikipedia's own page search (finds the article for a topic). */
+        val wikiSearch: String = "https://en.wikipedia.org/w/rest.php/v1/search/page",
+        val pollinations: String = "https://gen.pollinations.ai/image/",
     )
 
     private val http = OkHttpClient.Builder()
@@ -61,8 +68,17 @@ class MediaFinder(
     /** Wikimedia and Openverse ask apps to say who they are; anonymous clients get blocked. */
     private fun get(url: String) = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
 
+    /** 3.30: a busy site (429 "too many requests") gets one short wait and a second try instead of no picture. */
     private fun text(url: String): String? = runCatching {
-        http.newCall(get(url)).execute().use { if (it.isSuccessful) it.body?.string() else null }
+        repeat(2) { attempt ->
+            http.newCall(get(url)).execute().use {
+                if (it.isSuccessful) return@runCatching it.body?.string()
+                val wait = it.header("Retry-After")?.trim()?.toLongOrNull() ?: 2L
+                if (it.code != 429 || attempt == 1 || wait > 4) return@runCatching null
+                Thread.sleep(wait.coerceIn(1, 4) * 1000)
+            }
+        }
+        null
     }.getOrNull()
 
     private fun download(url: String, out: File, minBytes: Int = 4_000): Boolean = runCatching {
@@ -303,6 +319,9 @@ class MediaFinder(
             runCatching { Stock.pexelsPhoto(pexelsKey, query, out) }.getOrNull()?.let { return Found(out, it) }
         }
         if (wiki.isNotBlank()) wikipedia(wiki, out)?.let { return it }
+        // 3.30 (15-20 pictures): the article's other pictures (10-30 for a company, product or person), so extra
+        // pictures for the same subject never run dry when the free search sites are busy.
+        if (wiki.isNotBlank()) gallery(wiki, out)?.let { return it }
         if (pixabayKey.isNotBlank() && query.isNotBlank()) pixabay(query, out)?.let { return it }
         if (query.isNotBlank()) {
             openverse(query, out)?.let { return it }
@@ -423,10 +442,73 @@ class MediaFinder(
         val src = img.optString("source").ifBlank { return null }
         if (src.endsWith(".svg", true) || src.contains(".svg?", true)) return null
         if (!used.add(src.substringBefore('?'))) return null
+        used.add(fileKey(src))
         for (u in wikiSizes(src)) {
             if (download(u, out)) return Found(out, "Image: Wikipedia / Wikimedia Commons (${o.optJSONObject("content_urls")?.optJSONObject("desktop")?.optString("page") ?: t})")
         }
         return null
+    }
+
+    /** Every photo in a Wikipedia article, in article order (no drawings, charts or maps), cached per article. */
+    fun articleImages(title: String): List<Pair<String, String>> {
+        val t = title.trim().replace(' ', '_')
+        if (t.isEmpty()) return emptyList()
+        val json = searches.getOrPut("media:$t") {
+            text(endpoints.wikiMedia + java.net.URLEncoder.encode(t, "UTF-8").replace("+", "_")) ?: return emptyList()
+        }
+        val items = runCatching { JSONObject(json).getJSONArray("items") }.getOrNull() ?: return emptyList()
+        return (0 until items.length()).mapNotNull { items.optJSONObject(it) }.mapNotNull { i ->
+            if (i.optString("type") != "image") return@mapNotNull null
+            val name = i.optString("title")
+            if (!usablePhoto(name)) return@mapNotNull null
+            val src = i.optJSONArray("srcset")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("src") }.lastOrNull() }
+                ?: return@mapNotNull null
+            val url = if (src.startsWith("//")) "https:$src" else src
+            url to name.removePrefix("File:")
+        }
+    }
+
+    /** The next unused photo from the article [title]. */
+    private fun gallery(title: String, out: File): Found? {
+        for ((url, name) in articleImages(title)) {
+            if (!used.add(fileKey(url))) continue
+            for (u in wikiSizes(url)) {
+                if (download(u, out)) return Found(out, "$name, Wikimedia Commons (via Wikipedia: ${title.trim()})")
+            }
+        }
+        return null
+    }
+
+    /**
+     * 3.30: a made-to-measure illustration (Pollinations, free key) for a scene about an idea rather than a named
+     * thing. Never used for real people, companies or products (a made-up picture of them would mislead).
+     */
+    fun illustration(subject: String, out: File): Found? {
+        if (pollinationsKey.isBlank() || subject.isBlank()) return null
+        val prompt = "cinematic realistic photo of $subject, dramatic light, vertical 9:16, no text, no letters, no logos, no watermark"
+        val url = (endpoints.pollinations + java.net.URLEncoder.encode(prompt.take(300), "UTF-8").replace("+", "%20")).toHttpUrl().newBuilder()
+            .addQueryParameter("width", "1080").addQueryParameter("height", "1920").addQueryParameter("model", "flux")
+            .addQueryParameter("nologo", "true").addQueryParameter("seed", (subject.hashCode() and 0xffff).toString() + used.size).build().toString()
+        val ok = runCatching {
+            val slow = http.newBuilder().readTimeout(45, TimeUnit.SECONDS).callTimeout(50, TimeUnit.SECONDS).build()
+            slow.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Authorization", "Bearer $pollinationsKey").build()).execute().use { r ->
+                if (!r.isSuccessful) return@use false
+                out.parentFile?.mkdirs()
+                out.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }
+                out.length() >= 4_000 && looksLikeImage(out)
+            }
+        }.getOrDefault(false)
+        return if (ok) Found(out, "AI-generated illustration of \"${subject.take(60)}\" (Pollinations)") else null
+    }
+
+    /** The Wikipedia article that best matches a topic ("AI agents cybersecurity" -> "AI agent"), or "". */
+    fun findArticle(query: String): String {
+        if (query.isBlank()) return ""
+        val url = endpoints.wikiSearch.toHttpUrl().newBuilder().addQueryParameter("q", query.take(80)).addQueryParameter("limit", "5").build().toString()
+        val json = searches.getOrPut("find:$url") { text(url) ?: return "" }
+        val pages = runCatching { JSONObject(json).getJSONArray("pages") }.getOrNull() ?: return ""
+        return (0 until pages.length()).mapNotNull { pages.optJSONObject(it)?.optString("title") }
+            .firstOrNull { relevance(query, it) >= 1 }.orEmpty()
     }
 
     private fun openverse(q: String, out: File): Found? {
@@ -492,6 +574,17 @@ class MediaFinder(
 
     companion object {
         const val USER_AGENT = "VideoStudioApp/1.6 (https://github.com/Josim-999/NMSD.A; Android)"
+
+        /** The same Commons file at any size gives the same key. */
+        fun fileKey(url: String): String = url.substringBefore('?').substringAfterLast('/').let { n -> Regex("^\\d+px-").replace(n, "") }
+
+        /** A photo file from an article: not a logo, icon, map, flag, chart, diagram or drawing. */
+        fun usablePhoto(fileName: String): Boolean {
+            val n = fileName.lowercase(Locale.ROOT)
+            if (!(n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp"))) return false
+            return listOf("logo", "icon", "map", "flag", "chart", "diagram", "graph", "symbol", "signature", "seal", "coat_of_arms",
+                "wordmark", "screenshot_of_code", "location", "_revenue", "revenue_", "income").none { it in n }
+        }
 
         /** Prefers big, portrait-ish pictures (they fill a 9:16 frame with less cropping). */
         fun score(w: Int, h: Int): Double {

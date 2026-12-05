@@ -437,6 +437,7 @@ class Pipeline(
         p.titleOptions = strings(publish?.optJSONArray("titles"))
         p.ytTitle = p.titleOptions.firstOrNull() ?: p.title
         p.description = publish?.optString("description") ?: ""
+        p.teaser = publish?.optString("teaser")?.trim()?.take(220) ?: ""
         p.hashtags = strings(publish?.optJSONArray("hashtags")).map { it.removePrefix("#").replace(" ", "") }
         // 3.17: the audience is the judge in every video (mid-video A/B poll + A/B verdict), even when the AI forgot one.
         JudgeMode.ensure(p).takeIf { it.isNotEmpty() }?.let { log("Viewer as judge: added the ${it.joinToString(" and ")} from the script's own question.") }
@@ -476,7 +477,7 @@ class Pipeline(
         // Scene lengths estimated from the words (the voice is recorded at the same time).
         val est = p.scenes.map { sc -> sc.say.split(Regex("\\s+")).count { it.isNotBlank() } / Prompts.WORDS_PER_SECOND + ScenePainter.TRANSITION + 0.3 }
         // Pictures and logos, matched to the script. Free sources first need no key at all.
-        val finder = MediaFinder(File(context.cacheDir, "media"), settings.pexelsKey, log, pixabayKey = settings.pixabayKey)
+        val finder = MediaFinder(File(context.cacheDir, "media"), settings.pexelsKey, log, pixabayKey = settings.pixabayKey, pollinationsKey = settings.pollinationsKey)
         val found = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
         val logos = LinkedHashMap<Int, Logo>()
         val credits = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -516,8 +517,8 @@ class Pipeline(
             }
             return null
         }
-        // Everything downloads at the same time (6 at once) instead of one after another.
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        // Everything downloads at the same time (8 at once since 3.30) instead of one after another.
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
         val jobs = ArrayList<java.util.concurrent.Future<*>>()
         fun clipFor(i: Int, query: String, seconds: Double, line: String = ""): Boolean {
             val clip = File(dir, "photo_$i.mp4")
@@ -533,38 +534,53 @@ class Pipeline(
             found[i] = SceneMedia.Lazy { SceneMedia.Clip.loadFrames(frameDir) }
             return true
         }
+        // 3.30 (owner: "15-20 relevant pictures in every video, not 0-2"): every scene in the picture half fills all
+        // its picture slots (one per ~1.9 s, the slideshow pace). Each scene walks a ladder of relevant subjects until
+        // its slots are full: its own search, its Wikipedia article (the article's 10-30 photos, no key needed), the
+        // companies it names, then the video's main topic and its article. Every candidate still passes the picture check.
+        val sceneFiles = java.util.concurrent.ConcurrentHashMap<Int, MutableList<File>>()
+        val topicWiki: String by lazy { runCatching { finder.findArticle(topicQuery.ifBlank { p.topic }) }.getOrDefault("") }
+        fun slots(i: Int) = Math.round(est[i] / SceneMedia.Slideshow.EVERY).toInt().coerceIn(1, 4)
+        fun timeLeft() = System.currentTimeMillis() < gatherStart + GATHER_LIMIT_MS - 3_000
+        fun fill(i: Int, scene: com.videostudio.app.data.Scene, own: String) {
+            val files = sceneFiles.getOrPut(i) { java.util.Collections.synchronizedList(ArrayList()) }
+            val brandNames = (listOf(scene.brand) + scene.brands.map { it.substringBefore('|') }).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val ladder = ArrayList<Pair<String, String>>()
+            if (own.isNotBlank()) ladder += own to scene.wiki
+            if (scene.wiki.isNotBlank()) ladder += "" to scene.wiki
+            for (b in brandNames) ladder += "" to b
+            // The main topic only when Gemini can look at the picture (so it is checked against what the scene says).
+            when { vision != null && topicQuery.isNotBlank() -> topicQuery; else -> null }?.let { ladder += it to ""; ladder += "" to "@topic" }
+            var k = 0
+            for ((q, w0) in ladder.distinct()) {
+                val w = if (w0 == "@topic") topicWiki else w0
+                if (q.isBlank() && w.isBlank()) continue
+                while (files.size < slots(i) && timeLeft() && !cancelled()) {
+                    val g = File(dir, if (k == 0) "photo_$i.jpg" else "photo_${i}_$k.jpg")
+                    val hit = checkedPhoto(q, w, g, scene.library.takeIf { q == own }.orEmpty(), scene.say) ?: break
+                    credits.add(hit.credit); files.add(g); k++
+                    if (scene.type == "photo") pictures.incrementAndGet() else backdrops.incrementAndGet()
+                }
+                if (files.size >= slots(i)) return
+            }
+            // Last rung: a scene about an idea (no named person, company or product) gets a made-to-measure
+            // illustration of its own search, checked like any picture, when a free Pollinations key is set.
+            val idea = own.ifBlank { scene.text }.trim()
+            if (brandNames.isEmpty() && scene.wiki.isBlank() && idea.isNotBlank() && !MediaFinder.isAbstract(idea)) {
+                while (files.size < slots(i) && timeLeft() && !cancelled()) {
+                    val g = File(dir, "photo_${i}_ai$k.jpg")
+                    val hit = runCatching { finder.illustration("$idea ($topicQuery)", g) }.getOrNull() ?: break
+                    if (!fits(g, idea, scene.say)) { g.delete(); break }
+                    credits.add(hit.credit); files.add(g); k++
+                    if (scene.type == "photo") pictures.incrementAndGet() else backdrops.incrementAndGet()
+                }
+            }
+        }
         for ((i, scene) in photoScenes) jobs += pool.submit {
             if (cancelled()) return@submit
             val query = scene.query.ifBlank { scene.text }
-            val seconds = est[i]
-            if (stock && scene.library.isBlank() && clipFor(i, query, seconds, scene.say)) { clips.incrementAndGet(); return@submit }
-            val f = File(dir, "photo_$i.jpg")
-            val hit = checkedPhoto(query, scene.wiki, f, scene.library, scene.say) ?: return@submit
-            credits.add(hit.credit)
-            pictures.incrementAndGet()
-            // Long scenes get one or two more pictures, so the image changes every ~2 seconds.
-            // 3.27 (15-20 pictures a video): photo scenes change picture about every 1.3-1.8 s.
-            val extra = when {
-                seconds >= 5.5 -> 3
-                seconds >= 4.0 -> 2
-                seconds >= 2.6 -> 1
-                else -> 0
-            }
-            val files = arrayListOf(f)
-            for (k in 1..extra) {
-                val g = File(dir, "photo_${i}_$k.jpg")
-                val more = checkedPhoto(query.ifBlank { scene.wiki }, "", g, scene.library, scene.say) ?: break
-                credits.add(more.credit)
-                files.add(g)
-            }
-            found[i] = SceneMedia.Lazy {
-                val bmps = files.mapNotNull { loadBitmap(it) }
-                when {
-                    bmps.size > 1 -> SceneMedia.Slideshow(bmps)
-                    bmps.size == 1 -> SceneMedia.Photo(bmps[0])
-                    else -> null
-                }
-            }
+            if (stock && scene.library.isBlank() && clipFor(i, query, est[i], scene.say)) { clips.incrementAndGet(); return@submit }
+            fill(i, scene, query)
         }
         // Quote scenes: the speaker's photo from Wikipedia.
         for ((i, scene) in p.scenes.withIndex().filter { it.value.type == "quote" && it.value.wiki.isNotBlank() }) jobs += pool.submit {
@@ -577,33 +593,12 @@ class Pipeline(
         for ((i, scene) in backdropScenes) jobs += pool.submit {
             if (cancelled()) return@submit
             // Only the script's own filmable search; never words guessed from a spoken line (that gave guitars
-            // and sarcophagi behind "the part most people miss"). Abstract searches get no picture.
-            // No usable search of its own: a picture of the video's main topic, but only when Gemini can look at
-            // it (so it is checked against what the scene says).
-            val own = scene.query.trim()
-            val query = when {
-                own.isNotBlank() && !MediaFinder.isAbstract(own) -> own
-                vision != null && topicQuery.isNotBlank() -> topicQuery
-                else -> return@submit
-            }
-            val seconds = est[i]
-            if (stock && clipFor(i, query, seconds, scene.say)) { backdrops.incrementAndGet(); return@submit }
-            val f = File(dir, "photo_$i.jpg")
-            checkedPhoto(query, "", f, "", scene.say)?.let { hit ->
-                credits.add(hit.credit)
-                backdrops.incrementAndGet()
-                // 3.27 (15-20 pictures a video): a new picture about every 1.5-2 s of a talking scene.
-                val files = arrayListOf(f)
-                val more = when { seconds >= 4.8 -> 2; seconds >= 2.8 -> 1; else -> 0 }
-                for (k in 1..more) {
-                    val g = File(dir, "photo_${i}_$k.jpg")
-                    checkedPhoto(query, "", g, "", scene.say)?.let { m -> credits.add(m.credit); files.add(g); backdrops.incrementAndGet() } ?: break
-                }
-                found[i] = SceneMedia.Lazy {
-                    val bmps = files.mapNotNull { loadBitmap(it) }
-                    when { bmps.size > 1 -> SceneMedia.Slideshow(bmps); bmps.size == 1 -> SceneMedia.Photo(bmps[0]); else -> null }
-                }
-            }
+            // and sarcophagi behind "the part most people miss"). Abstract searches fall to the scene's named
+            // subjects and the video's main topic, still checked against what the scene says.
+            val own = scene.query.trim().let { own -> if (own.isNotBlank() && !MediaFinder.isAbstract(own)) own else "" }
+            if (own.isBlank() && vision == null && scene.wiki.isBlank() && scene.brand.isBlank()) return@submit
+            if (stock && own.isNotBlank() && clipFor(i, own, est[i], scene.say)) { backdrops.incrementAndGet(); return@submit }
+            fill(i, scene, own)
         }
         // Logos in one task (the logo check keeps state between steps), alongside the pictures.
         jobs += pool.submit {
@@ -711,6 +706,8 @@ class Pipeline(
         val duration = if (voice.seconds < Prompts.MIN_SEC) minOf(Prompts.MIN_SEC + 0.5, voice.seconds + 4.5) else voice.seconds
         if (duration > voice.seconds + 0.1) log(String.format("Holding the ending %.1f s so the video reaches %.0f s.", duration - voice.seconds, duration))
         val timeline = Timeline(p.scenes, voice.words, duration)
+        // 3.30: scene times for the subtitle tracks in other languages (made at upload time).
+        runCatching { File(dir, "spans.json").writeText(com.videostudio.app.ai.Translate.writeSpans(timeline.spans.map { it.start to it.end })) }
 
 
         // Wait for the downloads, but never longer than the time limit: whatever is not here by then is
@@ -718,6 +715,16 @@ class Pipeline(
         val deadline = gatherStart + GATHER_LIMIT_MS
         for (j in jobs) runCatching { j.get((deadline - System.currentTimeMillis()).coerceAtLeast(1), java.util.concurrent.TimeUnit.MILLISECONDS) }
         pool.shutdownNow()
+        // 3.30: each scene's pictures become one slideshow (a picture still downloading at the time limit is left out).
+        for ((i, list) in sceneFiles) {
+            if (found.containsKey(i)) continue
+            val files = synchronized(list) { list.filter { it.exists() && it.length() > 0 } }
+            if (files.isEmpty()) continue
+            found[i] = SceneMedia.Lazy {
+                val bmps = files.mapNotNull { loadBitmap(it) }
+                when { bmps.size > 1 -> SceneMedia.Slideshow(bmps); bmps.size == 1 -> SceneMedia.Photo(bmps[0]); else -> null }
+            }
+        }
         log(String.format("Downloads done in %d s. Everything from here works offline.", (System.currentTimeMillis() - gatherStart) / 1000))
         if (cancelled()) return
         val media = LinkedHashMap<Int, SceneMedia.Lazy>().apply { found.keys.sorted().forEach { put(it, found.getValue(it)) } }
@@ -923,16 +930,58 @@ class Pipeline(
     /** Pictures are brought down to just cover the 1080x1920 frame, so a render never runs out of memory. */
     private fun loadBitmap(f: File): Bitmap? = MediaLoad.fit(f)
 
+    /**
+     * 3.30 (multi-language): the title, description and spoken lines in the chosen languages, one AI call, saved with
+     * the project so a retry never asks again. Empty when it is off or no AI answers (the upload goes on in English).
+     */
+    private fun translations(p: Project): Map<String, com.videostudio.app.ai.Translate.Version> {
+        if (!settings.multiLanguage || settings.languages.isEmpty()) return emptyMap()
+        val file = File(p.dir(store.root), "translations.json")
+        val title = p.ytTitle.ifBlank { p.displayTitle() }
+        val lines = p.scenes.map { it.say }
+        runCatching { if (file.exists()) return com.videostudio.app.ai.Translate.parse(file.readText(), settings.languages, lines.size).takeIf { it.isNotEmpty() } ?: throw IllegalStateException() }
+        step("Translating title and subtitles", null)
+        val description = publishText(p, settings, forYouTube = true, credits = emptyList())
+        val out = com.videostudio.app.ai.Translate.run(settings.geminiFreeKeys, settings.geminiKey, title, description, lines, settings.languages, log)
+        if (out.isEmpty()) { log("Translations are not available right now; posting in English only."); return out }
+        runCatching {
+            file.writeText(org.json.JSONObject().apply {
+                out.forEach { (k, v) -> put(k, org.json.JSONObject().put("title", v.title).put("description", v.description).put("lines", JSONArray(v.lines))) }
+            }.toString())
+        }
+        log("Title and description in ${out.size} more language(s): ${out.keys.joinToString(", ")}.")
+        return out
+    }
+
+    /** 3.30: subtitle tracks viewers can pick (English + the first few languages). A failure never fails the upload. */
+    private fun addSubtitles(p: Project, videoId: String, localized: Map<String, com.videostudio.app.ai.Translate.Version>) {
+        if (!settings.multiLanguage || settings.subtitleTracks <= 0) return
+        val spans = runCatching { com.videostudio.app.ai.Translate.readSpans(File(p.dir(store.root), "spans.json").readText()) }.getOrDefault(emptyList())
+        if (spans.size != p.scenes.size) { log("Subtitles: render the video again to add subtitle tracks."); return }
+        val yt = YouTube(settings)
+        val tracks = listOf("en" to p.scenes.map { it.say }) + localized.filter { it.value.lines.isNotEmpty() }.map { it.key to it.value.lines }.take(settings.subtitleTracks)
+        var added = 0
+        for ((code, lines) in tracks) {
+            val name = if (code == "en") "English" else com.videostudio.app.ai.Translate.LANGUAGES[code] ?: code
+            val err = yt.addCaption(videoId, code, name, com.videostudio.app.ai.Translate.srt(lines, spans))
+            if (err == null) added++ else { log("Subtitles ($name): $err"); if (err == YouTube.NEEDS_SIGN_IN) break }
+        }
+        if (added > 0) log("Subtitles: $added language track(s) added; viewers pick theirs in the CC menu.")
+    }
+
     /** Direct YouTube upload with the user's own Google Cloud client (advanced). */
     fun uploadYouTube(p: Project, visibility: String) {
         val video = p.video(store.root)
         if (!video.exists()) throw IllegalStateException("Render the video first.")
         step("Uploading to YouTube", 0f)
         log("Uploading to YouTube as $visibility…")
+        val localized = translations(p)
         val result = YouTube(settings).upload(
             video, p.ytTitle.ifBlank { p.displayTitle() }, publishText(p, settings, forYouTube = true, credits = credits(p.dir(store.root))),
-            p.hashtags, visibility, settings.aiLabel, p.madeForKids, p.paidPromotion
+            p.hashtags, visibility, settings.aiLabel, p.madeForKids, p.paidPromotion,
+            localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Uploading to YouTube", it) }
+        addSubtitles(p, result.id, localized)
         p.uploads.add(Upload("youtube", result.url, visibility, System.currentTimeMillis()))
         p.status = Status.POSTED
         store.save(p)
@@ -949,11 +998,14 @@ class Pipeline(
         if (p.scheduledAt <= System.currentTimeMillis() + 60_000) throw IllegalStateException("The scheduled time has passed. Pick a new time.")
         step("Scheduling on YouTube", 0f)
         log("Uploading to YouTube, to go public ${scheduleText(p.scheduledAt, p.scheduleZone)}…")
+        val localized = translations(p)
         val result = YouTube(settings).upload(
             video, p.ytTitle.ifBlank { p.displayTitle() }, publishText(p, settings, forYouTube = true, credits = credits(p.dir(store.root))),
             p.hashtags, "private", settings.aiLabel, p.madeForKids, p.paidPromotion,
             publishAt = java.time.Instant.ofEpochMilli(p.scheduledAt),
+            localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Scheduling on YouTube", it) }
+        addSubtitles(p, result.id, localized)
         p.uploads.add(Upload("youtube", result.url, "scheduled " + scheduleText(p.scheduledAt, p.scheduleZone), System.currentTimeMillis()))
         p.scheduleState = "uploaded"
         p.status = Status.POSTED

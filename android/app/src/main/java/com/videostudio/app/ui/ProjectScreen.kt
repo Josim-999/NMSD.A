@@ -529,6 +529,8 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
 
     Section("Or post in each app yourself") {
         Hint("Uses the apps on this phone, where you are already signed in. Each app opens with the video, and its own caption and hashtags (made for that app) are copied: long-press the caption box → Paste, tap Post, come back, and the next app opens.")
+        // 3.30: multi-language on Meta. Meta does the voice translation itself; apps cannot switch it on for you.
+        if (s.multiLanguage) Hint("🌍 Viewers in other countries: in Facebook and Instagram, switch on \"Translate your voice with Meta AI\" on the share screen (or once in your professional dashboard). Viewers then pick their language and hear your video in it. YouTube gets translated titles and subtitles automatically.")
         var showCaps by remember { mutableStateOf(false) }
         TextButton(onClick = { showCaps = !showCaps }) { Text(if (showCaps) "Hide captions for each app" else "See the caption for each app") }
         if (showCaps) {

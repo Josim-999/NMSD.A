@@ -151,6 +151,7 @@ STORY, JUDGE AND VALUE (what makes viewers stay and comment):
 - Hook craft: the first 5 words carry the shock (a number, a named person or brand, a contradiction, or the viewer's own stakes); the hook's on-screen text is 2-4 words that are NOT the same as the spoken line; scene 2 says within 3 seconds what the viewer gets by staying.
 - Real value: the payoff gives ONE concrete thing the viewer can use or check today (a step, a number to watch, a question to ask).
 - Present the case like a fair trial: the strongest evidence for side A, then for side B, each with a real, sourced fact; the viewer weighs it, the video never gives the verdict.
+- DELAYED REVEAL (how the fastest-growing Reels pages keep people to the end): hold back the single most surprising fact of the story; build up to it with three quick escalating beats (rule of three), reveal it in one short, punchy line at about 70-80% of the video, then one short reaction line before the verdict.
 - REQUIRED, the verdict: "verdict" holds the closing question and two short, opposite answers, so viewers comment A or B. The outro's on-screen text is that question.
 
 ACCURACY AND CRAFT RULES (the channel's reputation depends on them; a script that breaks one is rejected):
@@ -181,6 +182,7 @@ Reply with one JSON object and nothing else, exactly this shape:
   "publish": {
     "titles": ["three title options of 4 to 6 words (20-40 characters), main keyword first"],
     "description": "two or three sentences, the search phrase people type in the first one",
+    "teaser": "for Instagram, Facebook and TikTok: two short sentences, the setup then a tease of the twist WITHOUT the answer, ending with one emoji (e.g. 'The AI passed every test. Then the engineers checked how. 😳')",
     "hashtags": ["three to five, one broad and the rest specific, without the # sign"]
   }
 }

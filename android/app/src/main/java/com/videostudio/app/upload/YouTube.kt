@@ -31,7 +31,8 @@ data class UploadResult(val id: String, val url: String)
  * Direct upload to YouTube with the user's own Google Cloud OAuth client ("Desktop app" type).
  * This is the advanced path; "Post everywhere" (SocialPost) needs no Google Cloud setup at all.
  */
-class YouTube(private val settings: Settings, private val tokenUrl: String = TOKEN_URL, private val uploadUrl: String = UPLOAD_URL) {
+class YouTube(private val settings: Settings, private val tokenUrl: String = TOKEN_URL, private val uploadUrl: String = UPLOAD_URL,
+              private val captionsUrl: String = CAPTIONS_URL) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.MINUTES)
@@ -212,6 +213,8 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         paidPromotion: Boolean = false,
         /** Go public at this moment (YouTube does it on its servers: the phone can be offline). */
         publishAt: java.time.Instant? = null,
+        /** 3.30: title and description in other languages (code -> title to description); viewers see their own. */
+        localizations: Map<String, Pair<String, String>> = emptyMap(),
         progress: (Float) -> Unit,
     ): UploadResult {
         if (!video.exists()) throw UploadError("Render the video first.")
@@ -224,7 +227,13 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
                     .put("description", description.take(5000))
                     .put("tags", JSONArray(tags.take(30)))
                     .put("categoryId", "27")
+                    .apply { if (localizations.isNotEmpty()) { put("defaultLanguage", "en"); put("defaultAudioLanguage", "en") } }
             )
+            .apply {
+                if (localizations.isNotEmpty()) put("localizations", JSONObject().apply {
+                    localizations.forEach { (code, td) -> put(code, JSONObject().put("title", td.first.take(100)).put("description", td.second.take(5000))) }
+                })
+            }
             .put(
                 "status", JSONObject()
                     .put("privacyStatus", if (publishAt != null) "private" else visibility)
@@ -237,7 +246,7 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
             }
         val session = http.newCall(
             Request.Builder()
-                .url("$uploadUrl?uploadType=resumable&part=snippet,status${if (paidPromotion) ",paidProductPlacementDetails" else ""}")
+                .url("$uploadUrl?uploadType=resumable&part=snippet,status${if (localizations.isNotEmpty()) ",localizations" else ""}${if (paidPromotion) ",paidProductPlacementDetails" else ""}")
                 .header("Authorization", "Bearer $token")
                 .header("X-Upload-Content-Length", length.toString())
                 .header("X-Upload-Content-Type", "video/mp4")
@@ -291,6 +300,29 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         return finishedResult(session, token, length)
     }
 
+    /**
+     * 3.30: a subtitle track viewers can pick (CC menu -> their language). Needs the "manage captions" permission:
+     * an account signed in before 3.30 signs in once more. Returns null when it worked, else the reason.
+     */
+    fun addCaption(videoId: String, language: String, name: String, srt: String): String? = runCatching {
+        val meta = JSONObject().put("snippet", JSONObject().put("videoId", videoId).put("language", language).put("name", name).put("isDraft", false))
+        val body = okhttp3.MultipartBody.Builder().setType("multipart/related".toMediaType())
+            .addPart(meta.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .addPart(srt.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+        http.newCall(
+            Request.Builder().url("$captionsUrl?uploadType=multipart&part=snippet")
+                .header("Authorization", "Bearer ${accessToken()}").post(body).build()
+        ).execute().use { r ->
+            if (r.isSuccessful) null
+            else {
+                val text = r.body?.string().orEmpty()
+                if (r.code == 403 && ("insufficient" in text.lowercase() || "scope" in text.lowercase())) NEEDS_SIGN_IN
+                else "YouTube said ${r.code}: ${explainApiError(text).take(120)}"
+            }
+        }
+    }.getOrElse { it.message ?: it.toString() }
+
     /** After an error: how many bytes YouTube already has. Null means the upload is complete. */
     private fun askOffset(session: String, token: String, length: Long): Long? = runCatching {
         http.newCall(
@@ -325,7 +357,10 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         const val AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
         const val TOKEN_URL = "https://oauth2.googleapis.com/token"
         const val UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
-        const val SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+        /** 3.30: upload + manage captions (translated subtitle tracks). */
+        const val SCOPE = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl"
+        const val CAPTIONS_URL = "https://www.googleapis.com/upload/youtube/v3/captions"
+        const val NEEDS_SIGN_IN = "Sign in to YouTube once more (Settings) so Video Studio may add subtitle tracks."
         const val CHUNK = 8 * 1024 * 1024
 
         /** Turns Google's terse sign-in errors into steps the user can take. */

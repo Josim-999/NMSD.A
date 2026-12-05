@@ -395,4 +395,14 @@ class FeatureGuardTest {
         assertTrue("setup right on the video screen", ps.contains("private fun AutoPostSetup(app: App)"))
         assertTrue("YouTube in the same button", ps.contains("pipeline.uploadYouTube(") && com.videostudio.app.upload.AutoPost.PLATFORMS.contains("youtube"))
     }
+
+    @Test fun picturesLanguagesAndReelsTactics() {
+        // 3.30, owner: 15-20 relevant pictures in every video (not 0-2), multi-language for viewers in every country,
+        // and the reference Reels page's tactics.
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("every scene fills its picture slots through the ladder", pl.contains("fun slots(i: Int)") && pl.contains("ladder += \"\" to \"@topic\""))
+        assertTrue("Wikipedia article photos", File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText().contains("fun articleImages(title: String)"))
+        assertTrue("translated titles and subtitle tracks on YouTube", pl.contains("addSubtitles(p, result.id, localized)") && File("src/main/java/com/videostudio/app/upload/YouTube.kt").readText().contains("put(\"localizations\""))
+        assertTrue("delayed reveal and teaser", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().let { it.contains("DELAYED REVEAL") && it.contains("\"teaser\"") })
+    }
 }

@@ -392,6 +392,22 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                         for (v in com.videostudio.app.voice.GeminiTts.VOICES) FilterChip(selected = vn == v, onClick = { vn = v; s.expressiveVoiceName = v }, label = { Text(com.videostudio.app.voice.GeminiTts.label(v), fontSize = 12.sp) })
                     }
                 }
+                // 3.30: multi-language (viewers in other countries pick their language).
+                var ml by remember { mutableStateOf(s.multiLanguage) }
+                ToggleRow("Multi-language (other countries)", "YouTube shows each viewer the title and description in their own language and lets them pick subtitles in it (CC menu). One free AI call per upload. On Facebook and Instagram, also turn on Meta's \"Translate your voice with Meta AI\" when you post (viewers then hear the voice in their language).", ml) { ml = it; s.multiLanguage = it }
+                if (ml) {
+                    var langs by remember { mutableStateOf(s.languages) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((code, name) in com.videostudio.app.ai.Translate.LANGUAGES) FilterChip(selected = code in langs, onClick = {
+                            langs = if (code in langs) langs - code else langs + code; s.languages = langs
+                        }, label = { Text(name, fontSize = 12.sp) })
+                    }
+                    var tracks by remember { mutableStateOf(s.subtitleTracks) }
+                    Text("Subtitle tracks (English + the first ones above): $tracks", fontSize = 12.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (n in listOf(0, 3, 5, 8)) FilterChip(selected = tracks == n, onClick = { tracks = n; s.subtitleTracks = n }, label = { Text(if (n == 0) "Titles only" else "$n", fontSize = 12.sp) })
+                    }
+                }
                 var st by remember { mutableStateOf(s.stutter12) }
                 ToggleRow("12 fps handmade graphics", "Graphics move in deliberate steps (documentary style) while captions and camera stay smooth. Paper sketch always uses it.", st) { st = it; s.stutter12 = it }
                 Spacer(Modifier.height(10.dp))
