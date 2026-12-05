@@ -32,6 +32,27 @@ fun signingValue(name: String): String? =
 
 val requireReleaseKey = System.getenv("REQUIRE_RELEASE_KEY") == "1"
 
+// ---- Fun Video Studio (flavor "fun") ----
+// Same code as Video Studio, its own app id (installs next to Video Studio), name, sign-in scheme and signing key.
+// Its key is read from fun.store.file / fun.store.password / fun.key.alias / fun.key.password in keystore.properties,
+// or FUN_STORE_FILE, FUN_STORE_PASSWORD, FUN_KEY_ALIAS, FUN_KEY_PASSWORD in the environment.
+/** SHA-256 of the Fun Video Studio release certificate (CN=Fun Video Studio). Every Fun update must match. */
+val funCertSha256 = "08176ac08f93ca02cc5af8387454cef66d85ec9b37c060977f1662f4b8b34122"
+fun funSigningValue(name: String): String? = signingValue("fun.$name")
+
+/** Fails the build when the Fun Video Studio key is present but is not the app's own key. */
+fun checkFunKey() {
+    val path = funSigningValue("store.file") ?: return
+    val ks = KeyStore.getInstance(KeyStore.getDefaultType())
+    file(path).inputStream().use { ks.load(it, funSigningValue("store.password")?.toCharArray()) }
+    val alias = funSigningValue("key.alias") ?: throw GradleException("fun.key.alias is missing")
+    val cert = ks.getCertificate(alias) ?: throw GradleException("No key named '$alias' in the Fun Video Studio keystore")
+    val sha = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
+    if (sha != funCertSha256) throw GradleException("This keystore is not the Fun Video Studio release key (certificate $sha).")
+}
+/** Building only the fun flavor (the Video Studio key is then not needed). */
+val buildingFunOnly = gradle.startParameter.taskNames.let { t -> t.isNotEmpty() && t.all { it.contains("Fun", ignoreCase = false) || !it.contains("Release") } }
+
 /** Fails the build when the key is missing or is not the app's own key. */
 fun checkReleaseKey() {
     val path = signingValue("store.file")
@@ -65,10 +86,43 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.30"
+        versionName = "3.31"
+    }
+
+    // Two apps from one code base: Video Studio (unchanged identity) and Fun Video Studio (3.31).
+    flavorDimensions += "app"
+    productFlavors {
+        create("studio") {
+            dimension = "app"
+            applicationId = "com.videostudio.app"
+            resValue("string", "app_name", "Video Studio")
+            buildConfigField("boolean", "FUN", "false")
+            buildConfigField("String", "APP_NAME", "\"Video Studio\"")
+            buildConfigField("String", "APP_SCHEME", "\"videostudio\"")
+            manifestPlaceholders["appScheme"] = "videostudio"
+        }
+        create("fun") {
+            dimension = "app"
+            applicationId = "com.funvideostudio.app"
+            versionName = "1.0"
+            resValue("string", "app_name", "Fun Video Studio")
+            buildConfigField("boolean", "FUN", "true")
+            buildConfigField("String", "APP_NAME", "\"Fun Video Studio\"")
+            buildConfigField("String", "APP_SCHEME", "\"funvideostudio\"")
+            manifestPlaceholders["appScheme"] = "funvideostudio"
+        }
     }
 
     signingConfigs {
+        create("funRelease") {
+            val store = funSigningValue("store.file")
+            if (store != null) {
+                storeFile = file(store)
+                storePassword = funSigningValue("store.password")
+                keyAlias = funSigningValue("key.alias")
+                keyPassword = funSigningValue("key.password")
+            }
+        }
         create("release") {
             val store = signingValue("store.file")
             if (store != null) {
@@ -85,14 +139,15 @@ android {
             // Not shrunk, like the original release: keeps every class the app might need at runtime.
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            checkReleaseKey()
-            signingConfig = if (signingValue("store.file") != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            if (!buildingFunOnly) checkReleaseKey()
+            checkFunKey()
         }
     }
+    // Release signing per app (the debug build type keeps the debug key).
+    productFlavors.getByName("studio").signingConfig =
+        if (signingValue("store.file") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+    productFlavors.getByName("fun").signingConfig =
+        if (funSigningValue("store.file") != null) signingConfigs.getByName("funRelease") else signingConfigs.getByName("debug")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

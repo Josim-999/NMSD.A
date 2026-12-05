@@ -56,7 +56,7 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
         containerColor = Bg,
         topBar = {
             TopAppBar(
-                title = { Text("Video Studio", fontWeight = FontWeight.Black) },
+                title = { Text(com.videostudio.app.BuildConfig.APP_NAME, fontWeight = FontWeight.Black) },
                 actions = { IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg),
             )

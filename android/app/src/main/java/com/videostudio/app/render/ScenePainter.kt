@@ -61,7 +61,12 @@ class ScenePainter(
     stageLooks: List<StageLook>? = null,
     /** 3.27: the logos of every other company or tool a scene names (shown as a row under the main badge). */
     private val extraLogos: Map<Int, List<Logo>> = emptyMap(),
+    /** 3.31: a funny skit (Fun Video Studio): its header banner and cast; null for an explainer. */
+    private val skit: Skit? = null,
 ) {
+    /** 3.31: what a funny skit needs on screen: the white header banner and the characters. */
+    class Skit(val header: String, val cast: List<com.videostudio.app.ai.FunSkit.Character>)
+
     private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
@@ -402,6 +407,10 @@ class ScenePainter(
         hookOverlay(c, t)
         palette = paletteFor(span.index)
         chrome(c, t, span.index)
+        if (skit != null) {
+            if (scenes[span.index].cut && lt < MOMENTS_CARD) momentsLater(c, lt)
+            headerBanner(c, t)
+        }
         if (profiling) { val nt = System.nanoTime(); prof["overlays+chrome"] = (prof["overlays+chrome"] ?: 0L) + nt - pt0; pt0 = nt }
         if (!look.paper && !look.light && (!look.glass || darkScene(span.index))) {
             // Vignette and grain baked into one picture; a small jitter keeps the grain alive.
@@ -413,7 +422,8 @@ class ScenePainter(
         if (profiling) { val nt = System.nanoTime(); prof["vignette"] = (prof["vignette"] ?: 0L) + nt - pt0; pt0 = nt }
         if (profiling) { val nt = System.nanoTime(); prof["grain"] = (prof["grain"] ?: 0L) + nt - pt0; pt0 = nt }
         val kineticNow = look.kinetic && scenes[span.index].type.lowercase(Locale.ROOT) in KINETIC_TYPES
-        if (captions && loopK < 0.5f && !kineticNow) {
+        val cardNow = skit != null && scenes[span.index].cut && lt < MOMENTS_CARD
+        if (captions && loopK < 0.5f && !kineticNow && !cardNow) {
             when {
                 look.glass -> glassCaptions(c, t)
                 look.paper -> markerCaptions(c, t)
@@ -491,6 +501,8 @@ class ScenePainter(
             "timeline" -> timelineScene(c, scene, lt, dur)
             "quote" -> quote(c, scene, index, lt)
             "outro" -> outro(c, scene, lt)
+            "skit" -> skitTop(c, scene, index, lt, dur)
+            "laugh" -> laughTop(c, scene, index, lt, dur)
             else -> statement(c, scene, lt)
         }
         badge(c, scene, index, lt)
@@ -1253,6 +1265,113 @@ class ScenePainter(
     }
 
     /** Bottom panel: the scene's 3D animation, on a floor grid, with a soft light. */
+    // ---------------- 3.31: Fun Video Studio skits ----------------
+
+    /** Top half of a skit line: its pictures (a slideshow, one every ~1.9 s); a cartoon place card when none came. */
+    private fun skitTop(c: Canvas, s: Scene, index: Int, lt: Double, dur: Double) {
+        if (media[index]?.get(this) != null) { photo(c, s.copy(text = ""), index, lt, dur); return }
+        val (top, bottom) = SET_COLORS[s.setting] ?: SET_COLORS.getValue("home")
+        fill.shader = LinearGradient(0f, 0f, 0f, H, top, bottom, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+        val bob = (14 * sin(lt * 2.4)).toFloat()
+        emoji(c, SET_EMOJI[s.setting] ?: "🏠", W / 2, zoneMid + bob, 330f * spring(lt / 0.5).toFloat().coerceAtLeast(0.01f))
+    }
+
+    /** Top half of the laugh ending: a big laughing emoji and HA HA HA on a sunburst (the reels' laughing payoff). */
+    private fun laughTop(c: Canvas, s: Scene, index: Int, lt: Double, dur: Double) {
+        if (media[index]?.get(this) != null) photo(c, s.copy(text = ""), index, lt, dur)
+        else { fill.shader = null; fill.color = Color.rgb(255, 205, 40); c.drawRect(0f, 0f, W, H, fill) }
+        // Sunburst rays.
+        c.save(); c.rotate((lt * 25).toFloat(), W / 2, zoneMid)
+        fill.shader = null; fill.color = Color.argb(70, 255, 255, 255)
+        for (k in 0 until 16) { path.reset(); path.moveTo(W / 2, zoneMid)
+            val a0 = k * PI.toFloat() / 8; val a1 = a0 + PI.toFloat() / 16
+            path.lineTo(W / 2 + 1400f * cos(a0), zoneMid + 1400f * sin(a0)); path.lineTo(W / 2 + 1400f * cos(a1), zoneMid + 1400f * sin(a1)); path.close(); c.drawPath(path, fill) }
+        c.restore()
+        val pop = spring(lt / 0.45).toFloat().coerceAtLeast(0.01f)
+        val shakeX = (10 * sin(lt * 31)).toFloat()
+        emoji(c, "😂", W / 2 + shakeX, zoneMid - 70f, 300f * pop)
+        tp.typeface = black; tp.textSize = 150f * pop; tp.textAlign = Paint.Align.CENTER
+        val ty = zoneMid + 230f
+        tp.style = Paint.Style.STROKE; tp.strokeWidth = 18f; tp.color = Color.BLACK; c.drawText("HA HA HA", W / 2 - shakeX, ty, tp)
+        tp.style = Paint.Style.FILL; tp.color = Color.WHITE; c.drawText("HA HA HA", W / 2 - shakeX, ty, tp)
+        tp.textAlign = Paint.Align.LEFT; tp.strokeWidth = 0f
+    }
+
+    /** The 3D room behind the skit's characters: back wall, a floor in perspective and the place's own props. */
+    private fun skitRoom(c: Canvas, r: RectF, setting: String, lt: Double) {
+        val (wallTop, wallBottom) = SET_COLORS[setting] ?: SET_COLORS.getValue("home")
+        val floorY = r.top + r.height() * 0.62f
+        fill.shader = LinearGradient(0f, r.top, 0f, floorY, wallTop, wallBottom, Shader.TileMode.CLAMP)
+        c.drawRect(r.left, r.top, r.right, floorY, fill)
+        fill.shader = LinearGradient(0f, floorY, 0f, r.bottom, shade(wallBottom, 0.72f), shade(wallBottom, 0.45f), Shader.TileMode.CLAMP)
+        c.drawRect(r.left, floorY, r.right, r.bottom, fill); fill.shader = null
+        // Floor boards / tiles running to a vanishing point: the room reads as 3D.
+        stroke.shader = null; stroke.strokeWidth = 3f; stroke.color = Color.argb(45, 0, 0, 0)
+        for (k in -6..6) c.drawLine(W / 2 + k * 40f, floorY, W / 2 + k * 260f, r.bottom, stroke)
+        var y = floorY; var gap = 16f; while (y < r.bottom) { c.drawLine(r.left, y, r.right, y, stroke); y += gap; gap *= 1.35f }
+        stroke.color = Color.argb(90, 0, 0, 0); stroke.strokeWidth = 5f; c.drawLine(r.left, floorY, r.right, floorY, stroke)
+        // The place's prop on the back wall, flat and bold like the reels' cartoon sets.
+        val ink = Color.rgb(24, 24, 30)
+        val wy = r.top + 150f
+        stroke.color = ink; stroke.strokeWidth = 6f
+        when (setting) {
+            "classroom", "school" -> { fill.color = Color.rgb(40, 92, 70); rect.set(W / 2 - 300f, wy - 40f, W / 2 + 300f, wy + 170f); c.drawRoundRect(rect, 10f, 10f, fill); c.drawRoundRect(rect, 10f, 10f, stroke)
+                tp.typeface = bold; tp.textSize = 52f; tp.color = Color.argb(220, 255, 255, 255); tp.textAlign = Paint.Align.CENTER; c.drawText("2 + 2 = ?", W / 2, wy + 80f, tp); tp.textAlign = Paint.Align.LEFT }
+            "store", "restaurant", "kitchen" -> for (row in 0..1) { fill.color = Color.rgb(170, 120, 80); rect.set(r.left + 40f, wy - 30f + row * 120f, r.right - 40f, wy - 14f + row * 120f); c.drawRect(rect, fill)
+                for (k in 0 until 9) { fill.color = listOf(Color.rgb(235, 87, 87), Color.rgb(242, 201, 76), Color.rgb(47, 128, 237), Color.rgb(39, 174, 96))[(k + row) % 4]
+                    rect.set(r.left + 70f + k * 106f, wy - 110f + row * 120f, r.left + 140f + k * 106f, wy - 30f + row * 120f); c.drawRect(rect, fill); c.drawRect(rect, stroke) } }
+            "office", "police", "court" -> { fill.color = Color.rgb(250, 250, 250); rect.set(W / 2 - 120f, wy - 50f, W / 2 + 120f, wy + 130f); c.drawRect(rect, fill); c.drawRect(rect, stroke)
+                emoji(c, if (setting == "court") "⚖️" else if (setting == "police") "🚓" else "📈", W / 2, wy + 40f, 120f) }
+            "doctor", "hospital" -> { emoji(c, "🩺", W / 2 - 220f, wy + 40f, 120f); fill.color = Color.rgb(250, 250, 250); rect.set(W / 2 - 40f, wy - 40f, W / 2 + 160f, wy + 160f); c.drawRect(rect, fill); c.drawRect(rect, stroke)
+                fill.color = Color.rgb(235, 87, 87); c.drawRect(W / 2 + 40f, wy + 10f, W / 2 + 80f, wy + 110f, fill); c.drawRect(W / 2 + 10f, wy + 40f, W / 2 + 110f, wy + 80f, fill) }
+            "plane", "car" -> for (k in 0 until 3) { fill.color = Color.rgb(160, 210, 245); rect.set(r.left + 120f + k * 300f, wy - 40f, r.left + 300f + k * 300f, wy + 120f); c.drawRoundRect(rect, 70f, 70f, fill); c.drawRoundRect(rect, 70f, 70f, stroke)
+                fill.color = Color.WHITE; c.drawCircle(rect.centerX() + (((lt * 120) + k * 80) % 160 - 80).toFloat(), rect.centerY(), 22f, fill) }
+            "park", "street" -> { fill.color = Color.rgb(120, 190, 240); c.drawRect(r.left, r.top, r.right, floorY, fill)
+                for (k in 0 until 4) { val x = r.left + 130f + k * 270f; fill.color = Color.rgb(120, 82, 50); c.drawRect(x - 16f, floorY - 220f, x + 16f, floorY, fill); fill.color = Color.rgb(46, 160, 80); c.drawCircle(x, floorY - 250f, 90f, fill); c.drawCircle(x, floorY - 250f, 90f, stroke) } }
+            else -> { fill.color = Color.rgb(250, 240, 220); rect.set(W / 2 - 150f, wy - 40f, W / 2 + 150f, wy + 130f); c.drawRect(rect, fill); c.drawRect(rect, stroke)
+                emoji(c, SET_EMOJI[setting] ?: "🖼️", W / 2, wy + 45f, 110f) }
+        }
+        stroke.strokeWidth = 2f
+    }
+
+    /** The white rounded header banner on top of the whole skit, with its laughing emoji (the reels' signature). */
+    private fun headerBanner(c: Canvas, t: Double) {
+        val text = skit?.header?.trim().orEmpty()
+        if (text.isBlank()) return
+        val pop = spring(t / 0.4).toFloat().coerceIn(0.01f, 1.2f)
+        tp.typeface = black; tp.textSize = 54f; tp.textAlign = Paint.Align.LEFT; tp.style = Paint.Style.FILL
+        var size = 54f
+        while (tp.measureText(text) > W - 150f && size > 30f) { size -= 2f; tp.textSize = size }
+        val w = tp.measureText(text) + 72f; val h = size + 50f
+        val cy = 92f + h / 2
+        c.save(); c.scale(pop, pop, W / 2, cy)
+        fill.shader = null; fill.color = Color.argb(70, 0, 0, 0); rect.set(W / 2 - w / 2 + 6f, cy - h / 2 + 8f, W / 2 + w / 2 + 6f, cy + h / 2 + 8f); c.drawRoundRect(rect, h / 2, h / 2, fill)
+        fill.color = Color.WHITE; rect.set(W / 2 - w / 2, cy - h / 2, W / 2 + w / 2, cy + h / 2); c.drawRoundRect(rect, h / 2, h / 2, fill)
+        stroke.shader = null; stroke.color = Color.rgb(20, 20, 26); stroke.strokeWidth = 4f; c.drawRoundRect(rect, h / 2, h / 2, stroke); stroke.strokeWidth = 2f
+        tp.color = Color.rgb(20, 20, 26); c.drawText(text, W / 2 - w / 2 + 36f, cy + size * 0.36f, tp)
+        c.restore()
+    }
+
+    /** "Moments later..." time card between the setup and the twist (an original card, not a TV show's). */
+    private fun momentsLater(c: Canvas, lt: Double) {
+        val a = when { lt < 0.12 -> lt / 0.12; lt > MOMENTS_CARD - 0.2 -> (MOMENTS_CARD - lt) / 0.2; else -> 1.0 }.coerceIn(0.0, 1.0)
+        c.saveLayerAlpha(0f, 0f, W, H, (a * 255).toInt())
+        fill.shader = RadialGradient(W / 2, H / 2, H * 0.7f, Color.rgb(60, 140, 255), Color.rgb(20, 40, 140), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W, H, fill); fill.shader = null
+        tp.typeface = display; tp.textAlign = Paint.Align.CENTER
+        val wob = (6 * sin(lt * 14)).toFloat()
+        for ((k, line) in listOf("MOMENTS", "LATER...").withIndex()) {
+            val y = H / 2 - 40f + k * 190f
+            c.save(); c.rotate(if (k == 0) -4f + wob * 0.3f else 3f - wob * 0.3f, W / 2, y)
+            tp.textSize = 170f; tp.style = Paint.Style.STROKE; tp.strokeWidth = 22f; tp.color = Color.rgb(20, 20, 30); c.drawText(line, W / 2, y, tp)
+            tp.style = Paint.Style.FILL; tp.color = Color.rgb(255, 214, 40); c.drawText(line, W / 2, y, tp)
+            c.restore()
+        }
+        tp.textAlign = Paint.Align.LEFT; tp.strokeWidth = 0f
+        c.restore()
+    }
+
     private fun split3dPanel(c: Canvas, index: Int, lt: Double, dur: Double = 4.0) {
         // Bottom half: a 3D stage. Dark studio gradient, a floor grid sliding towards the viewer, and the scene's 3D shot,
         // centred in the part of the half that YouTube's buttons and title never cover.
@@ -1291,6 +1410,12 @@ class ScenePainter(
             scene3d.material = look.material
             fun drawShot() {
                 c.save(); c.scale(dolly, dolly, W / 2, STAGE_Y)
+                if (skit != null && sc.type in SKIT_TYPES) {
+                    // 3.31: the skit's cast acts the line in a 3D room (no entrance tricks: it is one continuous scene).
+                    skitRoom(c, r, sc.setting, lt)
+                    scene3d.skit(c, skit.cast, sc.speaker, sc.pose, lt, W / 2, STAGE_Y + 70f, SKIT_SIZE, sc.type == "laugh", talking = true)
+                    c.restore(); return
+                }
                 stageCamera(c, look.camera, lt, progress)
                 stageEntrance(c, look.entrance, lt)
                 stageMotion(c, look.motion, lt)
@@ -1543,7 +1668,9 @@ class ScenePainter(
         val base = if (look.paper) Color.rgb(244, 237, 222) else palette.bgTop
         scrim.shader = LinearGradient(
             0f, 0f, 0f, H,
-            intArrayOf(withAlpha(base, 225), withAlpha(base, 170), withAlpha(base, 165), withAlpha(base, 230)),
+            // 3.31 (owner: "I only see 1 or 2 pictures"): the wash hid 65-90% of every background picture, so they
+            // did not read as pictures. Now the picture shows clearly in the middle; the text keeps its shadow.
+            intArrayOf(withAlpha(base, BACKDROP_SCRIM[0]), withAlpha(base, BACKDROP_SCRIM[1]), withAlpha(base, BACKDROP_SCRIM[2]), withAlpha(base, BACKDROP_SCRIM[3])),
             floatArrayOf(0f, 0.32f, 0.62f, 1f), Shader.TileMode.CLAMP,
         )
         c.drawRect(0f, 0f, W, H, scrim)
@@ -2972,6 +3099,30 @@ class ScenePainter(
         const val SPLIT_CAPTION_Y = 1010f
 
         /** Talking scenes that get a matching picture or clip behind the words. */
+        /** 3.31: wall colours (top, bottom) of each skit place. */
+        val SET_COLORS: Map<String, Pair<Int, Int>> = mapOf(
+            "classroom" to (Color.rgb(250, 232, 190) to Color.rgb(236, 205, 150)), "school" to (Color.rgb(250, 232, 190) to Color.rgb(236, 205, 150)),
+            "store" to (Color.rgb(232, 244, 250) to Color.rgb(200, 222, 236)), "office" to (Color.rgb(226, 232, 242) to Color.rgb(196, 206, 224)),
+            "home" to (Color.rgb(255, 236, 214) to Color.rgb(240, 208, 176)), "street" to (Color.rgb(170, 215, 245) to Color.rgb(130, 190, 235)),
+            "doctor" to (Color.rgb(222, 246, 240) to Color.rgb(186, 228, 218)), "hospital" to (Color.rgb(222, 246, 240) to Color.rgb(186, 228, 218)),
+            "court" to (Color.rgb(214, 180, 140) to Color.rgb(170, 128, 90)), "plane" to (Color.rgb(236, 238, 244) to Color.rgb(206, 210, 222)),
+            "park" to (Color.rgb(170, 215, 245) to Color.rgb(130, 190, 235)), "restaurant" to (Color.rgb(255, 226, 200) to Color.rgb(232, 180, 140)),
+            "gym" to (Color.rgb(230, 230, 236) to Color.rgb(190, 190, 204)), "car" to (Color.rgb(200, 206, 220) to Color.rgb(160, 168, 190)),
+            "party" to (Color.rgb(250, 210, 240) to Color.rgb(220, 160, 230)), "bedroom" to (Color.rgb(214, 220, 255) to Color.rgb(180, 188, 240)),
+            "kitchen" to (Color.rgb(255, 244, 214) to Color.rgb(240, 220, 170)), "police" to (Color.rgb(214, 226, 250) to Color.rgb(170, 190, 236)),
+        )
+        val SET_EMOJI: Map<String, String> = mapOf(
+            "classroom" to "🏫", "school" to "🏫", "store" to "🛒", "office" to "💼", "home" to "🏠", "street" to "🚦", "doctor" to "🩺",
+            "hospital" to "🏥", "court" to "⚖️", "plane" to "✈️", "park" to "🌳", "restaurant" to "🍽️", "gym" to "🏋️", "car" to "🚗",
+            "party" to "🎉", "bedroom" to "🛏️", "kitchen" to "🍳", "police" to "🚓",
+        )
+        /** 3.31: scene types of a funny skit. */
+        val SKIT_TYPES = setOf("skit", "laugh")
+        /** 3.31: size of the skit characters (pixels per world unit) and how long the "Moments later..." card shows. */
+        const val SKIT_SIZE = 205f
+        const val MOMENTS_CARD = 1.1
+        /** 3.31: background-picture wash (alpha at top, upper middle, lower middle, bottom); was 225/170/165/230. */
+        val BACKDROP_SCRIM = intArrayOf(170, 95, 95, 190)
         private val BACKDROP_TYPES = setOf("statement", "question", "stat", "emoji", "list", "steps", "compare", "outro", "", "hook", "timeline", "tier")
         fun wantsBackdrop(type: String) = type.lowercase(Locale.ROOT) in BACKDROP_TYPES
 

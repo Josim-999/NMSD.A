@@ -45,6 +45,14 @@ data class Scene(
     var place: String = "",
     var lat: Double = 0.0,
     var lon: Double = 0.0,
+    /** Fun skit (3.31): who says this line (index into Project.cast), -1 = narrator. */
+    var speaker: Int = -1,
+    /** Fun skit: how the speaker acts this line: talk, shock, laugh, angry, sad, proud, point, dance, think, facepalm. */
+    var pose: String = "",
+    /** Fun skit: where the line happens (classroom, store, office, home, street, doctor, court, plane, park, restaurant...). */
+    var setting: String = "",
+    /** Fun skit: a "Moments later..." time card opens this line. */
+    var cut: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("say", say).put("type", type).put("text", text).put("emoji", emoji)
@@ -53,6 +61,7 @@ data class Scene(
         .put("highlight", highlight).put("query", query)
         .put("brand", brand).put("domain", domain).put("brands", JSONArray(brands)).put("wiki", wiki).put("emphasis", emphasis).put("library", library)
         .put("place", place).put("lat", lat).put("lon", lon)
+        .put("speaker", speaker).put("pose", pose).put("setting", setting).put("cut", cut)
 
     companion object {
         /** Reads both the stored shape and the model's {"say", "visual": {...}} shape. */
@@ -87,6 +96,10 @@ data class Scene(
                 place = v.optString("place").ifBlank { o.optString("place") },
                 lat = v.optDouble("lat", o.optDouble("lat", 0.0)).takeIf { !it.isNaN() && it in -90.0..90.0 } ?: 0.0,
                 lon = v.optDouble("lon", o.optDouble("lon", 0.0)).takeIf { !it.isNaN() && it in -180.0..180.0 } ?: 0.0,
+                speaker = o.optInt("speaker", v.optInt("speaker", -1)),
+                pose = o.optString("pose").ifBlank { v.optString("pose") }.lowercase().trim(),
+                setting = o.optString("setting").ifBlank { v.optString("setting") }.lowercase().trim(),
+                cut = o.optBoolean("cut", v.optBoolean("cut", false)),
             )
         }
     }
@@ -141,6 +154,12 @@ data class Project(
     var hookOptions: List<String> = emptyList(),
     /** Playbook score of the script, 0-100. */
     var scriptScore: Int = -1,
+    /** 3.31: "fun" = a funny animated skit (Fun Video Studio style), "" = the explainer Short. */
+    var format: String = "",
+    /** Fun skit characters, each "Name|male/female|kid/adult|shirt colour hex". */
+    var cast: List<String> = emptyList(),
+    /** Fun skit: the white header banner on top of the video ("The definition of real love 😂😂"). */
+    var header: String = "",
     val created: Long = System.currentTimeMillis(),
     var updated: Long = System.currentTimeMillis(),
 ) {
@@ -148,6 +167,8 @@ data class Project(
     fun video(root: File) = File(dir(root), "video.mp4")
     fun thumb(root: File) = File(dir(root), "thumb.jpg")
     fun displayTitle(): String = title.ifBlank { topic }
+    /** 3.31: a funny animated skit (Fun Video Studio). */
+    val isFun: Boolean get() = format == "fun"
 
     fun toJson(): JSONObject = JSONObject()
         .put("schema", Migrations.CURRENT)
@@ -166,6 +187,7 @@ data class Project(
         .put("take", take).put("mood", mood).put("style", style)
         .put("madeForKids", madeForKids).put("paidPromotion", paidPromotion).put("sensitive", sensitive)
         .put("scheduledAt", scheduledAt).put("scheduleZone", scheduleZone).put("scheduleState", scheduleState).put("writer", writer).put("hookOptions", JSONArray(hookOptions)).put("scriptScore", scriptScore)
+        .put("format", format).put("cast", JSONArray(cast)).put("header", header)
         .put("created", created).put("updated", updated)
 
     companion object {
@@ -207,6 +229,9 @@ data class Project(
             writer = o.optString("writer"),
             hookOptions = strings(o.optJSONArray("hookOptions")),
             scriptScore = o.optInt("scriptScore", -1),
+            format = o.optString("format"),
+            cast = strings(o.optJSONArray("cast")),
+            header = o.optString("header"),
             created = o.optLong("created", System.currentTimeMillis()),
             updated = o.optLong("updated", System.currentTimeMillis()),
         )

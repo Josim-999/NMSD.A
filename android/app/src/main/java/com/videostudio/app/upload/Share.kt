@@ -125,6 +125,18 @@ object Share {
         return runCatching { context.startActivity(intent); true }.getOrDefault(false)
     }
 
+    /** 3.31: shares any file of a project (a dubbed soundtrack, subtitles, the all-languages video). */
+    fun shareFile(context: Context, file: File, mime: String) {
+        val u = uri(context, file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, u)
+            clipData = ClipData.newRawUri(file.name, u)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share ${file.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun shareAny(context: Context, video: File, caption: String) {
         copy(context, "caption", caption)
         val u = uri(context, video)
@@ -181,7 +193,7 @@ object Share {
             return uri
         }
         // Android 8-9: app-specific Movies folder, shared through our FileProvider.
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Video Studio")
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), com.videostudio.app.BuildConfig.APP_NAME)
         dir.mkdirs()
         val dest = File(dir, fileName(name))
         video.copyTo(dest, overwrite = true)

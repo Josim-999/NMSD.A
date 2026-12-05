@@ -37,23 +37,35 @@ jobs:
           echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      # Fun Video Studio (3.31) has its own key. Optional secrets:
+      #   FUN_KEYSTORE_BASE64   base64 of funvideostudio-release.jks
+      #   FUN_KEYSTORE_PASSWORD its password (alias funvideostudio)
+      - name: Restore the Fun Video Studio key (optional)
+        env:
+          FUN_B64: ${{ secrets.FUN_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$FUN_B64" ]; then
+            echo "$FUN_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/fun.jks"
+            echo "FUN_STORE_FILE=$RUNNER_TEMP/fun.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Test
         env:
           STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testStudioDebugUnitTest :app:testFunDebugUnitTest
 
       - name: Build the signed APK
         env:
           STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleStudioRelease
 
       - name: Check it installs over the app (same key)
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=app/build/outputs/apk/studio/release/app-studio-release.apk
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           SHA=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           echo "Signed with $SHA"
@@ -64,7 +76,19 @@ jobs:
           cp "$APK" "VideoStudio-$NAME-$CODE.apk"
           echo "APK_NAME=VideoStudio-$NAME-$CODE" >> "$GITHUB_ENV"
 
+      - name: Build Fun Video Studio
+        if: env.FUN_STORE_FILE != ''
+        env:
+          FUN_STORE_PASSWORD: ${{ secrets.FUN_KEYSTORE_PASSWORD }}
+          FUN_KEY_ALIAS: funvideostudio
+          FUN_KEY_PASSWORD: ${{ secrets.FUN_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleFunRelease
+          cp app/build/outputs/apk/fun/release/app-fun-release.apk FunVideoStudio.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
-          path: android/VideoStudio-*.apk
+          path: |
+            android/VideoStudio-*.apk
+            android/FunVideoStudio.apk

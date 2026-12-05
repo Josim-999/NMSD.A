@@ -45,7 +45,7 @@ class BackgroundJob : android.app.job.JobService() {
                             // already finished -> nothing to do; otherwise the app was closed mid-script, so finish it here.
                             if (app.jobs.isRunning(id)) { scheduleResume(this, id); jobFinished(params, false); return@thread }
                             if (p.status == com.videostudio.app.data.Status.SCRIPTED && p.scenes.isNotEmpty() && p.error.isBlank()) { jobFinished(params, false); return@thread }
-                            notify(this, id, "Finishing your script: ${p.displayTitle()}", "The app was closed, so Video Studio is writing it in the background.")
+                            notify(this, id, "Finishing your script: ${p.displayTitle()}", "The app was closed, so ${com.videostudio.app.BuildConfig.APP_NAME} is writing it in the background.")
                             pipeline.writeScript(p)
                             notify(this, id, "Script ready: ${p.displayTitle()}", "Open it to make the video.")
                         }

@@ -29,7 +29,7 @@ class KeepAliveService : Service() {
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentTitle("Waiting for Google sign-in")
-            .setContentText("Finish on Google's page; Video Studio opens again by itself.")
+            .setContentText("Finish on Google's page; ${com.videostudio.app.BuildConfig.APP_NAME} opens again by itself.")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()

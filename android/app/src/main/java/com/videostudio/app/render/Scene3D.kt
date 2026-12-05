@@ -889,6 +889,159 @@ class Scene3D {
         path.fillType = Path.FillType.WINDING
     }
 
+    // ---------------- 3.31: Fun Video Studio skit characters ----------------
+
+    /**
+     * The skit's cast acting one line, in 3D: round white heads with bold outlines and simple cartoon faces (the look of
+     * the owner's reference reels), coloured shirts, real shaded 3D bodies and limbs. [speaker] acts [pose] and talks
+     * (mouth moving); the others listen and face the speaker; on the laugh ending everyone laughs.
+     * [cast] gives each character's shirt colour, gender (hair) and age (a kid is smaller).
+     */
+    fun skit(c: Canvas, cast: List<com.videostudio.app.ai.FunSkit.Character>, speaker: Int, pose: String, lt: Double,
+             cx: Float, cy: Float, s: Float, laughEnding: Boolean, talking: Boolean) {
+        val n = cast.size.coerceIn(1, 3)
+        val xs = when (n) { 1 -> listOf(0f); 2 -> listOf(-0.62f, 0.62f); else -> listOf(-0.85f, 0f, 0.85f) }
+        val sp = speaker.coerceIn(0, n - 1)
+        // Slow push towards whoever is speaking (the editor's "punch in" on the line).
+        val push = (0.06f * kotlin.math.min(1f, lt.toFloat() / 1.6f))
+        val camX = -xs[sp] * s * push * 2.2f
+        // Far characters first (the speaker steps slightly forward).
+        val order = (0 until n).sortedBy { if (it == sp) 1 else 0 }
+        for (i in order) {
+            val ch = cast[i]
+            val facing = when { laughEnding -> 0f; i == sp -> if (n == 1) 0f else if (xs[sp] <= 0f) 1f else -1f; else -> if (xs[i] < xs[sp]) 1f else -1f }
+            val myPose = when { laughEnding -> "laugh"; i == sp -> pose; pose in setOf("shock", "laugh") -> "listen_" + pose; else -> "listen" }
+            val scale = (if (ch.age == "kid") 0.8f else 1f) * (if (i == sp && !laughEnding) 1.04f else 1f)
+            toon(c, ch, myPose, lt + i * 0.37, cx + camX + xs[i] * s * (1f + push), cy + (if (ch.age == "kid") s * 0.2f else 0f), s * scale,
+                facing, talking = talking && (i == sp || laughEnding))
+        }
+    }
+
+    /** One cartoon character at (cx, cy) facing right (+1), left (-1) or the camera (0). */
+    private fun toon(c: Canvas, ch: com.videostudio.app.ai.FunSkit.Character, pose: String, lt: Double, cx: Float, cy: Float, s: Float, facing: Float, talking: Boolean) {
+        val t = lt.toFloat()
+        val yaw = if (facing == 0f) 0.15f * sin(t * 0.7f) else -facing * 0.95f
+        val pitch = 0.06f
+        val breathe = 0.012f * sin(t * 2.2f)
+        var bodyY = breathe
+        var lean = 0f
+        var la = Limb(0.08f, 0.14f, 0.3f); var ra = Limb(0.08f, 0.14f, 0.3f)
+        var ll = Limb(0f, 0.05f, 0f); var rl = Limb(0f, 0.05f, 0f)
+        // The talking hand: the arm nearest the other character gestures with the words.
+        val g = 0.22f * sin(t * 5.2f) + 0.12f * sin(t * 8.3f)
+        when (pose) {
+            "talk" -> { ra = Limb(0.75f + g, 0.35f, 0.9f + g); la = Limb(0.15f, 0.12f, 0.35f) }
+            "shock" -> { val k = kotlin.math.min(1f, t / 0.25f); la = Limb(0.3f, 0.3f + 1.6f * k, 0.5f); ra = Limb(0.3f, 0.3f + 1.6f * k, 0.5f); bodyY += 0.06f * k * kotlin.math.abs(sin(t * 3f)); lean = -0.08f }
+            "laugh" -> { val b = kotlin.math.abs(sin(t * 13f)); la = Limb(0.95f, 0.25f, 1.7f); ra = Limb(0.95f, 0.25f, 1.7f); bodyY += 0.035f * b; lean = 0.12f * b }
+            "angry" -> { la = Limb(0.15f, 0.95f, 2.2f); ra = Limb(0.15f, 0.95f, 2.2f); lean = 0.1f; ll = Limb(0f, 0.12f, 0f); rl = Limb(0f, 0.12f, 0f) }
+            "sad", "cry" -> { la = Limb(0.05f, 0.05f, 0.1f); ra = Limb(0.05f, 0.05f, 0.1f); bodyY -= 0.03f; lean = 0.14f }
+            "proud" -> { la = Limb(1.15f, -0.25f, 2.3f); ra = Limb(1.1f, -0.2f, 2.35f); lean = -0.06f }
+            "point" -> { ra = Limb(1.45f, 0.3f, 0.05f + 0.05f * sin(t * 6f)); la = Limb(0.1f, 0.12f, 0.3f) }
+            "dance" -> { val d = sin(t * 7f); la = Limb(0.2f, 2.3f + 0.3f * d, 0.4f); ra = Limb(0.2f, 1.4f - 0.3f * d, 0.6f); bodyY += 0.07f * kotlin.math.abs(d); ll = Limb(0.35f * d, 0.1f, 0.3f * kotlin.math.max(0f, d)); rl = Limb(-0.35f * d, 0.1f, 0.3f * kotlin.math.max(0f, -d)) }
+            "think" -> { la = Limb(1.05f, 0.35f, 2.35f); ra = Limb(0.75f, -0.15f, 1.6f) }
+            "facepalm" -> { ra = Limb(1.25f, 0.05f, 2.55f); la = Limb(0.1f, 0.12f, 0.3f); lean = 0.1f }
+            "shrug" -> { val u = 0.5f + 0.5f * sin(t * 2.5f); la = Limb(0.35f, 0.7f + 0.15f * u, 1.7f); ra = Limb(0.35f, 0.7f + 0.15f * u, 1.7f) }
+            "listen_shock" -> { la = Limb(0.25f, 0.4f, 0.9f); ra = Limb(0.25f, 0.4f, 0.9f); lean = -0.06f }
+            "listen_laugh" -> { val b = kotlin.math.abs(sin(t * 11f)); la = Limb(0.8f, 0.2f, 1.5f); ra = Limb(0.8f, 0.2f, 1.5f); bodyY += 0.02f * b }
+        }
+        val shirt = ch.shirt
+        val pants = Color.rgb(44, 48, 66)
+        val skin = Color.rgb(250, 250, 248)
+        val sh = floatArrayOf(0f, 0.78f + bodyY, 0f); val hip = floatArrayOf(0f, -0.05f + bodyY, 0f)
+        fun arm(side: Float, l: Limb): Triple<FloatArray, FloatArray, FloatArray> {
+            val s0 = floatArrayOf(side * 0.3f, sh[1], lean * 0.5f); val e = add(s0, dir(l.pitch, l.roll, side), 0.42f)
+            val h = add(e, dir(l.pitch + l.bend, l.roll * 0.8f, side), 0.4f); return Triple(s0, e, h)
+        }
+        fun leg(side: Float, l: Limb): Triple<FloatArray, FloatArray, FloatArray> {
+            val h0 = floatArrayOf(side * 0.14f, hip[1], 0f); val k = add(h0, dir(l.pitch, l.roll, side), 0.5f)
+            val f = add(k, dir(l.pitch - l.bend, l.roll, side), 0.5f); return Triple(h0, k, f)
+        }
+        val armL = arm(-1f, la); val armR = arm(1f, ra); val legL = leg(-1f, ll); val legR = leg(1f, rl)
+        // Contact shadow on the floor.
+        val foot = project(floatArrayOf(0f, -1.05f, 0f), cx, cy, s, yaw, pitch)
+        fill.shader = RadialGradient(foot[0], foot[1], s * 0.75f, Color.argb(110, 0, 0, 0), 0, Shader.TileMode.CLAMP)
+        c.save(); c.scale(1f, 0.22f, foot[0], foot[1]); c.drawCircle(foot[0], foot[1], s * 0.75f, fill); c.restore(); fill.shader = null
+        val parts = listOf(legL to pants, legR to pants, armL to shirt, armR to shirt)
+        fun depth(tr: Triple<FloatArray, FloatArray, FloatArray>) = project(tr.second, cx, cy, s, yaw, pitch)[2]
+        val bodyZ = project(floatArrayOf(0f, 0.4f, 0f), cx, cy, s, yaw, pitch)[2]
+        val (back, front) = parts.partition { depth(it.first) > bodyZ }
+        fun tube(tr: Triple<FloatArray, FloatArray, FloatArray>, col: Int) {
+            val a = project(tr.first, cx, cy, s, yaw, pitch); val b = project(tr.second, cx, cy, s, yaw, pitch); val e = project(tr.third, cx, cy, s, yaw, pitch)
+            val w = 0.16f * a[3]
+            edge.strokeCap = Paint.Cap.ROUND
+            // Bold cartoon outline, then the shaded limb, then a highlight.
+            edge.color = Color.rgb(18, 18, 24); edge.strokeWidth = w + s * 0.035f
+            c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge)
+            edge.color = shadeColor(col, 0.78f); edge.strokeWidth = w
+            c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge)
+            edge.color = mix(col, Color.WHITE, 0.3f); edge.strokeWidth = w * 0.4f
+            c.save(); c.translate(-w * 0.15f, -w * 0.15f); c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge); c.restore()
+            edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            // Hands are white like the head; shoes are dark.
+            fill.shader = null; fill.color = Color.rgb(18, 18, 24); c.drawCircle(e[0], e[1], w * 0.7f + s * 0.018f, fill)
+            fill.color = if (col == pants) Color.rgb(30, 30, 38) else skin; c.drawCircle(e[0], e[1], w * 0.7f, fill)
+        }
+        back.forEach { tube(it.first, it.second) }
+        val oldMaterial = material; material = 0 // smooth solid shading (toon draws the mesh lines)
+        render(c, listOf(Item(sphere, floatArrayOf(0.34f, 0.5f, 0.24f), floatArrayOf(0f, 0.38f + bodyY, lean * 0.3f), shirt),
+            Item(sphere, floatArrayOf(0.26f, 0.2f, 0.2f), floatArrayOf(0f, -0.02f + bodyY, 0f), pants)), cx, cy, s, yaw, pitch, edges = false)
+        material = oldMaterial
+        // The head: a big round white head with a bold outline, drawn as a lit ball.
+        val head = project(floatArrayOf(0f, 1.24f + bodyY, lean * 0.9f), cx, cy, s, yaw, pitch)
+        val hr = 0.34f * head[3]
+        fill.shader = null; fill.color = Color.rgb(18, 18, 24); c.drawCircle(head[0], head[1], hr + s * 0.03f, fill)
+        fill.shader = RadialGradient(head[0] - hr * 0.35f, head[1] - hr * 0.4f, hr * 1.5f, intArrayOf(Color.WHITE, skin, Color.rgb(214, 216, 224)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(head[0], head[1], hr, fill); fill.shader = null
+        if (ch.female) { // hair: a dark cap and a ponytail behind
+            fill.color = Color.rgb(46, 30, 24)
+            path.reset(); path.addArc(head[0] - hr * 1.02f, head[1] - hr * 1.05f, head[0] + hr * 1.02f, head[1] + hr * 0.9f, 180f, 180f); c.drawPath(path, fill)
+            c.drawCircle(head[0] - facing * hr * 0.95f, head[1] + hr * 0.1f, hr * 0.38f, fill)
+        }
+        // Face, turned towards where the character looks.
+        val fx = head[0] + facing * hr * 0.32f
+        val fy = head[1] + hr * 0.05f
+        val ink = Color.rgb(18, 18, 24)
+        val blink = ((t * 0.9f + ch.name.length) % 3.2f) < 0.12f
+        fill.color = ink
+        val eyeH = when { blink -> hr * 0.04f; pose == "shock" || pose == "listen_shock" -> hr * 0.2f; pose == "laugh" || pose == "listen_laugh" -> hr * 0.05f; else -> hr * 0.14f }
+        for (dx in listOf(-0.28f, 0.28f)) {
+            val ex = fx + dx * hr; val ey = fy - hr * 0.18f
+            if (pose == "laugh" || pose == "listen_laugh") { // happy closed eyes ^ ^
+                edge.color = ink; edge.strokeWidth = hr * 0.08f; edge.strokeCap = Paint.Cap.ROUND
+                c.drawLine(ex - hr * 0.1f, ey + hr * 0.04f, ex, ey - hr * 0.06f, edge); c.drawLine(ex, ey - hr * 0.06f, ex + hr * 0.1f, ey + hr * 0.04f, edge)
+                edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            } else c.drawOval(ex - hr * 0.08f, ey - eyeH, ex + hr * 0.08f, ey + eyeH, fill)
+            // Eyebrows tell the emotion.
+            edge.color = ink; edge.strokeWidth = hr * 0.07f; edge.strokeCap = Paint.Cap.ROUND
+            val inner = if (dx < 0) 1f else -1f
+            when (pose) {
+                "angry" -> c.drawLine(ex - hr * 0.12f * inner, ey - hr * 0.38f, ex + hr * 0.1f * inner, ey - hr * 0.22f, edge)
+                "sad", "cry" -> c.drawLine(ex - hr * 0.12f * inner, ey - hr * 0.24f, ex + hr * 0.1f * inner, ey - hr * 0.36f, edge)
+                "shock", "listen_shock" -> c.drawLine(ex - hr * 0.1f, ey - hr * 0.44f, ex + hr * 0.1f, ey - hr * 0.44f, edge)
+                else -> {}
+            }
+            edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+        }
+        // Mouth: moves with the words while talking.
+        val open = if (talking) (0.5f + 0.5f * sin(t * 17f)) * (0.6f + 0.4f * sin(t * 5.3f)).coerceAtLeast(0f) else 0f
+        val my = fy + hr * 0.38f
+        when {
+            pose == "laugh" || pose == "listen_laugh" -> { // big open laugh
+                fill.color = ink; path.reset(); path.addArc(fx - hr * 0.34f, my - hr * 0.26f, fx + hr * 0.34f, my + hr * 0.3f, 0f, 180f); path.close(); c.drawPath(path, fill)
+                fill.color = Color.rgb(232, 86, 96); c.drawCircle(fx, my + hr * 0.16f, hr * 0.12f, fill)
+            }
+            pose == "shock" || pose == "listen_shock" -> { fill.color = ink; c.drawOval(fx - hr * 0.12f, my - hr * 0.1f, fx + hr * 0.12f, my + hr * (0.14f + 0.08f * open), fill) }
+            open > 0.08f -> { fill.color = ink; c.drawOval(fx - hr * 0.17f, my - hr * 0.06f, fx + hr * 0.17f, my + hr * (0.04f + 0.2f * open), fill) }
+            pose == "sad" || pose == "cry" -> { edge.color = ink; edge.strokeWidth = hr * 0.08f; path.reset(); path.addArc(fx - hr * 0.2f, my, fx + hr * 0.2f, my + hr * 0.3f, 200f, 140f); c.drawPath(path, edge); edge.strokeWidth = 1.2f }
+            pose == "angry" -> { edge.color = ink; edge.strokeWidth = hr * 0.08f; c.drawLine(fx - hr * 0.16f, my + hr * 0.06f, fx + hr * 0.16f, my + hr * 0.02f, edge); edge.strokeWidth = 1.2f }
+            else -> { edge.color = ink; edge.strokeWidth = hr * 0.08f; path.reset(); path.addArc(fx - hr * 0.2f, my - hr * 0.2f, fx + hr * 0.2f, my + hr * 0.12f, 20f, 140f); c.drawPath(path, edge); edge.strokeWidth = 1.2f }
+        }
+        if (pose == "cry") { fill.color = Color.argb(220, 90, 180, 255); for (k in 0..1) { val ty = fy + ((t * 1.4f + k * 0.5f) % 1f) * hr * 0.9f; c.drawCircle(fx + (if (k == 0) -0.28f else 0.28f) * hr, ty, hr * 0.06f, fill) } }
+        if (pose == "angry") { fill.color = Color.argb(160, 255, 70, 70); c.drawCircle(fx - hr * 0.42f, fy + hr * 0.2f, hr * 0.1f, fill); c.drawCircle(fx + hr * 0.42f, fy + hr * 0.2f, hr * 0.1f, fill) }
+        if (pose == "facepalm" || pose == "shock") { fill.color = Color.argb(200, 120, 200, 255); c.drawCircle(head[0] + hr * 0.75f, head[1] - hr * 0.5f, hr * 0.09f, fill) }
+        front.forEach { tube(it.first, it.second) }
+    }
+
     // ---------------- 3.27: a 3D character doing a task ----------------
 
     /** Arm or leg pose: forward swing, sideways spread, elbow/knee bend (radians). */

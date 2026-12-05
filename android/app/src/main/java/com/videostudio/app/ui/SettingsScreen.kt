@@ -407,6 +407,9 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (n in listOf(0, 3, 5, 8)) FilterChip(selected = tracks == n, onClick = { tracks = n; s.subtitleTracks = n }, label = { Text(if (n == 0) "Titles only" else "$n", fontSize = 12.sp) })
                     }
+                    // 3.31: dubbed voices (the characters speak each language), made right after a funny video.
+                    var dub by remember { mutableStateOf(s.dubAudio) }
+                    ToggleRow("Dub funny videos into these languages", "After each funny skit, the same characters speak every language above (same music). You get one video with a selectable audio track per language, plus each language's soundtrack for YouTube Studio and Facebook. Any video can also be dubbed from its screen.", dub) { dub = it; s.dubAudio = it }
                 }
                 var st by remember { mutableStateOf(s.stutter12) }
                 ToggleRow("12 fps handmade graphics", "Graphics move in deliberate steps (documentary style) while captions and camera stay smooth. Paper sketch always uses it.", st) { st = it; s.stutter12 = it }
@@ -435,7 +438,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
             }
 
             Section("About") {
-                Text("Video Studio ${com.videostudio.app.BuildConfig.VERSION_NAME} (build ${com.videostudio.app.BuildConfig.VERSION_CODE})")
+                Text("${com.videostudio.app.BuildConfig.APP_NAME} ${com.videostudio.app.BuildConfig.VERSION_NAME} (build ${com.videostudio.app.BuildConfig.VERSION_CODE})")
                 Spacer(Modifier.height(6.dp))
                 Hint(
                     "Keys are stored only on this phone, in the app's private storage. Videos are made on the phone: only the script requests (Gemini), " +

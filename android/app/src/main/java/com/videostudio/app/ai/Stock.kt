@@ -15,18 +15,25 @@ object Stock {
         .build()
 
     /** Downloads the best portrait photo for [query] into [out]. Returns the credit line, or null. */
-    fun pexelsPhoto(key: String, query: String, out: File): String? {
+    /**
+     * 3.31 fix (owner: "only 1 or 2 pictures"): Pexels always gave its first result, so every picture slot of a scene
+     * downloaded the SAME photo (a 4-picture slideshow showed one picture four times). Now it takes the first photo
+     * [claim] accepts (the finder's never-repeat set), from 30 results; the search answer is cached by the caller.
+     */
+    fun pexelsPhoto(key: String, query: String, out: File, claim: (String) -> Boolean = { true }, cache: MutableMap<String, String>? = null): String? {
         if (key.isBlank() || query.isBlank()) return null
         val url = "https://api.pexels.com/v1/search".toHttpUrl().newBuilder()
             .addQueryParameter("query", query.take(80))
             .addQueryParameter("orientation", "portrait")
-            .addQueryParameter("per_page", "5")
+            .addQueryParameter("per_page", "30")
             .build()
-        val json = http.newCall(Request.Builder().url(url).header("Authorization", key).build()).execute().use {
+        val body = cache?.get(url.toString()) ?: http.newCall(Request.Builder().url(url).header("Authorization", key).build()).execute().use {
             if (!it.isSuccessful) return null
-            JSONObject(it.body?.string() ?: return null)
-        }
-        val photo = json.optJSONArray("photos")?.optJSONObject(0) ?: return null
+            it.body?.string() ?: return null
+        }.also { cache?.put(url.toString(), it) }
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val arr = json.optJSONArray("photos") ?: return null
+        val photo = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.firstOrNull { claim("pexels:" + it.optLong("id")) } ?: return null
         val src = photo.optJSONObject("src") ?: return null
         val image = src.optString("portrait").ifBlank { src.optString("large") }.ifBlank { return null }
         http.newCall(Request.Builder().url(image).build()).execute().use { resp ->

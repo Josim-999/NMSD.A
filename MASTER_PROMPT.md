@@ -1,4 +1,4 @@
-# Video Studio: master prompt (state at version 3.30)
+# Video Studio: master prompt (state at version 3.31)
 
 The full app (every feature up to 3.30) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.30). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.31). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.30. If it was merged into main, continue from the newest commit that contains
-  "3.30" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.31. If it was merged into main, continue from the newest commit that contains
+  "3.31" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -88,10 +88,19 @@ MY STANDING RULES (never break them)
     Multi-language on by default: YouTube gets translated titles/descriptions and subtitle tracks (one free-first AI call
     after the video); Facebook/Instagram use Meta's own voice translation (the app shows how). Reels tactics from the owner's
     reference page (laugh_and_repeat10): delayed reveal (rule of three, twist at 70-80%) and a teaser first line on IG/FB/TikTok.
+26. Since 3.31: FUN VIDEO STUDIO, a second flavor ("fun": com.funvideostudio.app, name Fun Video Studio, scheme
+    funvideostudio) of the same code; "studio" is Video Studio, unchanged. Fun projects (format "fun") are funny skits in the
+    Laugh & Repeat style (ai/FunSkit, Pipeline.writeFunScript), acted by 3D cartoon characters (Scene3D.skit/toon) with a
+    header banner and "Moments later" card (ScenePainter), one natural voice per character (voice/CastVoices), and dubbed
+    language tracks (work/Dub, VideoRenderer.addAudioTracks). Pictures: Pexels no longer repeats result 0; MD5 guard.
+    Fun key: its own keystore (alias funvideostudio, certificate SHA-256
+    08176ac08f93ca02cc5af8387454cef66d85ec9b37c060977f1662f4b8b34122), given to the owner as funvideostudio-release.jks;
+    restore it with fun.store.file/fun.store.password/fun.key.alias/fun.key.password in android/keystore.properties.
+    Tasks: testStudioDebugUnitTest / testFunDebugUnitTest, assembleStudioRelease / assembleFunRelease.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.30 -> 3.31).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.31 -> 3.32).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.

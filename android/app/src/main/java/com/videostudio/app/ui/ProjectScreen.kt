@@ -438,6 +438,9 @@ private fun ColumnScope.VideoTab(app: App, p: Project, job: JobState?) {
         }) { Text("Save to gallery") }
     }
 
+    // ---- 3.31: the same video in other languages (dubbed voices viewers can pick) ----
+    LanguagesSection(app, p, busy)
+
     // ---- Schedule for US viewers: YouTube publishes it at the time, the phone can be offline ----
     ScheduleSection(app, p, busy) { saveText() }
 
@@ -702,7 +705,7 @@ private fun PostAllProgress(app: App, st: com.videostudio.app.upload.PostAllStat
         Spacer(Modifier.height(10.dp))
         when {
             st.finished -> {
-                Hint("Video Studio opened ${st.done.size} app${if (st.done.size == 1) "" else "s"} with your video. The video is also in your gallery (Movies/Video Studio).")
+                Hint("${com.videostudio.app.BuildConfig.APP_NAME} opened ${st.done.size} app${if (st.done.size == 1) "" else "s"} with your video. The video is also in your gallery (Movies/${com.videostudio.app.BuildConfig.APP_NAME}).")
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { app.postAll.stop() }) { Text("Close") }
@@ -900,5 +903,39 @@ private fun AutoPostSetup(app: App) {
         for (pl in com.videostudio.app.upload.AutoPost.PLATFORMS) FilterChip(selected = pl in plats, onClick = {
             plats = if (pl in plats) plats - pl else plats + pl; s.autoPostPlatforms = com.videostudio.app.upload.AutoPost.PLATFORMS.filter { it in plats }
         }, label = { Text(com.videostudio.app.upload.AutoPost.name(pl), fontSize = 12.sp) })
+    }
+}
+
+
+/**
+ * 3.31 (multi-language): the video's voices dubbed into the languages chosen in Settings, so viewers in other countries
+ * can pick their language. One video with every language as a selectable audio track, plus each language's soundtrack
+ * and subtitles for YouTube Studio and Facebook's audio tracks.
+ */
+@Composable
+private fun LanguagesSection(app: App, p: com.videostudio.app.data.Project, busy: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val folder = com.videostudio.app.work.Dub.folder(p.dir(app.store.root))
+    val all = java.io.File(folder, "video_all_languages.mp4")
+    val wavs = folder.listFiles { f -> f.name.startsWith("dub_") && f.name.endsWith(".wav") }?.sortedBy { it.name }.orEmpty()
+    Section("Languages (dubbed voices)") {
+        val names = app.settings.languages.joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }
+        Hint(if (wavs.isEmpty()) "Make this video speak $names too: the same characters' voices in each language, with the same music."
+            else "Ready in ${wavs.size} language(s). On YouTube: Studio → Languages → Add language → Audio, upload that language's soundtrack. " +
+                "On Facebook: Meta Business Suite → the video → Audio tracks. The all-languages video lets viewers switch the audio track in their player.")
+        Spacer(Modifier.height(8.dp))
+        Button(enabled = !busy && p.video(app.store.root).exists(), onClick = {
+            app.jobs.start(p.id, "dub") { it.dub(app.store.get(p.id) ?: p) }
+        }) { Text(if (wavs.isEmpty()) "Dub into languages" else "Dub again") }
+        if (all.exists()) TextButton(onClick = { com.videostudio.app.upload.Share.shareFile(ctx, all, "video/mp4") }) { Text("Share the all-languages video") }
+        for (w in wavs) {
+            val code = w.name.removePrefix("dub_").removeSuffix(".wav")
+            val srt = java.io.File(folder, "subs_$code.srt")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(com.videostudio.app.ai.Translate.LANGUAGES[code] ?: code, Modifier.weight(1f), fontSize = 14.sp)
+                TextButton(onClick = { com.videostudio.app.upload.Share.shareFile(ctx, w, "audio/wav") }) { Text("Soundtrack") }
+                if (srt.exists()) TextButton(onClick = { com.videostudio.app.upload.Share.shareFile(ctx, srt, "application/x-subrip") }) { Text("Subtitles") }
+            }
+        }
     }
 }

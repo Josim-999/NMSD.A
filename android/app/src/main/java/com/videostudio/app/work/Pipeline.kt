@@ -93,6 +93,7 @@ class Pipeline(
     private fun freeFirstOn() = settings.freeFirst
 
     fun writeScript(p: Project, feedback: String = "") {
+        if (p.isFun) { writeFunScript(p, feedback); return }
         // The script step has a time limit: slow or overloaded AI services are skipped, and if none answers in
         // time the built-in writer finishes at once, so the video is never held up for long.
         scriptDeadline = System.currentTimeMillis() + SCRIPT_LIMIT_MS
@@ -208,6 +209,40 @@ class Pipeline(
         store.save(p)
         val words = p.scenes.sumOf { it.say.split(Regex("\\s+")).size }
         log("Script ready with ${reply.model}: ${p.scenes.size} scenes, $words words.")
+    }
+
+    /**
+     * 3.31 (Fun Video Studio): a funny animated skit from the topic alone. One AI call on the same free-first chain as
+     * every script (free Gemini keys, then the free AIs raced, the paid key last), one rewrite only when the skit has a
+     * clear problem. No research step and no judge poll: a skit is one joke, not an explainer.
+     */
+    private fun writeFunScript(p: Project, feedback: String) {
+        scriptDeadline = System.currentTimeMillis() + SCRIPT_LIMIT_MS
+        step(if (feedback.isBlank()) "Writing the funny skit" else "Rewriting the skit", null)
+        log("Writing a comedy skit about \"${p.topic.take(60)}\"…")
+        val reply = try { scriptReply(com.videostudio.app.ai.FunSkit.prompt(p, feedback)) } catch (e: Exception) {
+            if (cancelled()) throw e
+            throw GeminiQuotaError("No AI could write the skit right now (${e.message?.take(80)}). Add a free Gemini key or a free backup AI key in Settings, then try again.")
+        }
+        p.writer = reply.model
+        com.videostudio.app.ai.FunSkit.apply(p, extractJson(reply.text))
+        val issues = com.videostudio.app.ai.FunSkit.issues(p)
+        if (issues.isNotEmpty() && System.currentTimeMillis() < scriptDeadline - 30_000) {
+            log("Polishing the skit: ${issues.joinToString(" ").take(160)}")
+            runCatching {
+                val q = p.copy(scenes = p.scenes.toMutableList())
+                val better = scriptReply(com.videostudio.app.ai.FunSkit.prompt(p, issues.joinToString(" ")))
+                com.videostudio.app.ai.FunSkit.apply(q, extractJson(better.text))
+                if (com.videostudio.app.ai.FunSkit.issues(q).size < issues.size) {
+                    com.videostudio.app.ai.FunSkit.apply(p, extractJson(better.text)); p.writer = better.model
+                }
+            }.onFailure { log("Keeping the first skit (${it.message?.take(60)}).") }
+        }
+        p.scriptScore = (100 - 15 * com.videostudio.app.ai.FunSkit.issues(p).size).coerceAtLeast(40)
+        p.status = Status.SCRIPTED
+        p.error = ""
+        store.save(p)
+        log("Skit ready with ${reply.model}: ${p.scenes.size} lines, ${com.videostudio.app.ai.FunSkit.words(p.scenes)} words, ${p.cast.size} characters.")
     }
 
     /**
@@ -484,7 +519,8 @@ class Pipeline(
         // Brand names the script forgot to mark still get their logo (checked against the official site).
         val autoBrands = BrandSpotter.mark(p.scenes, p.topic + " " + p.title)
         if (autoBrands > 0) { log("Found $autoBrands brand name(s) in the script without a logo; adding them."); store.save(p) }
-        val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" }
+        // 3.31: every line of a funny skit gets its own pictures in the top half (15-20 a video).
+        val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" || (p.isFun && it.value.type in setOf("skit", "laugh")) }
         // The main subject of the video, for scenes that need a picture but have no search of their own.
         val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().take(3).joinToString(" ")
         val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() || it.value.brands.isNotEmpty() }
@@ -497,7 +533,7 @@ class Pipeline(
         val backdrops = java.util.concurrent.atomic.AtomicInteger()
         val stock = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank()
         // 3D split screen: decided before the downloads (3.22), so the bottom half's real 3D clips download with the rest.
-        val split3d = when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
+        val split3d = p.isFun || when (settings.split3dMode) { "always" -> true; "off" -> false; else -> Math.floorMod(p.style + p.id.hashCode(), 2) == 0 }
         val stageFound = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
         // Every picture and clip is looked at by Gemini before use: unrelated ones are thrown away.
         // 3.27: free Gemini keys look first, the paid key only when none of them can.
@@ -539,6 +575,7 @@ class Pipeline(
         // its slots are full: its own search, its Wikipedia article (the article's 10-30 photos, no key needed), the
         // companies it names, then the video's main topic and its article. Every candidate still passes the picture check.
         val sceneFiles = java.util.concurrent.ConcurrentHashMap<Int, MutableList<File>>()
+        val seenPictures: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         val topicWiki: String by lazy { runCatching { finder.findArticle(topicQuery.ifBlank { p.topic }) }.getOrDefault("") }
         fun slots(i: Int) = Math.round(est[i] / SceneMedia.Slideshow.EVERY).toInt().coerceIn(1, 4)
         fun timeLeft() = System.currentTimeMillis() < gatherStart + GATHER_LIMIT_MS - 3_000
@@ -555,11 +592,14 @@ class Pipeline(
             for ((q, w0) in ladder.distinct()) {
                 val w = if (w0 == "@topic") topicWiki else w0
                 if (q.isBlank() && w.isBlank()) continue
+                var dupes = 0
                 while (files.size < slots(i) && timeLeft() && !cancelled()) {
                     val g = File(dir, if (k == 0) "photo_$i.jpg" else "photo_${i}_$k.jpg")
                     val hit = checkedPhoto(q, w, g, scene.library.takeIf { q == own }.orEmpty(), scene.say) ?: break
+                    // 3.31: the same picture never shows twice in one video, whichever site it came from.
+                    if (!seenPictures.add(pictureKey(g))) { g.delete(); if (++dupes >= 3) break else continue }
                     credits.add(hit.credit); files.add(g); k++
-                    if (scene.type == "photo") pictures.incrementAndGet() else backdrops.incrementAndGet()
+                    if (scene.type in setOf("photo", "skit", "laugh")) pictures.incrementAndGet() else backdrops.incrementAndGet()
                 }
                 if (files.size >= slots(i)) return
             }
@@ -635,7 +675,8 @@ class Pipeline(
         // 3.22, Zach D Films-style bottom half: a real, free 3D-rendered animation clip for each scene's subject
         // (Pixabay's animation category first, then Pexels), checked by Gemini against what the scene says. Submitted
         // last, so the top half's pictures always come first; a scene without a good clip keeps the built-in 3D.
-        if (split3d && stock && settings.stageClips) {
+        // A funny skit's bottom half is its 3D characters acting the lines (never stock clips).
+        if (split3d && stock && settings.stageClips && !p.isFun) {
             val plan = com.videostudio.app.render.Scene3D.planShots(p.scenes) { p.scenes[it].brand.isNotBlank() }
             for ((i, scene) in p.scenes.withIndex()) {
                 val subject = com.videostudio.app.render.Scene3D.STAGE_SEARCH[plan[i]]
@@ -666,7 +707,12 @@ class Pipeline(
         // Acronyms are spelled out for the voice (RLHF -> R-L-H-F); the captions keep the written words.
         val script = Speech.forVoice(p.scenes.joinToString(" ") { it.say.trim() })
         step("Recording the voice", null)
-        val expressive: VoiceResult? = if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
+        // 3.31: a funny skit gives every character their own natural voice (one Microsoft neural voice each).
+        val castVoice: VoiceResult? = if (p.isFun) runCatching {
+            log("Voices: one natural voice per character (${p.cast.joinToString { it.substringBefore('|') }})…")
+            com.videostudio.app.voice.CastVoices.record(p, dir, settings.voiceRate, File(dir, "voice.mp3"), log = log, cancelled = cancelled)
+        }.onFailure { if (cancelled()) throw it; log("Character voices are not available right now (${it.message?.take(80)}); using one voice.") }.getOrNull() else null
+        val expressive: VoiceResult? = castVoice ?: if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
             log("Voice: expressive Gemini voice (${settings.expressiveVoiceName})…")
             GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
         }.onFailure { log("The expressive voice is not available right now (${it.message?.take(80)}); using the Microsoft voice.") }.getOrNull() else null
@@ -693,7 +739,7 @@ class Pipeline(
                 log("Trying the natural Gemini voice once more…")
                 return@run GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
             }
-            throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). Video Studio never uses a robotic voice, so it will record this video again by itself in a few minutes.")
+            throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). ${com.videostudio.app.BuildConfig.APP_NAME} never uses a robotic voice, so it will record this video again by itself in a few minutes.")
         }
         p.voiceUsed = voice.voice
         File(dir, "words.json").writeText(
@@ -703,7 +749,7 @@ class Pipeline(
         if (cancelled()) return
 
         // Just under 50 s? Hold the ending (comment question on screen, music playing) for up to 4.5 s.
-        val duration = if (voice.seconds < Prompts.MIN_SEC) minOf(Prompts.MIN_SEC + 0.5, voice.seconds + 4.5) else voice.seconds
+        val duration = if (p.isFun) voice.seconds + 0.6 else if (voice.seconds < Prompts.MIN_SEC) minOf(Prompts.MIN_SEC + 0.5, voice.seconds + 4.5) else voice.seconds
         if (duration > voice.seconds + 0.1) log(String.format("Holding the ending %.1f s so the video reaches %.0f s.", duration - voice.seconds, duration))
         val timeline = Timeline(p.scenes, voice.words, duration)
         // 3.30: scene times for the subtitle tracks in other languages (made at upload time).
@@ -834,6 +880,7 @@ class Pipeline(
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
             animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks, extraLogos = extraFinal,
+            skit = if (p.isFun) ScenePainter.Skit(p.header, p.cast.indices.map { com.videostudio.app.ai.FunSkit.character(p, it) }) else null,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920
@@ -914,6 +961,25 @@ class Pipeline(
         store.save(p)
         val total = (System.currentTimeMillis() - makeStart) / 1000
         log(String.format("Video ready: rendering took %d s; whole video %d min %02d s.", (System.currentTimeMillis() - started) / 1000, total / 60, total % 60))
+        // 3.31: Fun videos are dubbed into the chosen languages right away (a failure never touches the video).
+        if (p.isFun && settings.dubAudio && settings.multiLanguage && settings.languages.isNotEmpty() && !cancelled())
+            runCatching { dub(p) }.onFailure { if (cancelled()) throw it; log("Dubbed languages are not ready (${it.message?.take(80)}); the video is fine. Tap \"Dub into languages\" to try again.") }
+    }
+
+    /**
+     * 3.31: the video's voices in every language of Settings → Languages: one MP4 with a selectable audio track per
+     * language, plus each language's soundtrack (WAV) and subtitles (SRT) for YouTube and Facebook. See [Dub].
+     */
+    fun dub(p: Project) {
+        val dir = p.dir(store.root)
+        val video = p.video(store.root)
+        if (!video.exists()) throw IllegalStateException("Make the video first.")
+        val versions = translations(p)
+        if (versions.isEmpty()) throw IllegalStateException("No AI could translate the lines right now")
+        step("Dubbing into ${versions.size} language(s)", null)
+        log("Dubbing the voices into ${versions.keys.joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }}…")
+        val r = Dub(log, cancelled).make(p, dir, video, versions, settings.voiceRate, settings.music, settings.soundEffects)
+        log("Languages ready: ${r.languages.size} dubbed soundtrack(s)" + (if (r.multiTrack != null) " and one video with every language as an audio track" else "") + ".")
     }
 
     /** How many painters draw at once on the CPU: one per two cores, up to 4, limited by the memory Android gives the app. */
@@ -926,6 +992,13 @@ class Pipeline(
             else -> 1
         }
     }
+
+    /** 3.31: identity of a downloaded picture (its bytes), so one picture is never used twice in a video. */
+    private fun pictureKey(f: File): String = runCatching {
+        val md = java.security.MessageDigest.getInstance("MD5")
+        f.inputStream().use { i -> val b = ByteArray(16384); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }.getOrDefault(f.absolutePath)
 
     /** Pictures are brought down to just cover the 1080x1920 frame, so a render never runs out of memory. */
     private fun loadBitmap(f: File): Bitmap? = MediaLoad.fit(f)

@@ -316,7 +316,7 @@ class MediaFinder(
         if (library == "nasa" && q.isNotBlank()) nasa(q, out)?.let { return it }
         if (library == "museum" && q.isNotBlank()) met(q, out)?.let { return it }
         if (pexelsKey.isNotBlank() && query.isNotBlank()) {
-            runCatching { Stock.pexelsPhoto(pexelsKey, query, out) }.getOrNull()?.let { return Found(out, it) }
+            runCatching { Stock.pexelsPhoto(pexelsKey, query, out, claim = { used.add(it) }, cache = searches) }.getOrNull()?.let { return Found(out, it) }
         }
         if (wiki.isNotBlank()) wikipedia(wiki, out)?.let { return it }
         // 3.30 (15-20 pictures): the article's other pictures (10-30 for a company, product or person), so extra

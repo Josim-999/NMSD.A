@@ -36,7 +36,7 @@ class ScreensTest {
     fun newVideoScreenOpens() {
         rule.onNodeWithText("New video", useUnmergedTree = true).performClick()
         rule.onNodeWithText("What is the video about?").assertIsDisplayed()
-        rule.onNodeWithText("Write the script").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(if (BuildConfig.FUN) "Make my funny video" else "Write the script").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -355,6 +355,18 @@ class Settings(context: Context) {
         set(v) = put("check_pictures", v.toString())
 
     /** 3D split screen: "mix" (every other video), "always" or "off". */
+    /**
+     * 3.31: what a new video is. "fun" = a funny animated skit (setup, twist, punchline, laugh payoff; Fun Video Studio's
+     * default, topic only), "" = the researched explainer Short (Video Studio's default). Both apps can make both.
+     */
+    var videoFormat: String
+        get() = str("video_format", if (com.videostudio.app.BuildConfig.FUN) "fun" else "")
+        set(v) = put("video_format", if (v == "fun") "fun" else "")
+    /** 3.31: dubbed audio tracks (one per language in [languages]) are made after each Fun video. */
+    var dubAudio: Boolean
+        get() = p.getBoolean("dub_audio", com.videostudio.app.BuildConfig.FUN)
+        set(v) = p.edit().putBoolean("dub_audio", v).apply()
+
     var split3dMode: String
         get() {
             // 3.16: the owner wants 3D in every video; the old "every other video" default moves to "always" once.

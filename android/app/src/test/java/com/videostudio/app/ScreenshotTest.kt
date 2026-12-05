@@ -68,7 +68,7 @@ class ScreenshotTest {
         shot("3b_schedule")
 
         // Tap the button: the video goes to the gallery and TikTok opens with it.
-        rule.onNodeWithText("Post to all 4").performClick()
+        rule.onNodeWithText("Post to all 4").performScrollTo().performClick()
         rule.waitUntil(10_000) { app.postAll.state.value?.waiting == true }
         val started = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
         org.junit.Assert.assertEquals("com.zhiliaoapp.musically", started.`package`)

@@ -21,6 +21,10 @@
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.
+- Two apps from one code (3.31): flavor `studio` (Video Studio, key above) and `fun` (Fun Video Studio,
+  com.funvideostudio.app, own key, signer SHA-256 `08176ac08f93ca02cc5af8387454cef66d85ec9b37c060977f1662f4b8b34122`).
+  Tasks are `:app:testStudioDebugUnitTest :app:testFunDebugUnitTest :app:assembleStudioRelease :app:assembleFunRelease`.
+  Every feature goes into both; the funny-skit format must keep the Explainer format working.
 - Keep the APK light: no heavy SDKs or libraries that pull a newer Kotlin runtime (check the release APK stays ~14-16 MB);
   call AI services over plain HTTPS with OkHttp.
 

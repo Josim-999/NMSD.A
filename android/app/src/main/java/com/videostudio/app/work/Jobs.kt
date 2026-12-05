@@ -73,7 +73,7 @@ class Jobs(private val context: Context, private val store: ProjectStore, privat
                 }
                 if (!stopped && t is GeminiQuotaError && kind == "script") {
                     val at = BackgroundJob.scheduleScript(context, projectId)
-                    msg += " Video Studio will write it again by itself at ${BackgroundJob.localTime(at)} (your time), even if the app is closed."
+                    msg += " ${com.videostudio.app.BuildConfig.APP_NAME} will write it again by itself at ${BackgroundJob.localTime(at)} (your time), even if the app is closed."
                 }
                 if (msg != null) store.get(projectId)?.let { p ->
                     p.error = msg

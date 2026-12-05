@@ -405,4 +405,22 @@ class FeatureGuardTest {
         assertTrue("translated titles and subtitle tracks on YouTube", pl.contains("addSubtitles(p, result.id, localized)") && File("src/main/java/com/videostudio/app/upload/YouTube.kt").readText().contains("put(\"localizations\""))
         assertTrue("delayed reveal and teaser", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().let { it.contains("DELAYED REVEAL") && it.contains("\"teaser\"") })
     }
+
+    @Test fun funVideoStudioSkitsVoicesDubAndPictures() {
+        // 3.31, owner: copy the reference reels' style into "Fun Video Studio" (topic only), more 3D, 15-20 pictures,
+        // languages viewers can pick; every Video Studio feature and free AI tool stays.
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue("two apps from one code", gradle.contains("create(\"studio\")") && gradle.contains("create(\"fun\")") && gradle.contains("com.funvideostudio.app"))
+        assertTrue("Video Studio keeps its id", gradle.contains("applicationId = \"com.videostudio.app\""))
+        val skit = File("src/main/java/com/videostudio/app/ai/FunSkit.kt").readText()
+        assertTrue("skit format", skit.contains("TWIST") && skit.contains("Moments later") && skit.contains("ComedySketch"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("fun script path", pl.contains("private fun writeFunScript("))
+        assertTrue("no repeated pictures", pl.contains("seenPictures") && File("src/main/java/com/videostudio/app/ai/Stock.kt").readText().contains("claim"))
+        assertTrue("own voice per character", File("src/main/java/com/videostudio/app/voice/CastVoices.kt").readText().contains("fun record("))
+        assertTrue("3D cast", File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("fun skit("))
+        assertTrue("dubbed languages", File("src/main/java/com/videostudio/app/work/Dub.kt").readText().contains("video_all_languages.mp4"))
+        assertTrue("language tracks", File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText().contains("fun addAudioTracks("))
+        assertTrue("explainer still offered", File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText().contains("Explainer"))
+    }
 }

@@ -363,6 +363,60 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         val voice = decode(file)
         // Voice cleanup, music bed, whooshes and loudness, as one 48 kHz mono track.
         val data = AudioMix.mix(voice.data, voice.rate, voice.channels, plan)
+        return encodePcm(data)
+    }
+
+    /** 3.31: decodes an audio file (MP3, AAC or WAV) to 16-bit PCM: samples, sample rate, channels. */
+    fun decodeAudio(file: File): Triple<ShortArray, Int, Int> = decode(file).let { Triple(it.data, it.rate, it.channels) }
+
+    /**
+     * 3.31 (multi-language): copies [video] into [out] and adds one AAC audio track per language ([tracks]: language
+     * code to 48 kHz mono PCM), each tagged with its language, so players (VLC, MX Player, phones) let viewers pick it.
+     * The original audio is tagged English. Nothing is re-encoded except the new tracks.
+     */
+    fun addAudioTracks(video: File, tracks: List<Pair<String, ShortArray>>, out: File) {
+        val encoded = tracks.map { (lang, pcm) -> lang to encodePcm(pcm) }
+        val ex = MediaExtractor()
+        ex.setDataSource(video.absolutePath)
+        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            val map = IntArray(ex.trackCount)
+            for (i in 0 until ex.trackCount) {
+                val f = ex.getTrackFormat(i)
+                if (f.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) f.setString(MediaFormat.KEY_LANGUAGE, "eng")
+                ex.selectTrack(i); map[i] = muxer.addTrack(f)
+            }
+            val extra = encoded.map { (lang, e) -> e.format.setString(MediaFormat.KEY_LANGUAGE, iso3(lang)); muxer.addTrack(e.format) to e }
+            muxer.start()
+            val buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                buf.clear()
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) break
+                info.set(0, n, ex.sampleTime, if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(map[ex.sampleTrackIndex], buf, info)
+                ex.advance()
+            }
+            for ((idx, e) in extra) for (smp in e.samples) {
+                info.set(0, smp.data.size, smp.ptsUs, smp.flags)
+                muxer.writeSampleData(idx, ByteBuffer.wrap(smp.data), info)
+            }
+            muxer.stop()
+        } finally {
+            runCatching { muxer.release() }
+            ex.release()
+        }
+    }
+
+    /** ISO 639-2 code of a language (MP4 tracks store three letters). */
+    private fun iso3(code: String): String = mapOf(
+        "en" to "eng", "es" to "spa", "hi" to "hin", "pt" to "por", "ar" to "ara", "fr" to "fra", "id" to "ind", "bn" to "ben",
+        "de" to "deu", "ru" to "rus", "ja" to "jpn", "tr" to "tur", "vi" to "vie", "ur" to "urd", "ko" to "kor", "it" to "ita",
+    )[code] ?: "und"
+
+    /** AAC-LC 160 kbit/s of 48 kHz mono PCM. */
+    private fun encodePcm(data: ShortArray): EncodedAudio {
         val pcm = Pcm(data, AudioMix.RATE, 1)
         val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, pcm.rate, pcm.channels).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)

@@ -134,9 +134,9 @@ class YouTube(private val settings: Settings, private val tokenUrl: String = TOK
 <style>body{font-family:sans-serif;background:#0e0f1a;color:#fff;text-align:center;padding:60px 24px}
 a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;background:#ffd23f;color:#000;text-decoration:none;font-weight:700}</style></head>
 <body><h2>${if (ok) "Signed in to YouTube ✓" else "Sign-in failed"}</h2>
-<p>${if (ok) "You can go back to Video Studio now." else "Go back to Video Studio and try again."}</p>
-<a href="videostudio://signed-in">Back to Video Studio</a>
-<script>setTimeout(function(){location.href='videostudio://signed-in'},600)</script></body></html>""".toByteArray()
+<p>${if (ok) "You can go back to ${com.videostudio.app.BuildConfig.APP_NAME} now." else "Go back to ${com.videostudio.app.BuildConfig.APP_NAME} and try again."}</p>
+<a href="${com.videostudio.app.BuildConfig.APP_SCHEME}://signed-in">Back to ${com.videostudio.app.BuildConfig.APP_NAME}</a>
+<script>setTimeout(function(){location.href='${com.videostudio.app.BuildConfig.APP_SCHEME}://signed-in'},600)</script></body></html>""".toByteArray()
                     s.getOutputStream().write(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${page.size}\r\nConnection: close\r\n\r\n".toByteArray() + page
                     )
@@ -158,7 +158,7 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
                 if (resp.code != 200) throw UploadError("Google did not issue a token (${resp.code}): ${explainTokenError(text)}")
                 val o = JSONObject(text)
                 val refresh = o.optString("refresh_token")
-                if (refresh.isBlank()) throw UploadError("Google gave no long-term sign-in. Remove Video Studio at myaccount.google.com/permissions and sign in again.")
+                if (refresh.isBlank()) throw UploadError("Google gave no long-term sign-in. Remove ${com.videostudio.app.BuildConfig.APP_NAME} at myaccount.google.com/permissions and sign in again.")
                 settings.youtubeRefreshToken = refresh
                 settings.youtubeAccessToken = o.getString("access_token")
                 settings.youtubeAccessExpires = System.currentTimeMillis() + (o.optLong("expires_in", 3600) - 60) * 1000

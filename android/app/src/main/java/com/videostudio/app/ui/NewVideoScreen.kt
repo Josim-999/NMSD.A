@@ -69,7 +69,10 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
     var voice by rememberSaveable { mutableStateOf(Voices.find(s.voice).let { if (it.language == s.language) it.id else Voices.forLanguage(s.language).first().id }) }
     var palette by rememberSaveable { mutableStateOf(s.palette) }
     var research by rememberSaveable { mutableStateOf(true) }
-    val needsKey = remember { s.geminiKey.isBlank() }
+    // 3.31: Fun Video Studio needs only the topic; free Gemini keys are enough to write a skit.
+    var format by rememberSaveable { mutableStateOf(s.videoFormat) }
+    val fun_ = format == "fun"
+    val needsKey = remember { s.geminiKey.isBlank() && s.geminiFreeKeys.isEmpty() }
 
     Scaffold(
         containerColor = Bg,
@@ -97,13 +100,22 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     OutlinedButton(onClick = onSettings) { Text("Open Settings") }
                 }
             }
+            Section("What kind of video?") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = fun_, onClick = { format = "fun"; s.videoFormat = "fun" }, label = { Text("Funny skit 😂") })
+                    FilterChip(selected = !fun_, onClick = { format = ""; s.videoFormat = "" }, label = { Text("Explainer") })
+                }
+                if (fun_) Hint("Just type a topic. The app writes a short comedy skit (setup, twist, punchline), gives every character " +
+                    "their own voice, acts it out with 3D cartoon characters, adds 15-20 matching pictures and dubbed languages.")
+            }
             Section("What is the video about?") {
                 OutlinedTextField(
                     topic, { topic = it }, Modifier.fillMaxWidth(),
                     label = { Text("Topic") },
-                    placeholder = { Text("e.g. Why your phone battery dies faster in the cold") },
+                    placeholder = { Text(if (fun_) "e.g. A student who hates Mondays" else "e.g. Why your phone battery dies faster in the cold") },
                     minLines = 2,
                 )
+                if (!fun_) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     audience, { audience = it }, Modifier.fillMaxWidth(),
@@ -119,7 +131,9 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     minLines = 2,
                 )
                 Hint("One sentence of your own opinion. It goes into the script, and original views keep a channel monetizable.")
+                }
             }
+            if (!fun_) {
             Section("Length") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sec in listOf(50, 55, 60)) {
@@ -176,7 +190,6 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     Switch(research, { research = it })
                 }
             }
-            BackgroundWorkCard()
             Section("3D animation") {
                 // 3.16: the 3D choice sits where videos are made, not only in Settings.
                 Hint("Pictures and motion graphics on top, a live 3D animation below for every scene (3D numbers, globe, coins, DNA, 3D charts...).")
@@ -187,6 +200,8 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     }
                 }
             }
+            }
+            BackgroundWorkCard()
             Button(
                 onClick = {
                     val p = Project(
@@ -199,6 +214,7 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                         palette = palette,
                         research = research,
                         take = take.trim(),
+                        format = format,
                     )
                     app.store.save(p)
                     s.language = language
@@ -212,12 +228,12 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     }
                     onCreated(p.id)
                 },
-                enabled = topic.isNotBlank() && s.geminiKey.isNotBlank(),
+                enabled = topic.isNotBlank() && (s.geminiKey.isNotBlank() || (fun_ && s.geminiFreeKeys.isNotEmpty())),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
                 shape = RoundedCornerShape(16.dp),
-            ) { Text("Write the script", fontWeight = FontWeight.Bold) }
+            ) { Text(if (fun_) "Make my funny video" else "Write the script", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(24.dp))
         }
     }

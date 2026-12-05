@@ -238,6 +238,23 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.31: Fun Video Studio, pictures that really differ, dubbed languages
+
+- **Pictures (owner: still only 1-2 pictures).** Two real causes, both fixed:
+  - The Pexels search always took its first result, so a scene with 4 picture slots got the same photo 4 times. Now it looks at 30 results and skips photos already used. A byte check (MD5) also stops any source from repeating a picture.
+  - The colour wash over background pictures was 65-90 % opaque, so pictures were hard to see. It is now light in the middle.
+- **Fun Video Studio**, a second app built from the same code. It has its own name, its own id (com.funvideostudio.app, so it installs next to Video Studio) and its own signing key. Every Video Studio feature and every free AI tool is in it. Video Studio itself is unchanged.
+  - **Type a topic only.** The app writes a funny skit in the style of the owner's reference reels (Laugh & Repeat): 2-3 characters in one everyday place, a first line that stops the scroll, a quick setup, one twist at 60-75 %, a reaction, and a laughing ending.
+  - **On screen:** a white header banner with 😂😂, word-by-word captions and a "Moments later..." card.
+  - **The caption** teases the twist and adds #ComedySketch #FunnyReels and the country tags. Jokes are clean and family-friendly.
+  - **3D cartoon characters** act every line in the bottom half (13 poses, talking mouths, blinking, tears, a laughing ending) in a 3D room that matches the place. The top half shows 15-20 matching pictures.
+  - **Each character has their own natural voice.** These are Microsoft neural voices, with kid and older voices where they fit.
+  - **Explainers still work:** "Funny skit 😂 / Explainer" is the first choice on the New video screen, and Video Studio shows it too.
+- **Dubbed languages viewers can switch** (like the reference Facebook page). After the video is made, each language in Settings → Languages is spoken by the same characters, with the same music. The video screen's Languages section has a Dub button and gives you:
+  - one video with an audio track per language;
+  - each language's soundtrack and subtitles, to add in YouTube Studio (Languages) or Meta Business Suite (Audio tracks).
+- Building: `assembleStudioRelease` (Video Studio key) and `assembleFunRelease` (Fun Video Studio key, `fun.*` in keystore.properties).
+
 ## 3.30: 15-20 pictures for real, multi-language, Reels tactics
 
 - **Pictures (owner: recent videos had only 0-2).** The free photo sites (Openverse, Wikimedia Commons) refuse busy connections with "too many requests", and each scene stopped after its first miss. Now:
