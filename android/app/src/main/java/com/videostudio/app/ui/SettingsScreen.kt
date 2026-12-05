@@ -95,11 +95,6 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 )
             }
 
-            // 3.32 (owner): sign in, choose the account, done. No key fields (the posting service's key is built in).
-            Section("Sign in to your accounts (automatic upload)") {
-                ConnectAccounts(app)
-            }
-
             // 3.28: connect Instagram, the Facebook PAGE and TikTok once (no keys, no passwords shared with anyone).
             Section("Connected accounts") {
                 Hint("Sign in once in each official app, then pick your Page. Post to all sends the finished video and caption straight into each one; you only tap Post. Your passwords stay in those apps.")
@@ -363,7 +358,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
             }
 
             // 3.32 (owner): no key fields. YouTube signs in on the same page as the other networks, so the old
-            // Google Cloud client ID/secret screen (YouTubeSettings) is no longer shown.
+            // Google Cloud client ID/secret screen was removed (3.33: zero API keys for posting).
 
             Section("Get monetized") {
                 Hint("Every video is checked against YouTube's rules before you post (see \"YouTube check\" on the Video tab). What YouTube asks for:")
@@ -387,67 +382,6 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 Hint("Free resources used: Google Noto Animated Emoji (CC BY 4.0), fonts Anton, Bebas Neue, Archivo Black, Poppins and Inter (SIL Open Font License), Lottie (Apache 2.0), Google ML Kit subject segmentation, pictures from Wikipedia, Wikimedia Commons, NASA, The Met and Openverse.")
             }
             Spacer(Modifier.height(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun YouTubeSettings(app: App) {
-    val s = app.settings
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val yt = remember { YouTube(s) }
-    var signedIn by remember { mutableStateOf(yt.signedIn) }
-    var signingIn by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    Section("Advanced: YouTube direct upload (optional)") {
-        Hint(
-            "Not needed: Post to all already opens the YouTube app. Only for developers with their own Google Cloud project: Google Cloud Console → " +
-                "APIs & Services → enable \"YouTube Data API v3\", then Google Auth Platform → Clients → Create client, type \"Desktop app\". " +
-                "Paste its client ID and secret."
-        )
-        Spacer(Modifier.height(6.dp))
-        PlainField("OAuth client ID (…apps.googleusercontent.com)", s.youtubeClientId) { s.youtubeClientId = it }
-        Spacer(Modifier.height(6.dp))
-        SecretField("OAuth client secret (GOCSPX-…)", s.youtubeClientSecret) { s.youtubeClientSecret = it }
-        Spacer(Modifier.height(8.dp))
-        Hint(
-            "Common problems, already handled with clear messages: \"Access blocked\" → add your Gmail under Google Auth Platform → Audience → Test users. " +
-                "Sign-in ends after 7 days → press \"Publish app\" on the same page. Videos stuck as private → Google locks uploads from " +
-                "unverified projects to private until the project passes YouTube's audit."
-        )
-        Spacer(Modifier.height(8.dp))
-        if (signedIn) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill("Signed in", Good)
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { s.signOutYouTube(); signedIn = false }) { Text("Sign out") }
-            }
-        } else {
-            OutlinedButton(
-                enabled = !signingIn,
-                onClick = {
-                    error = yt.configProblem()
-                    if (error != null) return@OutlinedButton
-                    signingIn = true
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { yt.signIn(ctx as Activity) } }
-                        signingIn = false
-                        signedIn = yt.signedIn
-                        r.onSuccess { Toast.makeText(ctx, "Signed in to YouTube", Toast.LENGTH_SHORT).show() }
-                            .onFailure { error = it.message ?: "Sign-in failed" }
-                    }
-                },
-            ) { Text(if (signingIn) "Waiting for Google…" else "Sign in with Google") }
-            if (signingIn) {
-                Hint("Pick your account, press Continue on Google's page, then come back here. Stuck? Cancel and try again.")
-                TextButton(onClick = { yt.cancelSignIn() }) { Text("Cancel sign-in", color = Danger) }
-            }
-        }
-        error?.let {
-            Spacer(Modifier.height(6.dp))
-            Hint(it, Danger)
         }
     }
 }

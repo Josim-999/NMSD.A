@@ -238,6 +238,14 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.33: zero API keys for social media
+
+- **Every social media key is gone:** no posting service, no key fields, no built-in key, no YouTube client ID/secret screen.
+- **Posting = Post to all your apps.** Pick TikTok, Instagram, YouTube and Facebook once. Each app opens with your video and its own caption and hashtags ready (on the clipboard); tap Post, come back, and the next app opens by itself.
+- You are already signed in to those apps, so there is nothing to connect.
+- Uploading with no app opening at all is not possible without a key: Instagram, Facebook, TikTok and YouTube require one for that.
+- AI keys for writing scripts stay in Settings.
+
 ## 3.32: sign in, choose the account, done
 
 - **No key fields for social media at all.** The Upload-Post key, Paste, "Get my key" and the YouTube client ID/secret screen are gone.

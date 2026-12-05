@@ -66,10 +66,7 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.32"
-        // 3.32 (owner): sign-in only, no key fields. The app's Upload-Post key comes from android/keystore.properties
-        // (upload.post.key, never committed) or the UPLOAD_POST_KEY environment variable (a GitHub secret).
-        buildConfigField("String", "UPLOAD_POST_KEY", "\"" + (signingValue("upload.post.key") ?: "").replace("\"", "") + "\"")
+        versionName = "3.33"
     }
 
     signingConfigs {

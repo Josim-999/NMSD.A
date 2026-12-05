@@ -81,22 +81,7 @@ class Settings(context: Context) {
         get() = str("connected_accounts").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         set(v) = put("connected_accounts", v.joinToString(","))
 
-    /** 3.28 auto-post (Upload-Post: one key, one-click sign-in per network, no developer account). */
-    /** 3.32 (owner): no key fields. The app's own Upload-Post key is built in (BuildConfig, from an untracked file at build time). */
-    var autoPostKey: String get() = str("autopost_key").ifBlank { com.videostudio.app.BuildConfig.UPLOAD_POST_KEY }; set(v) = put("autopost_key", v.trim())
-    /** Networks connected on the last check, with the account name shown for each ("instagram" -> "@me"). */
-    var autoPostAccounts: Map<String, String>
-        get() = str("autopost_accounts").split('\n').mapNotNull { l -> l.split('\t').takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] } }.toMap()
-        set(v) = put("autopost_accounts", v.entries.joinToString("\n") { it.key + "\t" + it.value.replace('\n', ' ').replace('\t', ' ') })
-    var autoPostProfile: String get() = str("autopost_profile", "videostudio"); set(v) = put("autopost_profile", v.trim().ifBlank { "videostudio" })
-    var autoPostPageId: String get() = str("autopost_page_id"); set(v) = put("autopost_page_id", v.trim())
-    var autoPostPageName: String get() = str("autopost_page_name"); set(v) = put("autopost_page_name", v.trim())
-    var autoPostPlatforms: List<String>
-        get() = str("autopost_platforms", "youtube,instagram,facebook,tiktok").split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        set(v) = put("autopost_platforms", v.joinToString(","))
-
-    fun lastAutoPost(projectId: String) = str("autopost_last_$projectId")
-    fun setLastAutoPost(projectId: String, text: String) = put("autopost_last_$projectId", text)
+    // 3.33 (owner): zero API keys. The posting-service auto-post settings (3.28-3.32) were removed with the feature.
 
     var postTargets: List<String>
         get() = str("post_targets").split(',').map { it.trim() }.filter { it.isNotEmpty() }

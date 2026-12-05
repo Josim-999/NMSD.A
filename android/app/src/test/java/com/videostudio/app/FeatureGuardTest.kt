@@ -378,47 +378,31 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("EVERY company, app, product and AI tool a line names must get its logo"))
     }
 
-    @Test fun pagePostingAndAutoPost() {
-        // 3.28, owner: sign in once to Instagram, the Facebook PAGE and TikTok; uploads go to the Page; one-click like posting services.
+    @Test fun pagePosting() {
+        // 3.28, owner: sign in once in the phone apps; Facebook posts go to the PAGE through Business Suite.
         assertTrue(com.videostudio.app.upload.Share.target("facebook_page")!!.packages.contains("com.facebook.pages.app"))
         val settingsUi = File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText()
-        // 3.32: the Page picker moved into the shared sign-in panel (Connect.kt), shown in Settings and on the video screen.
-        assertTrue(settingsUi.contains("Section(\"Connected accounts\")") && settingsUi.contains("ConnectAccounts(app)"))
-        assertTrue(File("src/main/java/com/videostudio/app/ui/Connect.kt").readText().contains("Choose your Facebook Page"))
-        assertTrue(File("src/main/java/com/videostudio/app/upload/AutoPost.kt").readText().contains("fun facebookPages(") )
-        assertTrue("3.28 Upload directly; 3.29 automatic upload first", File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Section(\"Upload automatically (no app opens)\")"))
+        assertTrue(settingsUi.contains("Section(\"Connected accounts\")") && settingsUi.contains("Your Facebook Page name"))
         assertTrue("Android 11+ must be able to see Business Suite", File("src/main/AndroidManifest.xml").readText().contains("<package android:name=\"com.facebook.pages.app\" />"))
     }
 
-    @Test fun automaticUploadLikeYouTube() {
-        // 3.29, owner: upload to TikTok, Instagram, the Facebook Page and YouTube automatically, without opening any app.
-        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
-        assertTrue("automatic upload comes before the open-each-app fallback", ps.indexOf("Upload automatically (no app opens)") in 1 until ps.indexOf("Or post in each app yourself"))
-        assertTrue("setup right on the video screen", ps.contains("private fun AutoPostSetup(app: App)"))
-        assertTrue("YouTube in the same button", ps.contains("pipeline.uploadYouTube(") && com.videostudio.app.upload.AutoPost.PLATFORMS.contains("youtube"))
-    }
 
-    @Test fun shortsStudioRenameAndSignInSetup() {
-        // 3.30, owner: rename to Shorts Studio as a separate app; keep every feature; setup is sign-in only after one paste.
-        val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("applicationId = \"com.shortsstudio.app\""))
+    @Test fun shortsStudioRename() {
+        // 3.30, owner: rename to Shorts Studio as a separate app and keep every feature.
+        assertTrue(File("build.gradle.kts").readText().contains("applicationId = \"com.shortsstudio.app\""))
         assertTrue(File("src/main/res/values/strings.xml").readText().contains(">Shorts Studio<"))
         assertTrue(File("src/main/AndroidManifest.xml").readText().contains("android:scheme=\"shortsstudio\""))
-        val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
-        // 3.32 (owner): Paste and every key field removed; the check on return and the single-Page pick live in Connect.kt.
-        val connect = File("src/main/java/com/videostudio/app/ui/Connect.kt").readText()
-        assertTrue(connect.contains("awaiting") && connect.contains("AutoPostChoice.onlyPage("))
     }
 
-    @Test fun signInOnlyNoKeys() {
-        // 3.31 asked for no hassle; 3.32 (owner): no key fields at all. Only Sign in, choose the account, done.
-        val connect = File("src/main/java/com/videostudio/app/ui/Connect.kt").readText()
-        assertTrue(connect.contains("RETURN_LINK = \"shortsstudio://connected\"") && connect.contains("AutoPostChoice.isConnected(pl, accounts.keys)"))
-        assertTrue("no text fields in the sign-in panel", !connect.contains("OutlinedTextField"))
+    @Test fun zeroSocialKeys() {
+        // 3.33, owner: "fuck off all api keys". No key field, key setting or posting service for social media anywhere;
+        // Post to all through the phone apps is the posting path (next app opens by itself). AI keys stay (owner's choice).
+        val src = File("src/main/java").walkTopDown().filter { it.isFile }.joinToString("\n") { it.readText() }
+        for (gone in listOf("Upload-Post", "autoPostKey", "UPLOAD_POST_KEY", "OAuth client secret (GOCSPX", "ConnectAccounts(")) assertTrue("still in the app: $gone", !src.contains(gone))
+        assertTrue(!File("build.gradle.kts").readText().contains("UPLOAD_POST_KEY"))
         val ps = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
-        assertTrue("no key field or Paste on the video screen", !ps.contains("Upload-Post API key") && !ps.contains("Text(\"Paste\")"))
-        val settingsUi = File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText()
-        assertTrue("no social key fields in Settings", !settingsUi.contains("SecretField(\"Upload-Post API key\"") && !settingsUi.contains("            YouTubeSettings(app)\n"))
-        assertTrue(File("build.gradle.kts").readText().contains("buildConfigField(\"String\", \"UPLOAD_POST_KEY\""))
+        assertTrue(ps.contains("Section(\"Post to all your apps (no keys, no setup)\")"))
+        assertTrue("next app opens by itself", ps.contains("Back from one app: the next one opens by itself"))
     }
+
 }

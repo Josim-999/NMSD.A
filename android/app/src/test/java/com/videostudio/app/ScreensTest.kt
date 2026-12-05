@@ -29,8 +29,8 @@ class ScreensTest {
         rule.onNodeWithText("Make your first Short").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Posting").assertIsDisplayed()
-        // 3.32: the YouTube key screen is gone; the sign-in-only panel is there instead.
-        rule.onNodeWithText("Sign in to your accounts (automatic upload)").performScrollTo().assertIsDisplayed()
+        // 3.33: no key screens for posting; the phone-app accounts section is there.
+        rule.onNodeWithText("Connected accounts").performScrollTo().assertIsDisplayed()
     }
 
     @Test

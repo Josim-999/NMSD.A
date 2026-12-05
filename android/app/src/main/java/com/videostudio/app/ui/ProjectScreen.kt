@@ -486,48 +486,9 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
     }
     val posted = p.uploads.map { it.platform }.toSet()
 
-    // 3.29 (owner): automatic upload like YouTube, first on the screen. TikTok, Instagram and the Facebook Page go through
-    // Upload-Post (the approved app; one key, one-click sign-in); YouTube uses the direct upload when it is signed in.
-    Section("Upload automatically (no app opens)") {
-        if (s.autoPostAccounts.isEmpty()) {
-            AutoPostSetup(app)
-        } else {
-            val yt = remember { YouTube(s) }
-            val ytDirect = yt.configProblem() == null && yt.signedIn
-            val plats = s.autoPostPlatforms
-            Hint("Uploads this video by itself to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}" +
-                (if ("facebook" in plats && s.autoPostPageName.isNotBlank()) " (Page: ${s.autoPostPageName})" else "") +
-                ". No app opens; it keeps going if you leave Shorts Studio." + if ("youtube" in plats && ytDirect) " YouTube uses your direct YouTube upload." else "")
-            val last = remember { mutableStateOf(s.lastAutoPost(p.id)) }
-            if (last.value.isNotBlank()) Hint(last.value)
-            Button(enabled = plats.isNotEmpty() && !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
-                val fresh = freshProject()
-                app.jobs.start(fresh.id, "autopost") { pipeline ->
-                    val results = ArrayList<String>()
-                    var rest = plats
-                    if ("youtube" in plats && ytDirect) {
-                        results += runCatching { pipeline.uploadYouTube(app.store.get(fresh.id) ?: fresh, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
-                        rest = plats - "youtube"
-                    }
-                    if (rest.isNotEmpty()) {
-                        val video = fresh.video(app.store.root)
-                        val credits = Pipeline.credits(fresh.dir(app.store.root))
-                        val caps = com.videostudio.app.upload.Captions.all(listOf("tiktok", "instagram", "facebook", "youtube"), fresh, s, credits)
-                        results += runCatching {
-                            com.videostudio.app.upload.AutoPost(s.autoPostKey).upload(video, s.autoPostProfile, rest, fresh.ytTitle.ifBlank { fresh.displayTitle() }, caps, s.autoPostPageId)
-                        }.getOrElse { "Upload-Post: ${it.message?.take(160)}" }
-                    }
-                    s.setLastAutoPost(fresh.id, results.joinToString(" · "))
-                }
-                toast(ctx, "Uploading to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}…")
-            }) { Text("Upload to all ${plats.size} automatically", fontWeight = FontWeight.Bold) }
-            var more by remember { mutableStateOf(false) }
-            TextButton(onClick = { more = !more }) { Text(if (more) "Hide accounts" else "My accounts and Page") }
-            if (more) AutoPostSetup(app)
-        }
-    }
-
-    Section("Or post in each app yourself") {
+    // 3.33 (owner): zero API keys. Posting uses the apps on this phone, where the owner is already signed in:
+    // each app opens with the video and its caption ready, the owner taps Post, and the next app opens by itself.
+    Section("Post to all your apps (no keys, no setup)") {
         Hint("Uses the apps on this phone, where you are already signed in. Each app opens with the video, and its own caption and hashtags (made for that app) are copied: long-press the caption box → Paste, tap Post, come back, and the next app opens.")
         var showCaps by remember { mutableStateOf(false) }
         TextButton(onClick = { showCaps = !showCaps }) { Text(if (showCaps) "Hide captions for each app" else "See the caption for each app") }
@@ -849,30 +810,3 @@ private fun YouTubeDirect(app: App, busy: Boolean, onUpload: (String) -> Unit) {
 }
 
 private fun toast(ctx: android.content.Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-
-/**
- * 3.29: the one-time automatic-upload setup, right on the video screen: free Upload-Post account, its key, one-click
- * sign-in to each network on its connect page, then the Facebook Page and the networks to post to.
- */
-@Composable
-private fun AutoPostSetup(app: App) = ConnectAccounts(app)
-
-/** 3.30: small, testable helpers for the one-time auto-post setup. */
-internal object AutoPostChoice {
-    /** The only Facebook Page, when there is exactly one and none is chosen yet. */
-    fun onlyPage(pages: List<com.videostudio.app.upload.AutoPost.Page>, chosen: String): com.videostudio.app.upload.AutoPost.Page? =
-        pages.singleOrNull()?.takeIf { chosen.isBlank() || pages.none { p -> p.id == chosen } }
-
-    /** Upload-Post names Instagram/Facebook/TikTok/YouTube the same way the app does; "facebook" also covers a Page. */
-    fun isConnected(platform: String, connected: Set<String>): Boolean = connected.any { it.equals(platform, true) }
-
-    /** True when a chosen network is not connected yet, so the sign-in page should open. */
-    fun needsSignIn(connected: Set<String>, chosen: List<String>): Boolean =
-        (chosen.ifEmpty { com.videostudio.app.upload.AutoPost.PLATFORMS }).filter { it != "youtube" }.any { !isConnected(it, connected) }
-
-    /** A pasted Upload-Post key without spaces, quotes or a leading "Apikey "; null when the clipboard has nothing usable. */
-    fun cleanKey(raw: String?): String? {
-        val k = raw?.trim()?.removePrefix("Apikey")?.removePrefix("apikey")?.trim()?.trim('"', '\'')?.replace(Regex("\\s+"), "") ?: return null
-        return k.takeIf { it.length >= 16 && !it.contains("://") }
-    }
-}

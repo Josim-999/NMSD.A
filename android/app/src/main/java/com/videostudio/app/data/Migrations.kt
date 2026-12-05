@@ -19,7 +19,7 @@ object Migrations {
         val from = prefs.getInt("data_version", 0)
         if (from >= CURRENT) return
         if (from < 1) {
-            // 1.1 kept an Upload-Post key and accounts; 1.2 removed that service.
+            // 1.1 kept a posting-service key and accounts; 1.2 removed that service.
             prefs.edit()
                 .remove("social_api_key").remove("social_profile").remove("social_connected")
                 .remove("social_names").remove("social_targets")
