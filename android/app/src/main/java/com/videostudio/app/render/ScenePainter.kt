@@ -1267,9 +1267,12 @@ class ScenePainter(
         val progress = clamp(lt / dur.coerceAtLeast(0.5)).toFloat()
         val clip = stage[index]?.get(this)
         // 3.33: an inside view stands in the classic bright studio sky (Zack D. Films-style), not the dark stage.
-        val insideView = clip == null && Scene3D.isInside(shots.getOrElse(index) { 10 })
+        // 3.34, owner: "Zack D. Films style everywhere in the 3D half" (the top half keeps its pictures): every built-in
+        // shot now stands in the bright studio sky too, with solid, real-looking surfaces (no neon tunnels or wireframes).
+        val insideView = clip == null
         scene3d.stage = look.stage; scene3d.labels = englishVideo
-        if (insideView) scene3d.insideSky(c, r, shots.getOrElse(index) { 10 }, lt) else stageBackdrop(c, r, look.stage, lt)
+        scene3d.words = listOf(sc.say, sc.text, sc.value).joinToString(" "); scene3d.person = index + sc.say.length
+        if (insideView) scene3d.studioSky(c, r, shots.getOrElse(index) { 10 }, lt) else stageBackdrop(c, r, look.stage, lt)
         if (clip != null) {
             // 3.22: a real 3D-rendered animation (Zach D Films-style), cover-cropped with a slow cinematic push-in.
             val frame = clip.frameAt(lt)
@@ -1316,7 +1319,7 @@ class ScenePainter(
             }
             drawShot()
             scene3d.material = 0
-            stageLight(c, r, look.light, lt)
+            if (!insideView) stageLight(c, r, look.light, lt) else studioLight(c, r, look.light, lt)
             if (look.material == 5 && !insideView) { // hologram scan lines over the whole stage
                 stroke.strokeWidth = 2f; stroke.color = Color.argb(26, 120, 230, 255)
                 var y = r.top + ((lt * 60) % 8).toFloat(); while (y < r.bottom) { c.drawLine(r.left, y, r.right, y, stroke); y += 8f }
@@ -1467,6 +1470,17 @@ class ScenePainter(
     }
 
     /** 3.25: the lighting mood: a coloured key light from the upper left and a rim light from the right (added light). */
+    /** 3.34: the scene's light mood on the studio sky: only a soft tint of its key and rim colours (never dark or neon). */
+    private fun studioLight(c: Canvas, r: RectF, kind: Int, lt: Double) {
+        if (kind == 0) return
+        val (key, rim) = StageLooks.LIGHT_COLORS.getOrElse(kind) { StageLooks.LIGHT_COLORS[0] }
+        val t = lt.toFloat()
+        fill.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+        fill.shader = RadialGradient(W * 0.2f + 30f * sin(t * 0.3f), STAGE_Y - 300f, 640f, withAlpha(key, 34), 0, Shader.TileMode.CLAMP); c.drawRect(r, fill)
+        fill.shader = RadialGradient(W * 0.95f, STAGE_Y + 80f, 420f, withAlpha(rim, 26), 0, Shader.TileMode.CLAMP); c.drawRect(r, fill)
+        fill.shader = null; fill.xfermode = null
+    }
+
     private fun stageLight(c: Canvas, r: RectF, kind: Int, lt: Double) {
         val (key, rim) = StageLooks.LIGHT_COLORS.getOrElse(kind) { StageLooks.LIGHT_COLORS[0] }
         val t = lt.toFloat()

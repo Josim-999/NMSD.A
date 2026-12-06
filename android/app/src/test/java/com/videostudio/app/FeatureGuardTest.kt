@@ -433,6 +433,19 @@ class FeatureGuardTest {
         assertTrue("cloud copy started with every video", jobs.contains("CloudMake.sendInBackground("))
     }
 
+    @Test fun zackStudioEverywhereSolidPeopleAndStoryProps() {
+        // 3.34, owner: "avoid this disgusting wireframe/tunnel thing; Zack D. Films style everywhere in the 3D half" (top half keeps pictures).
+        val sc = File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText()
+        assertTrue(sc.contains("var studio = true") && sc.contains("STUDIO_MATERIAL") && sc.contains("private fun studioBody("))
+        val painter = File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText()
+        assertTrue(painter.contains("val insideView = clip == null") && painter.contains("studioLight(c, r, look.light, lt)"))
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("story-price-tag", "story-cash-register", "story-stamp", "story-ranked-list", "story-calendar", "story-choices",
+            "story-crowd-percent", "story-shop", "inside-kidney")) assertTrue(n, n in shots)
+        assertEquals("story-crowd-percent", shots[com.videostudio.app.render.Scene3D.pick("statement", "Only 3% of them bought a jar", 2, -1)])
+        assertEquals("story-stamp", shots[com.videostudio.app.render.Scene3D.pick("statement", "Weeks later she was fired", 2, -1)])
+    }
+
     @Test fun headlineThenHandsOffAndInsideViews() {
         // 3.33, owner: put the headline and walk away (offline, used-up AIs, no voice: it continues by itself).
         val jobs = File("src/main/java/com/videostudio/app/work/Jobs.kt").readText()
@@ -445,6 +458,8 @@ class FeatureGuardTest {
         for (n in listOf("inside-data-center", "inside-chip", "inside-heart", "inside-brain", "inside-battery", "inside-electric-car", "inside-phone",
             "inside-lungs", "inside-undersea-cable", "inside-rocket", "inside-virus-and-cell", "inside-solar-power", "inside-ai-model", "inside-bank", "inside-the-earth")) assertTrue(n, n in shots)
         assertEquals("inside-data-center", shots[com.videostudio.app.render.Scene3D.pick("statement", "Inside a data center the servers never sleep", 2, -1)])
-        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("scene3d.insideSky("))
+        // 3.34: the inside views' studio sky now stands behind every built-in shot (studioSky keeps each inside view's own sky).
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("scene3d.studioSky(") &&
+            File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText().contains("isInside(k) -> Explainer3D.skyFor(k - INSIDE, stage)"))
     }
 }

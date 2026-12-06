@@ -238,6 +238,24 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.34: the whole 3D half in the Zack D. Films style
+
+- **No more wireframe people in neon tunnels (owner: "avoid this disgusting thing", chose "Zack style everywhere"; the top
+  half keeps its pictures).** Every built-in 3D scene now stands in the bright studio sky (sky blue, white studio, sunrise,
+  mint; space for the globe and the rocket) with solid, softly lit surfaces. Each scene still gets its own look (camera,
+  entrance, motion, sky, a soft light tint), but wireframe, hologram, neon, glitch and x-ray become clay, glass, chrome
+  or solid, and the dark tunnel, code-rain and circuit stages are no longer drawn behind built-in 3D.
+- **Real-looking people.** The 12 character actions (walking, typing, thinking, celebrating...) show a solid person:
+  a coloured T-shirt with sleeves, jeans, shoes, a shaded head with ears, short, bun or long hair, eyes, brows and a
+  smile; bigger in the frame, with a different outfit, skin tone and hair in each scene.
+- **Acted-out story scenes from his shorts** (studied from the five videos the owner sent): a price tag that swings and
+  drops from the line's first price to its second ("$50 ... $40"), a cash register counting the TOTAL (or $0.00 when
+  people spend less), a rubber stamp slamming FIRED / TRANSFER / APPROVED... on a folder, a ranked list where the line's
+  subject climbs to the top (transplant list, waiting list, top 10), a calendar tearing pages up to "30 days", a table of
+  24 jars that shrinks to 6 with one picked up, a top-down crowd where the line's 3% turn green, a shop front with its
+  name and a SALE sign, and the kidney inside view (blood in, filters, clean blood out, urine). They use the line's own
+  words and numbers, and come before the icon-style shots (after the inside views).
+
 ## 3.33: inside-view 3D explainers, and a headline is all it takes
 
 - **3D that shows how things work (owner: "if you speak about a data center, show the data center inside").** I studied the

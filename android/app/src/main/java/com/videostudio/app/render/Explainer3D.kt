@@ -30,47 +30,47 @@ import kotlin.math.sqrt
  * - a slow macro push towards the part that matters.
  * Everything is drawn with the normal Canvas: shaded boxes, tubes and balls with perspective and depth sorting.
  */
-class Explainer3D {
+open class Explainer3D {
     // ---------------- A tiny 3D toolkit ----------------
-    private class Prim(val type: Int, val pts: FloatArray, val depth: Float, val color: Int, val alpha: Int, val r: Float = 0f)
+    protected class Prim(val type: Int, val pts: FloatArray, val depth: Float, val color: Int, val alpha: Int, val r: Float = 0f)
 
-    private val prims = ArrayList<Prim>(1024)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 30f }
-    private val path = Path()
+    protected val prims = ArrayList<Prim>(1024)
+    protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    protected val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    protected val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 30f }
+    protected val path = Path()
 
-    private var ox = 0f; private var oy = 0f; private var k0 = 1f
-    private var cyw = 1f; private var syw = 0f; private var cp = 1f; private var sp = 0f
-    private val lx = -0.42f; private val ly = 0.82f; private val lz = -0.39f
-    private val D = 9f
+    protected var ox = 0f; protected var oy = 0f; protected var k0 = 1f
+    protected var cyw = 1f; protected var syw = 0f; protected var cp = 1f; protected var sp = 0f
+    protected val lx = -0.42f; protected val ly = 0.82f; protected val lz = -0.39f
+    protected val D = 9f
 
     /** Projects a world point (y up, ground at 0) to the screen: x, y, depth, scale. */
-    private fun p(x: Float, y: Float, z: Float): FloatArray {
+    protected fun p(x: Float, y: Float, z: Float): FloatArray {
         val x1 = x * cyw - z * syw; val z1 = x * syw + z * cyw
         val y2 = y * cp + z1 * sp; val z2 = -y * sp + z1 * cp
         val k = k0 * D / (z2 + D).coerceAtLeast(0.5f)
         return floatArrayOf(ox + x1 * k, oy - y2 * k, z2, k)
     }
 
-    private fun shade(col: Int, nx: Float, ny: Float, nz: Float): Int {
+    protected fun shade(col: Int, nx: Float, ny: Float, nz: Float): Int {
         val d = (nx * lx + ny * ly + nz * lz).coerceAtLeast(0f)
         val s = 0.62f + 0.42f * d
         return Color.rgb((Color.red(col) * s).toInt().coerceIn(0, 255), (Color.green(col) * s).toInt().coerceIn(0, 255), (Color.blue(col) * s).toInt().coerceIn(0, 255))
     }
 
     /** True when a face with this world normal faces the camera. */
-    private fun facing(nx: Float, ny: Float, nz: Float): Boolean {
+    protected fun facing(nx: Float, ny: Float, nz: Float): Boolean {
         val z1 = nx * syw + nz * cyw
         return -ny * sp + z1 * cp < 0.02f
     }
 
-    private fun quad(a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, col: Int, alpha: Int) {
+    protected fun quad(a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, col: Int, alpha: Int) {
         prims += Prim(0, floatArrayOf(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]), (a[2] + b[2] + c[2] + d[2]) / 4, col, alpha)
     }
 
     /** A box standing on y0, centred on (x, z). */
-    private fun box(x: Float, y0: Float, z: Float, w: Float, h: Float, d: Float, col: Int, alpha: Int = 255) {
+    protected fun box(x: Float, y0: Float, z: Float, w: Float, h: Float, d: Float, col: Int, alpha: Int = 255) {
         if (alpha <= 2) return
         val x0 = x - w / 2; val x1 = x + w / 2; val z0 = z - d / 2; val z1 = z + d / 2; val y1 = y0 + h
         val v = arrayOf(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1))
@@ -83,7 +83,7 @@ class Explainer3D {
     }
 
     /** A tube from a to b (a cylinder with caps), radius r. */
-    private fun tube(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, r: Float, col: Int, alpha: Int = 255, n: Int = 14, r2: Float = r) {
+    protected fun tube(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, r: Float, col: Int, alpha: Int = 255, n: Int = 14, r2: Float = r) {
         if (alpha <= 2) return
         val dx = bx - ax; val dy = by - ay; val dz = bz - az
         val len = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-4f)
@@ -114,23 +114,23 @@ class Explainer3D {
     }
 
     /** A shaded ball (organic shapes: cells, organs, atoms, people's heads). */
-    private fun ball(x: Float, y: Float, z: Float, r: Float, col: Int, alpha: Int = 255) {
+    protected fun ball(x: Float, y: Float, z: Float, r: Float, col: Int, alpha: Int = 255) {
         if (alpha <= 2) return
         val q = p(x, y, z); prims += Prim(1, floatArrayOf(q[0], q[1]), q[2], col, alpha, r * q[3])
     }
 
     /** A glowing dot (flow particle, LED, light pulse). */
-    private fun dot(x: Float, y: Float, z: Float, r: Float, col: Int, alpha: Int = 255) {
+    protected fun dot(x: Float, y: Float, z: Float, r: Float, col: Int, alpha: Int = 255) {
         val q = p(x, y, z); prims += Prim(2, floatArrayOf(q[0], q[1]), q[2] - 0.01f, col, alpha, r * q[3])
     }
 
-    private fun line(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, w: Float, col: Int, alpha: Int = 255) {
+    protected fun line(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, w: Float, col: Int, alpha: Int = 255) {
         val a = p(ax, ay, az); val b = p(bx, by, bz)
         prims += Prim(3, floatArrayOf(a[0], a[1], b[0], b[1]), (a[2] + b[2]) / 2, col, alpha, w * (a[3] + b[3]) / 2)
     }
 
     /** Particles flowing along a 3D polyline [pts] (x,y,z triples): the colour-coded flow of the explainers. */
-    private fun flow(pts: FloatArray, t: Float, col: Int, n: Int = 7, speed: Float = 0.35f, r: Float = 0.06f, alpha: Int = 255, trail: Boolean = true) {
+    protected fun flow(pts: FloatArray, t: Float, col: Int, n: Int = 7, speed: Float = 0.35f, r: Float = 0.06f, alpha: Int = 255, trail: Boolean = true) {
         val seg = pts.size / 3 - 1
         if (seg < 1 || alpha <= 2) return
         val lens = FloatArray(seg); var total = 0f
@@ -149,7 +149,7 @@ class Explainer3D {
         }
     }
 
-    private fun flush(c: Canvas) {
+    protected fun flush(c: Canvas) {
         prims.sortByDescending { it.depth }
         for (q in prims) when (q.type) {
             0 -> {
@@ -180,12 +180,12 @@ class Explainer3D {
     }
 
     // ---------------- Infographic call-outs, ripple, shadow ----------------
-    private class Callout(val x: Float, val y: Float, val z: Float, val text: String, val col: Int, val at: Float, val side: Int, val dy: Float)
-    private val callouts = ArrayList<Callout>()
+    protected class Callout(val x: Float, val y: Float, val z: Float, val text: String, val col: Int, val at: Float, val side: Int, val dy: Float)
+    protected val callouts = ArrayList<Callout>()
 
-    private fun callout(x: Float, y: Float, z: Float, text: String, col: Int, at: Float, side: Int, dy: Float = -70f) { callouts += Callout(x, y, z, text, col, at, side, dy) }
+    protected fun callout(x: Float, y: Float, z: Float, text: String, col: Int, at: Float, side: Int, dy: Float = -70f) { callouts += Callout(x, y, z, text, col, at, side, dy) }
 
-    private fun drawCallouts(c: Canvas, t: Float, show: Boolean) {
+    protected fun drawCallouts(c: Canvas, t: Float, show: Boolean) {
         if (show) for (o in callouts) {
             val f = ((t - o.at) / 0.28f).coerceIn(0f, 1f)
             if (f <= 0f) continue
@@ -217,7 +217,7 @@ class Explainer3D {
     }
 
     /** The red force ripple on the key moment (spreading rings on the ground plane). */
-    private fun ripple(c: Canvas, x: Float, y: Float, z: Float, t: Float, at: Float, col: Int = Color.rgb(235, 40, 40)) {
+    protected fun ripple(c: Canvas, x: Float, y: Float, z: Float, t: Float, at: Float, col: Int = Color.rgb(235, 40, 40)) {
         val f = (t - at) / 0.9f
         if (f !in 0f..1f) return
         for (k in 0..2) {
@@ -232,7 +232,7 @@ class Explainer3D {
         stroke.alpha = 255
     }
 
-    private fun groundShadow(c: Canvas, w: Float, d: Float, alpha: Int = 70) {
+    protected fun groundShadow(c: Canvas, w: Float, d: Float, alpha: Int = 70) {
         val q = p(0f, 0f, 0f)
         fill.shader = RadialGradient(q[0], q[1], w * q[3], Color.argb(alpha, 10, 30, 60), 0, Shader.TileMode.CLAMP)
         c.save(); c.scale(1f, (d / w).coerceIn(0.2f, 1f) * 0.55f, q[0], q[1]); c.drawCircle(q[0], q[1], w * q[3], fill); c.restore(); fill.shader = null
@@ -303,18 +303,19 @@ class Explainer3D {
             11 -> solar(c, t, open)
             12 -> aiModel(c, t, open, a1, a2)
             13 -> bank(c, t, open)
-            else -> earth(c, t, open)
+            14 -> earth(c, t, open)
+            else -> kidney(c, t, open)
         }
         drawCallouts(c, t, labels)
     }
 
-    private val BLUE = Color.rgb(64, 170, 255)
-    private val RED = Color.rgb(240, 60, 50)
-    private val AMBER = Color.rgb(255, 170, 40)
-    private val GOLD = Color.rgb(255, 200, 60)
-    private val GREEN = Color.rgb(60, 220, 120)
+    protected val BLUE = Color.rgb(64, 170, 255)
+    protected val RED = Color.rgb(240, 60, 50)
+    protected val AMBER = Color.rgb(255, 170, 40)
+    protected val GOLD = Color.rgb(255, 200, 60)
+    protected val GREEN = Color.rgb(60, 220, 120)
 
-    private fun dataCenter(c: Canvas, t: Float, open: Float) {
+    protected fun dataCenter(c: Canvas, t: Float, open: Float) {
         val shell = (255 * (1 - open)).toInt()
         box(0f, 0f, 0f, 4.6f, 0.14f, 2.9f, Color.rgb(120, 130, 145)) // raised floor
         // racks: two rows facing the cold aisle in the middle
@@ -359,7 +360,7 @@ class Explainer3D {
         }
     }
 
-    private fun chip(c: Canvas, t: Float, open: Float, a1: Int) {
+    protected fun chip(c: Canvas, t: Float, open: Float, a1: Int) {
         box(0f, 0f, 0f, 2.7f, 0.22f, 2.7f, Color.rgb(30, 110, 70)) // board
         for (i in 0 until 10) for (s in listOf(-1f, 1f)) {
             box(-1.1f + i * 0.245f, 0.22f, s * 1.08f, 0.09f, 0.05f, 0.26f, Color.rgb(205, 205, 210))
@@ -385,7 +386,7 @@ class Explainer3D {
         }
     }
 
-    private fun heart(c: Canvas, t: Float, open: Float) {
+    protected fun heart(c: Canvas, t: Float, open: Float) {
         val beat = max(0f, sin(t * 2 * PI.toFloat() * 1.15f)).pow(4)
         val sq = 1f - 0.08f * beat
         val y0 = 1.25f
@@ -418,7 +419,7 @@ class Explainer3D {
         }
     }
 
-    private fun brain(c: Canvas, t: Float, open: Float) {
+    protected fun brain(c: Canvas, t: Float, open: Float) {
         val y0 = 1.3f
         val nodes = arrayOf(floatArrayOf(-0.9f, 0.1f, 0f), floatArrayOf(-0.5f, 0.55f, 0.2f), floatArrayOf(-0.1f, 0.75f, -0.1f), floatArrayOf(0.35f, 0.6f, 0.25f),
             floatArrayOf(0.8f, 0.25f, 0f), floatArrayOf(0.55f, -0.2f, -0.2f), floatArrayOf(0.05f, -0.1f, 0.3f), floatArrayOf(-0.45f, -0.3f, -0.15f),
@@ -451,7 +452,7 @@ class Explainer3D {
         }
     }
 
-    private fun battery(c: Canvas, t: Float, open: Float) {
+    protected fun battery(c: Canvas, t: Float, open: Float) {
         val charging = sin(t * 0.9f) > -0.6f
         // inside: anode | separator | cathode, with lithium ions crossing
         val a = (255 * open).toInt()
@@ -481,9 +482,9 @@ class Explainer3D {
         }
     }
 
-    private fun FloatArray.reversedTriples(): FloatArray { val n = size / 3; return FloatArray(size) { i -> this[(n - 1 - i / 3) * 3 + i % 3] } }
+    protected fun FloatArray.reversedTriples(): FloatArray { val n = size / 3; return FloatArray(size) { i -> this[(n - 1 - i / 3) * 3 + i % 3] } }
 
-    private fun electricCar(c: Canvas, t: Float, open: Float) {
+    protected fun electricCar(c: Canvas, t: Float, open: Float) {
         val body = Color.rgb(255, 122, 26)
         val xr = (255 * (1 - 0.7f * open)).toInt()
         val spin = t * 6f
@@ -515,9 +516,9 @@ class Explainer3D {
         }
     }
 
-    private fun Float.sign() = if (this < 0f) -1f else 1f
+    protected fun Float.sign() = if (this < 0f) -1f else 1f
 
-    private fun phone(c: Canvas, t: Float, open: Float) {
+    protected fun phone(c: Canvas, t: Float, open: Float) {
         // exploded view: the layers rise apart one by one
         val gap = 0.38f * open
         val layers = listOf(
@@ -548,7 +549,7 @@ class Explainer3D {
         }
     }
 
-    private fun lungs(c: Canvas, t: Float, open: Float) {
+    protected fun lungs(c: Canvas, t: Float, open: Float) {
         val br = sin(t * 1.7f)
         val sc = 1f + 0.1f * br
         val y0 = 1.15f
@@ -581,7 +582,7 @@ class Explainer3D {
         }
     }
 
-    private fun seaCable(c: Canvas, t: Float, open: Float) {
+    protected fun seaCable(c: Canvas, t: Float, open: Float) {
         box(0f, -0.1f, 0f, 5.6f, 0.2f, 3.2f, Color.rgb(205, 180, 120)) // sea floor
         for (i in 0 until 6) ball(-2.2f + i * 0.9f, 0.12f, 1.0f - (i % 3) * 0.5f, 0.12f, Color.rgb(150, 140, 110))
         tube(-2.8f, 0.2f, 0f, 2.8f, 0.2f, 0f, 0.14f, Color.rgb(40, 44, 52), 255, 12)
@@ -608,7 +609,7 @@ class Explainer3D {
         }
     }
 
-    private fun rocket(c: Canvas, t: Float, open: Float) {
+    protected fun rocket(c: Canvas, t: Float, open: Float) {
         val lift = 0.03f * sin(t * 30f)
         val y0 = 0.5f + lift
         if (open > 0.2f) {
@@ -638,7 +639,7 @@ class Explainer3D {
         }
     }
 
-    private fun virus(c: Canvas, t: Float, open: Float) {
+    protected fun virus(c: Canvas, t: Float, open: Float) {
         // the cell
         val cellA = 255
         ball(-0.4f, 0.9f, 0.2f, 1.05f, Color.rgb(170, 140, 230), (cellA * 0.85f).toInt())
@@ -670,7 +671,7 @@ class Explainer3D {
         callout(-0.5f, 0.9f, 0.3f, "MAKES COPIES", Color.rgb(255, 230, 90), 2.7f, -1, 160f)
     }
 
-    private fun solar(c: Canvas, t: Float, open: Float) {
+    protected fun solar(c: Canvas, t: Float, open: Float) {
         box(0f, -0.05f, 0f, 5.2f, 0.1f, 3f, Color.rgb(130, 200, 110)) // grass
         ball(-2.0f, 2.25f, 0.5f, 0.42f, Color.rgb(255, 220, 80)) // sun
         // the house
@@ -692,7 +693,7 @@ class Explainer3D {
         callout(1.2f, 1.1f, 0.3f, "POWERS THE HOME", Color.rgb(255, 210, 90), 2.4f, 1, -80f)
     }
 
-    private fun aiModel(c: Canvas, t: Float, open: Float, a1: Int, a2: Int) {
+    protected fun aiModel(c: Canvas, t: Float, open: Float, a1: Int, a2: Int) {
         // words in -> layers of a neural network light up -> the next word out
         for (i in 0 until 5) {
             val ph = ((t * 0.5f + i * 0.2f) % 1f)
@@ -717,7 +718,7 @@ class Explainer3D {
         callout(1.7f, 1.1f, 0f, "NEXT WORD OUT", GOLD, 2.4f, 1, -40f)
     }
 
-    private fun bank(c: Canvas, t: Float, open: Float) {
+    protected fun bank(c: Canvas, t: Float, open: Float) {
         box(0f, 0f, 0f, 1.7f, 0.15f, 1.2f, Color.rgb(225, 225, 230))
         for (i in 0 until 4) tube(-0.6f + i * 0.4f, 0.15f, -0.5f, -0.6f + i * 0.4f, 1.15f, -0.5f, 0.08f, Color.rgb(240, 240, 245), 255, 10)
         box(0f, 0.15f, 0.05f, 1.5f, 1.0f, 0.9f, Color.rgb(210, 212, 220))
@@ -737,7 +738,7 @@ class Explainer3D {
         callout(1.3f, 0.95f, 0f, "INTEREST", GOLD, 2.3f, 1, 130f)
     }
 
-    private fun earth(c: Canvas, t: Float, open: Float) {
+    protected fun earth(c: Canvas, t: Float, open: Float) {
         val q = p(0f, 1.25f, 0f); val r = 1.25f * q[3]
         // the planet
         fill.shader = RadialGradient(q[0] - r * 0.35f, q[1] - r * 0.4f, r * 1.4f, intArrayOf(Color.rgb(120, 200, 255), Color.rgb(30, 110, 200), Color.rgb(10, 40, 90)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
@@ -765,15 +766,50 @@ class Explainer3D {
         }
     }
 
-    private fun lighten(c: Int, f: Float) = Color.rgb((Color.red(c) + (255 - Color.red(c)) * f).toInt(), (Color.green(c) + (255 - Color.green(c)) * f).toInt(), (Color.blue(c) + (255 - Color.blue(c)) * f).toInt())
-    private fun darken(c: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f)).toInt(), (Color.green(c) * (1 - f)).toInt(), (Color.blue(c) * (1 - f)).toInt())
-    private fun withA(c: Int, a: Int) = Color.argb(a.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
+    /** 3.34: the kidney (Zack D. Films' kidney shorts): the organ, cut open, blood in red, clean blood out in blue, urine down. */
+    protected fun kidney(c: Canvas, t: Float, open: Float) {
+        val shell = (255 * (1 - open)).toInt()
+        val cxk = 0.35f; val cyk = 1.55f
+        // vessels and ureter at the hilum (the inner curve, on the left)
+        tube(-2.1f, 1.85f, 0f, -0.35f, 1.7f, 0f, 0.13f, Color.rgb(215, 50, 50))
+        tube(-2.1f, 1.3f, 0.05f, -0.35f, 1.4f, 0.05f, 0.14f, Color.rgb(60, 110, 220))
+        tube(-0.3f, 1.15f, -0.05f, -0.7f, 0.05f, -0.05f, 0.09f, Color.rgb(240, 210, 90))
+        // the bean: balls along a C-shaped arc opening to the hilum
+        for (i in 0..10) {
+            val a = -2.2f + i * 0.44f; val r = 0.42f + 0.16f * sin(i / 10f * PI.toFloat())
+            ball(cxk + 0.75f * cos(a), cyk + 1.0f * sin(a) * 0.9f, 0f, r, Color.rgb(160, 55, 50), shell)
+            if (open > 0f) ball(cxk + 0.75f * cos(a), cyk + 1.0f * sin(a) * 0.9f, 0.2f, r * 0.95f, Color.rgb(120, 38, 38), (255 * open).toInt()) // the back half, cut open
+        }
+        if (open > 0f) {
+            val a2 = (255 * open).toInt()
+            for (i in 0..8) { val a = -2.0f + i * 0.5f
+                ball(cxk + 0.62f * cos(a), cyk + 0.82f * sin(a) * 0.9f, -0.25f, 0.27f, Color.rgb(215, 105, 90), a2) // cortex
+                ball(cxk + 0.32f * cos(a), cyk + 0.48f * sin(a) * 0.9f, -0.32f, 0.13f, Color.rgb(140, 35, 45), a2) } // pyramids
+            ball(-0.15f, cyk - 0.05f, -0.35f, 0.24f, Color.rgb(245, 215, 95), a2) // the pelvis collecting urine
+            val arc = FloatArray(27) { i -> val k = i / 3; val a = 2.0f - k * 0.5f; when (i % 3) { 0 -> cxk + 0.6f * cos(a); 1 -> cyk + 0.8f * sin(a) * 0.9f; else -> -0.45f } }
+            flow(floatArrayOf(-2.1f, 1.85f, 0f, -0.35f, 1.7f, 0f) + arc, t, RED, 10, 0.4f, 0.055f, a2)
+            flow(floatArrayOf(-0.35f, 1.4f, 0.05f, -2.1f, 1.3f, 0.05f), t, BLUE, 6, 0.5f, 0.055f, a2)
+            flow(floatArrayOf(-0.15f, cyk - 0.05f, -0.4f, -0.3f, 1.15f, -0.1f, -0.7f, 0.05f, -0.1f), t, Color.rgb(255, 225, 80), 5, 0.45f, 0.05f, a2)
+        }
+        flush(c)
+        callout(cxk + 0.8f, cyk + 0.6f, 0f, "KIDNEY", Color.rgb(200, 70, 60), 0.2f, 1, -40f)
+        if (open > 0.5f) {
+            callout(-1.6f, 1.85f, 0f, "BLOOD IN", RED, 1.5f, -1, -60f)
+            callout(cxk + 0.7f, cyk - 0.2f, -0.3f, "FILTERS", Color.rgb(215, 105, 90), 1.9f, 1, 40f)
+            callout(-1.6f, 1.3f, 0f, "CLEAN BLOOD OUT", BLUE, 2.3f, -1, 70f)
+            callout(-0.6f, 0.4f, 0f, "URINE", Color.rgb(240, 200, 60), 2.7f, -1, 150f)
+        }
+    }
+
+    protected fun lighten(c: Int, f: Float) = Color.rgb((Color.red(c) + (255 - Color.red(c)) * f).toInt(), (Color.green(c) + (255 - Color.green(c)) * f).toInt(), (Color.blue(c) + (255 - Color.blue(c)) * f).toInt())
+    protected fun darken(c: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f)).toInt(), (Color.green(c) * (1 - f)).toInt(), (Color.blue(c) * (1 - f)).toInt())
+    protected fun withA(c: Int, a: Int) = Color.argb(a.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
 
     companion object {
         /** The inside views, in order (Scene3D shots 62 and up). */
         val NAMES = listOf("inside-data-center", "inside-chip", "inside-heart", "inside-brain", "inside-battery", "inside-electric-car",
             "inside-phone", "inside-lungs", "inside-undersea-cable", "inside-rocket", "inside-virus-and-cell", "inside-solar-power",
-            "inside-ai-model", "inside-bank", "inside-the-earth")
+            "inside-ai-model", "inside-bank", "inside-the-earth", "inside-kidney")
 
         /** What each inside view is about, matched against what the scene says. */
         val WORDS = listOf(
@@ -792,6 +828,7 @@ class Explainer3D {
             "chatgpt|gpt-?\\d*|llms?|large language models?|language models?|ai models?|chatbots?|prompts?|tokens?|transformers?|claude|gemini|openai",
             "banks?|banking|loans?|interest rates?|deposits?|savings accounts?|lenders?|federal reserve|central banks?|credit",
             "earthquakes?|volcano(?:es)?|volcanic|magma|lava|tectonic|plates|earth's core|inner core|mantle|crust|inside the earth",
+            "kidneys?|renal|dialysis|urine|kidney stones?|kidney transplants?|donat(?:e|es|ed|ing) a kidney|organ donors?",
         ).map { Regex("(?<![\\p{L}\\p{N}])($it)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
 
         const val BLUE_SKY = 0; const val STUDIO = 1; const val SUNRISE = 2; const val MINT = 3; const val SPACE = 4; const val UNDERWATER = 5
@@ -808,9 +845,9 @@ class Explainer3D {
         }
 
         // per view: camera yaw, camera pitch, and the time of its key moment (shake + ripple)
-        private val YAW = floatArrayOf(-0.55f, -0.6f, -0.15f, -0.2f, -0.5f, -0.65f, -0.5f, -0.15f, -0.45f, -0.3f, -0.25f, -0.4f, -0.5f, -0.45f, 0f)
-        private val ZOOM = floatArrayOf(0.66f, 1f, 1f, 1f, 1f, 0.9f, 1f, 1f, 0.88f, 0.6f, 1f, 0.9f, 0.95f, 0.95f, 1f)
-        private val PITCH = floatArrayOf(0.9f, 0.75f, 0.12f, 0.15f, 0.25f, 0.42f, 0.7f, 0.12f, 0.35f, 0.1f, 0.18f, 0.32f, 0.35f, 0.38f, 0.05f)
-        private val EVENT = floatArrayOf(9f, 9f, 9f, 2.3f, 9f, 2.4f, 9f, 9f, 9f, 9f, 1.5f, 9f, 2.2f, 9f, 9f)
+        private val YAW = floatArrayOf(-0.55f, -0.6f, -0.15f, -0.2f, -0.5f, -0.65f, -0.5f, -0.15f, -0.45f, -0.3f, -0.25f, -0.4f, -0.5f, -0.45f, 0f, -0.35f)
+        private val ZOOM = floatArrayOf(0.66f, 1f, 1f, 1f, 1f, 0.9f, 1f, 1f, 0.88f, 0.6f, 1f, 0.9f, 0.95f, 0.95f, 1f, 0.78f)
+        private val PITCH = floatArrayOf(0.9f, 0.75f, 0.12f, 0.15f, 0.25f, 0.42f, 0.7f, 0.12f, 0.35f, 0.1f, 0.18f, 0.32f, 0.35f, 0.38f, 0.05f, 0.12f)
+        private val EVENT = floatArrayOf(9f, 9f, 9f, 2.3f, 9f, 2.4f, 9f, 9f, 9f, 9f, 1.5f, 9f, 2.2f, 9f, 9f, 9f)
     }
 }

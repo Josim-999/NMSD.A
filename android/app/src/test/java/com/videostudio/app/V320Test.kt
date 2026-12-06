@@ -96,4 +96,4 @@ class V320Test {
 
 /** 3.33: a line naming a subject with an inside view gets that view first; the old subject shot stays in the line's matches for later scenes. */
 internal fun subjectOrInside(words: String, expected: String, got: String): Boolean =
-    got == expected || (got.startsWith("inside-") && com.videostudio.app.render.Scene3D.matches(words).any { com.videostudio.app.render.Scene3D.SHOTS[it] == expected })
+    got == expected || ((got.startsWith("inside-") || got.startsWith("story-")) && com.videostudio.app.render.Scene3D.matches(words).any { com.videostudio.app.render.Scene3D.SHOTS[it] == expected })

@@ -116,6 +116,28 @@ class Scene3D {
     var stage = 0
     var labels = true
     private val inside: Explainer3D by lazy { Explainer3D() }
+    /**
+     * 3.34 (owner: "Zack D. Films style everywhere in the 3D half"): every built-in shot stands in the bright studio
+     * sky with solid, real-looking surfaces. The scene's look still varies (camera, entrance, light, sky, motion) but the
+     * dark sci-fi materials map to their studio cousins: wireframe -> clay, hologram/x-ray -> glass, neon -> chrome,
+     * toon/glitch -> solid. Off only in the old look tests.
+     */
+    var studio = true
+    /** 3.34: the scene's spoken line (story props read their numbers, stamp word and percentage from it). */
+    var words = ""
+    /** 3.34: which person (outfit, hair, skin) a character scene shows, so a video's people differ. */
+    var person = 0
+    private val story: Story3D by lazy { Story3D() }
+    /** 3.34: the studio sky behind every built-in shot: inside views keep their own, the rest vary with the scene's stage. */
+    fun studioSky(c: Canvas, r: android.graphics.RectF, shot: Int, lt: Double) {
+        val k = shot % SHOTS.size
+        val v = when {
+            isInside(k) -> Explainer3D.skyFor(k - INSIDE, stage)
+            k == 0 || k == 13 -> if (stage % 2 == 0) Explainer3D.SPACE else Explainer3D.BLUE_SKY
+            else -> listOf(Explainer3D.BLUE_SKY, Explainer3D.STUDIO, Explainer3D.BLUE_SKY, Explainer3D.SUNRISE, Explainer3D.BLUE_SKY, Explainer3D.MINT)[Math.floorMod(stage, 6)]
+        }
+        inside.sky(c, r, v, lt)
+    }
     /** 3.33: the studio sky behind an inside view (drawn by the painter before the camera moves). */
     fun insideSky(c: Canvas, r: android.graphics.RectF, shot: Int, lt: Double) =
         inside.sky(c, r, Explainer3D.skyFor(shot % SHOTS.size - INSIDE, stage), lt)
@@ -156,7 +178,8 @@ class Scene3D {
                 // Point the normal outwards (away from the item's centre).
                 if ((mx - ctr[0]) * nx + (my - ctr[1]) * ny + (mz - ctr[2]) * nz < 0) { nx = -nx; ny = -ny; nz = -nz }
                 if (nz > 0.35f && f.size <= 4) continue // faces turned away from the camera
-                val shade = 0.32f + 0.68f * (nx * light[0] + ny * light[1] + nz * light[2]).coerceIn(0f, 1f)
+                val amb = if (studio) 0.55f else 0.32f
+                val shade = amb + (1 - amb) * (nx * light[0] + ny * light[1] + nz * light[2]).coerceIn(0f, 1f)
                 val pts = FloatArray(f.size * 2)
                 for ((k, i) in f.withIndex()) { val p = world[i]; val k2 = size * d / (p[2] + d); pts[k * 2] = cx + p[0] * k2; pts[k * 2 + 1] = cy - p[1] * k2 }
                 faces += Face(pts, mz, shadeColor(it.color, shade), it.color, shade)
@@ -164,11 +187,12 @@ class Scene3D {
         }
         faces.sortByDescending { it.depth }
         val w0 = edge.strokeWidth
+        val mat = if (studio) STUDIO_MATERIAL.getOrElse(material) { 0 } else material
         for (f in faces) {
             path.reset(); path.moveTo(f.pts[0], f.pts[1])
             var i = 2; while (i < f.pts.size) { path.lineTo(f.pts[i], f.pts[i + 1]); i += 2 }
             path.close()
-            when (material) {
+            when (mat) {
                 1 -> { // glass: see-through body, bright rim
                     fill.color = mix(f.color, Color.WHITE, 0.25f); fill.alpha = alpha * 110 / 255; c.drawPath(path, fill)
                     edge.color = Color.argb(alpha * 190 / 255, 255, 255, 255); edge.strokeWidth = 1.6f; c.drawPath(path, edge)
@@ -210,7 +234,8 @@ class Scene3D {
                 else -> {
                     fill.color = f.color; fill.alpha = alpha
                     c.drawPath(path, fill)
-                    if (edges) { edge.color = Color.argb(alpha * 40 / 255, 255, 255, 255); c.drawPath(path, edge) }
+                    if (edges && !studio) { edge.color = Color.argb(alpha * 40 / 255, 255, 255, 255); c.drawPath(path, edge) }
+                    else if (studio) { edge.color = f.color; edge.alpha = alpha; edge.strokeWidth = 1.2f; c.drawPath(path, edge) } // hide seams between faces
                 }
             }
         }
@@ -817,9 +842,10 @@ class Scene3D {
                     Item(crystal, floatArrayOf(0.3f, 0.5f, 0.3f), floatArrayOf(0f, y - 0.25f, 0f), Color.rgb(210, 45, 50)),
                     Item(sphere, floatArrayOf(0.15f, 0.15f, 0.15f), floatArrayOf(0f, y + 0.3f, -0.36f), Color.WHITE)), cx, cy, s, 0.4f, 0.55f, edges = false)
             }
-            in 50..61 -> character(c, shot % SHOTS.size - 50, lt, cx, cy + s * 0.2f, s * 1.03f, a1, a2)
+            in 50..61 -> if (studio) character(c, shot % SHOTS.size - 50, lt, cx, cy + s * 0.5f, s * 1.35f, a1, a2) else character(c, shot % SHOTS.size - 50, lt, cx, cy + s * 0.2f, s * 1.03f, a1, a2)
             // 3.33: inside views (Zack D. Films-style): the outside, then the cutaway and the mechanism working, with call-outs.
-            in INSIDE until INSIDE + Explainer3D.NAMES.size -> inside.draw(c, shot % SHOTS.size - INSIDE, lt, cx, cy, size, a1, a2, labels)
+            in INSIDE until STORY -> inside.draw(c, shot % SHOTS.size - INSIDE, lt, cx, cy, size, a1, a2, labels)
+            in STORY until STORY + Story3D.NAMES.size -> story.draw(c, shot % SHOTS.size - STORY, lt, cx, cy, size, a1, a2, words, label)
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -934,7 +960,10 @@ class Scene3D {
             10 -> { la = Limb(0.95f, 0.15f, 1.15f); ra = Limb(0.95f, 0.15f, 1.15f) }
             11 -> { ra = Limb(1.1f, 0.15f, 1.9f); la = Limb(0.3f, 0.2f, 0.6f); bodyY = 0.015f * sin(t * 2f) }
         }
-        val shirt = a1; val pants = Color.rgb(40, 44, 60); val skin = Color.rgb(238, 226, 214)
+        // 3.34: in the studio a real-looking person (Zack D. Films-style): a coloured T-shirt, jeans, own skin and hair.
+        val shirt = if (studio) PEOPLE_SHIRTS[Math.floorMod(person, PEOPLE_SHIRTS.size)] else a1
+        val pants = if (studio) PEOPLE_PANTS[Math.floorMod(person / 2, PEOPLE_PANTS.size)] else Color.rgb(40, 44, 60)
+        val skin = if (studio) PEOPLE_SKIN[Math.floorMod(person / 3, PEOPLE_SKIN.size)] else Color.rgb(238, 226, 214)
         val sh = floatArrayOf(0f, 0.78f + bodyY, 0f); val hip = floatArrayOf(0f, -0.05f + bodyY, 0f)
         fun arm(side: Float, l: Limb): Triple<FloatArray, FloatArray, FloatArray> {
             val s0 = floatArrayOf(side * 0.3f, sh[1], 0f); val e = add(s0, dir(l.pitch, l.roll, side), 0.42f)
@@ -969,6 +998,20 @@ class Scene3D {
             val a = project(tr.first, cx, cy, s, yaw, pitch); val b = project(tr.second, cx, cy, s, yaw, pitch); val e = project(tr.third, cx, cy, s, yaw, pitch)
             val w = 0.17f * a[3]
             edge.strokeCap = Paint.Cap.ROUND
+            if (studio) {
+                // a soft, rounded limb: outline, body colour, highlight; short sleeves on the upper arm, shoes on the feet
+                val upper = if (col == skin) shirt else col
+                for ((p0, p1, cc) in listOf(Triple(a, b, upper), Triple(b, e, col))) {
+                    edge.color = shadeColor(cc, 0.6f); edge.strokeWidth = w * 1.12f; c.drawLine(p0[0], p0[1], p1[0], p1[1], edge)
+                    edge.color = cc; edge.strokeWidth = w; c.drawLine(p0[0], p0[1], p1[0], p1[1], edge)
+                    edge.color = mix(cc, Color.WHITE, 0.35f); edge.strokeWidth = w * 0.35f
+                    c.save(); c.translate(-w * 0.18f, -w * 0.12f); c.drawLine(p0[0], p0[1], p1[0], p1[1], edge); c.restore()
+                }
+                edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f; fill.shader = null
+                if (col == pants) { fill.color = Color.rgb(35, 35, 42); c.save(); c.scale(1.5f, 0.8f, e[0], e[1]); c.drawCircle(e[0], e[1], w * 0.62f, fill); c.restore() }
+                else { fill.color = skin; c.drawCircle(e[0], e[1], w * 0.6f, fill) }
+                return
+            }
             if (material in setOf(2, 5, 9)) { edge.color = withA(if (material == 5) Color.rgb(140, 240, 255) else mix(col, Color.WHITE, 0.4f), 220); edge.strokeWidth = 2.2f
                 c.drawLine(a[0], a[1], b[0], b[1], edge); c.drawLine(b[0], b[1], e[0], e[1], edge)
             } else {
@@ -980,12 +1023,13 @@ class Scene3D {
             fill.shader = null; fill.color = if (col == pants) Color.rgb(25, 25, 32) else skin; c.drawCircle(e[0], e[1], w * 0.62f, fill)
         }
         back.forEach { tube(it.first, it.second) }
+        if (studio) studioBody(c, cx, cy, s, yaw, pitch, bodyY, shirt, pants, skin, bodyZ) else
         render(c, listOf(Item(sphere, floatArrayOf(0.34f, 0.5f, 0.24f), floatArrayOf(0f, 0.38f + bodyY, 0f), shirt),
             Item(sphere, floatArrayOf(0.26f, 0.2f, 0.2f), floatArrayOf(0f, -0.02f + bodyY, 0f), pants),
             Item(cube, floatArrayOf(0.06f, 0.07f, 0.06f), floatArrayOf(0f, 0.92f + bodyY, 0f), skin),
             Item(sphere, floatArrayOf(0.23f, 0.25f, 0.23f), floatArrayOf(0f, 1.18f + bodyY, 0f), skin)), cx, cy, s, yaw, pitch, edges = false)
         // face direction: two small eyes on the head's front
-        if (material !in setOf(2, 5, 9)) for (ex in listOf(-0.08f, 0.08f)) { val e = project(floatArrayOf(ex, 1.22f + bodyY, -0.22f), cx, cy, s, yaw, pitch)
+        if (!studio && material !in setOf(2, 5, 9)) for (ex in listOf(-0.08f, 0.08f)) { val e = project(floatArrayOf(ex, 1.22f + bodyY, -0.22f), cx, cy, s, yaw, pitch)
             if (e[2] < bodyZ) { fill.shader = null; fill.color = Color.rgb(30, 30, 40); c.drawCircle(e[0], e[1], 0.025f * e[3], fill) } }
         front.forEach { tube(it.first, it.second) }
         // props in the hands and the action's extras
@@ -1012,6 +1056,75 @@ class Scene3D {
         }
     }
 
+    /**
+     * 3.34: the body and head of the studio person: a rounded T-shirt torso with a collar, a belt line, a neck, a shaded
+     * head with ears, hair (short, bun or long, from [person]), eyes with whites, brows and a small smile.
+     */
+    private fun studioBody(c: Canvas, cx: Float, cy: Float, s: Float, yaw: Float, pitch: Float, bodyY: Float, shirt: Int, pants: Int, skin: Int, bodyZ: Float) {
+        fun pr(x: Float, y: Float, z: Float) = project(floatArrayOf(x, y + bodyY, z), cx, cy, s, yaw, pitch)
+        val hair = PEOPLE_HAIR[Math.floorMod(person * 7 + 3, PEOPLE_HAIR.size)]; val style = Math.floorMod(person, 3)
+        val hd = pr(0f, 1.2f, 0f); val hr = 0.25f * hd[3]
+        val front = pr(0f, 1.2f, -0.3f); var fx = front[0] - hd[0]; var fy = front[1] - hd[1]
+        val fl = kotlin.math.sqrt(fx * fx + fy * fy).coerceAtLeast(1e-3f); fx /= fl; fy /= fl
+        val facing = front[2] < hd[2]
+        // long hair falls behind the shoulders
+        if (style == 2) { fill.shader = null; fill.color = shadeColor(hair, 0.85f)
+            c.drawRoundRect(android.graphics.RectF(hd[0] - hr * 1.05f, hd[1] - hr * 0.6f, hd[0] + hr * 1.05f, hd[1] + hr * 1.9f), hr, hr, fill) }
+        // torso
+        val sl = pr(-0.32f, 0.8f, 0f); val sr = pr(0.32f, 0.8f, 0f); val hl = pr(-0.24f, 0.0f, 0f); val hrp = pr(0.24f, 0.0f, 0f)
+        val mid = pr(0f, 0.4f, 0f); val minW = 0.2f * mid[3]
+        fun widen(a: FloatArray, b: FloatArray): Pair<FloatArray, FloatArray> {
+            val w = kotlin.math.abs(b[0] - a[0]); if (w >= minW * 2) return a to b
+            val m = (a[0] + b[0]) / 2; return floatArrayOf(m - minW, a[1]) to floatArrayOf(m + minW, b[1])
+        }
+        val (l1, r1) = widen(sl, sr); val (l2, r2) = widen(hl, hrp)
+        val tp = Path().apply {
+            moveTo(l1[0] + (r1[0] - l1[0]) * 0.18f, l1[1] - 0.04f * s)
+            lineTo(r1[0] - (r1[0] - l1[0]) * 0.18f, r1[1] - 0.04f * s)
+            quadTo(r1[0] + 0.04f * s, r1[1], r1[0], r1[1] + 0.25f * s)
+            quadTo(r1[0] - 0.02f * s, (r1[1] + r2[1]) / 2, r2[0], r2[1])
+            lineTo(l2[0], l2[1])
+            quadTo(l1[0] + 0.02f * s, (l1[1] + l2[1]) / 2, l1[0], l1[1] + 0.25f * s)
+            quadTo(l1[0] - 0.04f * s, l1[1], l1[0] + (r1[0] - l1[0]) * 0.18f, l1[1] - 0.04f * s)
+            close()
+        }
+        fill.shader = LinearGradient(l1[0], l1[1], r2[0], r2[1], mix(shirt, Color.WHITE, 0.22f), shadeColor(shirt, 0.72f), Shader.TileMode.CLAMP)
+        c.drawPath(tp, fill); fill.shader = null
+        edge.color = shadeColor(shirt, 0.6f); edge.strokeWidth = 2f; c.drawPath(tp, edge)
+        // belt / jeans top and the neck with a collar
+        fill.color = pants; c.drawRect(minOf(l2[0], r2[0]), l2[1] - 0.07f * s, maxOf(l2[0], r2[0]), l2[1] + 0.03f * s, fill)
+        val nk = pr(0f, 0.86f, 0f)
+        fill.color = shadeColor(skin, 0.85f); c.drawRect(nk[0] - 0.07f * s, nk[1] - 0.14f * s, nk[0] + 0.07f * s, nk[1] + 0.03f * s, fill)
+        if (facing) { fill.color = shadeColor(shirt, 0.7f); c.drawCircle(nk[0], nk[1] + 0.02f * s, 0.085f * s, fill); fill.color = shadeColor(skin, 0.85f); c.drawCircle(nk[0], nk[1] - 0.005f * s, 0.06f * s, fill) }
+        // ears, head
+        fill.color = shadeColor(skin, 0.9f)
+        for (sd in listOf(-1f, 1f)) { val ea = pr(sd * 0.25f, 1.18f, 0f); if (kotlin.math.abs(ea[0] - hd[0]) > hr * 0.6f) c.drawCircle(ea[0], ea[1], hr * 0.2f, fill) }
+        fill.shader = RadialGradient(hd[0] - hr * 0.35f, hd[1] - hr * 0.35f, hr * 1.5f, intArrayOf(mix(skin, Color.WHITE, 0.25f), skin, shadeColor(skin, 0.7f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(hd[0], hd[1], hr, fill); fill.shader = null
+        // hair: a cap on the top and the back of the head (away from the face)
+        c.save(); val clip = Path().apply { addCircle(hd[0], hd[1], hr * 1.04f, Path.Direction.CW) }; c.clipPath(clip)
+        val back = if (facing) 0.55f else -0.1f
+        fill.shader = LinearGradient(hd[0], hd[1] - hr, hd[0], hd[1] + hr, mix(hair, Color.WHITE, 0.15f), shadeColor(hair, 0.7f), Shader.TileMode.CLAMP)
+        c.drawCircle(hd[0] - fx * hr * back, hd[1] - hr * 0.42f - fy * hr * back * 0.3f, hr * 0.98f, fill); fill.shader = null
+        c.restore()
+        if (style == 1) { fill.color = hair; c.drawCircle(hd[0] - fx * hr * 0.5f, hd[1] - hr * 0.95f, hr * 0.38f, fill) }
+        // the face
+        if (facing) {
+            for (ex in listOf(-0.085f, 0.085f)) {
+                val e = pr(ex, 1.21f, -0.235f)
+                fill.color = Color.WHITE; c.drawOval(android.graphics.RectF(e[0] - 0.045f * e[3], e[1] - 0.03f * e[3], e[0] + 0.045f * e[3], e[1] + 0.03f * e[3]), fill)
+                fill.color = Color.rgb(50, 35, 30); c.drawCircle(e[0] + fx * 0.012f * e[3], e[1], 0.022f * e[3], fill)
+                edge.color = shadeColor(hair, 0.8f); edge.strokeWidth = 0.022f * e[3]; edge.strokeCap = Paint.Cap.ROUND
+                c.drawLine(e[0] - 0.045f * e[3], e[1] - 0.06f * e[3], e[0] + 0.045f * e[3], e[1] - 0.07f * e[3], edge)
+            }
+            val mo = pr(0f, 1.08f, -0.24f)
+            edge.color = Color.rgb(150, 70, 70); edge.strokeWidth = 0.02f * mo[3]
+            c.drawArc(android.graphics.RectF(mo[0] - 0.06f * mo[3], mo[1] - 0.04f * mo[3], mo[0] + 0.06f * mo[3], mo[1] + 0.03f * mo[3]), 20f, 140f, false, edge)
+            edge.strokeCap = Paint.Cap.BUTT; edge.strokeWidth = 1.2f
+            fill.color = Color.argb(50, 255, 90, 90); for (ex in listOf(-0.13f, 0.13f)) { val ch = pr(ex, 1.13f, -0.21f); c.drawCircle(ch[0], ch[1], 0.04f * ch[3], fill) }
+        }
+    }
+
     private fun glow(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
         fill.shader = RadialGradient(x, y, r, Color.argb(70, Color.red(color), Color.green(color), Color.blue(color)), 0, Shader.TileMode.CLAMP)
         c.drawCircle(x, y, r, fill); fill.shader = null
@@ -1029,11 +1142,24 @@ class Scene3D {
             "char-walking", "char-running", "char-typing", "char-thinking", "char-presenting", "char-lifting",
             "char-celebrating", "char-phone", "char-waving", "char-shrugging", "char-reading", "char-detective") +
             // 3.33: inside views showing how the thing the line names works (data centre, chip, heart, battery...)
-            Explainer3D.NAMES
+            Explainer3D.NAMES +
+            // 3.34: acted-out story props in the Zack D. Films style (price tag, cash register, stamp, ranked list...)
+            Story3D.NAMES
+
+        // 3.34: the people's clothes, skin and hair (bright T-shirts and jeans, like the people in Zack D. Films' shorts)
+        private val PEOPLE_SHIRTS = intArrayOf(0xFFFF786E.toInt(), 0xFFFFCD46.toInt(), 0xFF6ECD96.toInt(), 0xFFFFA050.toInt(), 0xFF5AA0F0.toInt(), 0xFFE15AC8.toInt(), 0xFFF5F5F5.toInt(), 0xFF3C465A.toInt())
+        private val PEOPLE_PANTS = intArrayOf(0xFF375587.toInt(), 0xFF282C3C.toInt(), 0xFFBEA578.toInt(), 0xFF46464B.toInt())
+        private val PEOPLE_SKIN = intArrayOf(0xFFF2D0B6.toInt(), 0xFFD2A57D.toInt(), 0xFF96684A.toInt(), 0xFFFADEC8.toInt(), 0xFF78523A.toInt())
+        private val PEOPLE_HAIR = intArrayOf(0xFF3C281C.toInt(), 0xFF191614.toInt(), 0xFFCDA55F.toInt(), 0xFF969696.toInt(), 0xFF7D3C1E.toInt())
 
         /** 3.33: the first inside-view shot. */
         const val INSIDE = 62
-        fun isInside(shot: Int) = shot % SHOTS.size >= INSIDE
+        /** 3.34: the first story-prop shot (after the inside views). */
+        val STORY = INSIDE + Explainer3D.NAMES.size
+        fun isInside(shot: Int) = shot % SHOTS.size in INSIDE until STORY
+        fun isStory(shot: Int) = shot % SHOTS.size >= STORY
+        /** 3.34: the studio cousin of every StageLooks material (solid, glass, clay, solid, clay, glass, solid, chrome, solid, glass). */
+        private val STUDIO_MATERIAL = intArrayOf(0, 1, 4, 3, 4, 1, 0, 3, 0, 1)
 
         /** What each shot shows, matched against the scene's own words (spoken line, on-screen text, highlight, picture search). */
         private val TOPICS: List<Pair<Int, Regex>> = listOf(
@@ -1103,7 +1229,10 @@ class Scene3D {
             val inside = Explainer3D.WORDS.mapIndexed { i, re -> (INSIDE + i) to re.findAll(words).count() }.filter { it.second > 0 }.map { it.first to it.second + 2 }
             // 3.27: a character doing the task gets a small boost (character-led explainers are what trend now).
             val subjects = TOPICS.map { (k, re) -> k to re.findAll(words).count() + (if (k in 50..61) 1 else 0) }.filter { it.second > (if (it.first in 50..61) 1 else 0) }
-            return (inside + subjects).sortedByDescending { it.second }.map { it.first }
+            // 3.34: an acted-out story prop for what the line says (a price that drops, 3% of the crowd, FIRED stamped on the
+            // folder...) gets the same small boost as the characters, ahead of the icon-style shots.
+            val story = Story3D.WORDS.mapIndexed { i, re -> (STORY + i) to re.findAll(words).count() }.filter { it.second > 0 }.map { it.first to it.second + 1 + (if (it.first == STORY + 6) 1 else 0) } // a real % is the most specific
+            return (inside + story + subjects).sortedByDescending { it.second }.map { it.first }
         }
 
         /**
