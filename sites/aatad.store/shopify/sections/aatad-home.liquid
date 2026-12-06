@@ -1,0 +1,260 @@
+{% comment %}
+  AATAD homepage section: hero, perks, category tiles, best-seller grid (real products), newsletter.
+  Install: Online Store > Themes > Edit code > Sections > Add a new section "aatad-home",
+  paste this file, save, then in Customize > Home page > Add section > "AATAD homepage".
+  Products come from the collection you pick in the section settings; "Add to cart" uses
+  Shopify's own cart, so checkout, payments and orders all work as normal.
+{% endcomment %}
+
+<div class="aatad">
+  <section class="aatad-hero">
+    <div class="aatad-wrap aatad-hero-grid">
+      <div>
+        {% if section.settings.tag != blank %}<span class="aatad-tag">{{ section.settings.tag }}</span>{% endif %}
+        <h1>{{ section.settings.heading }} <em>{{ section.settings.heading_accent }}</em></h1>
+        <p class="aatad-lead">{{ section.settings.subheading }}</p>
+        <div class="aatad-row">
+          <a href="#aatad-shop" class="aatad-btn aatad-btn-dark">{{ section.settings.cta_primary }} →</a>
+          <a href="{{ routes.collections_url }}" class="aatad-btn aatad-btn-line">{{ section.settings.cta_secondary }}</a>
+        </div>
+      </div>
+      <div class="aatad-hero-art">
+        {% if section.settings.hero_image != blank %}
+          {{ section.settings.hero_image | image_url: width: 1200 | image_tag: loading: 'eager', class: 'aatad-hero-img', alt: section.settings.heading }}
+        {% else %}
+          <div class="aatad-blob aatad-b1"></div><div class="aatad-blob aatad-b2"></div>
+        {% endif %}
+        {% if section.settings.stamp_title != blank %}
+          <div class="aatad-stamp"><b>{{ section.settings.stamp_title }}</b><small>{{ section.settings.stamp_sub }}</small></div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="aatad-wrap">
+    <div class="aatad-perks">
+      <div class="aatad-perk"><span>🚚</span><div><b>Fast shipping</b><small>{{ section.settings.perk_shipping }}</small></div></div>
+      <div class="aatad-perk"><span>↩️</span><div><b>Easy returns</b><small>{{ section.settings.perk_returns }}</small></div></div>
+      <div class="aatad-perk"><span>🔒</span><div><b>Secure checkout</b><small>Powered by Shopify</small></div></div>
+      <div class="aatad-perk"><span>💬</span><div><b>Real support</b><small>{{ section.settings.perk_support }}</small></div></div>
+    </div>
+  </div>
+
+  {% assign cat_blocks = section.blocks | where: 'type', 'category' %}
+  {% if cat_blocks.size > 0 %}
+  <section class="aatad-sec">
+    <div class="aatad-wrap">
+      <h2>Shop by category</h2>
+      <div class="aatad-cats">
+        {% for block in cat_blocks %}
+          {% assign c = block.settings.collection %}
+          <a class="aatad-cat" href="{% if c %}{{ c.url }}{% else %}{{ routes.collections_url }}{% endif %}" style="background:{{ block.settings.bg }}" {{ block.shopify_attributes }}>
+            <span class="aatad-em">{{ block.settings.emoji }}</span>
+            <div><b>{% if block.settings.title != blank %}{{ block.settings.title }}{% elsif c %}{{ c.title }}{% else %}Category{% endif %}</b><br><small>{{ block.settings.desc }}</small></div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="aatad-sec" id="aatad-shop">
+    <div class="aatad-wrap">
+      <h2>{{ section.settings.products_heading }}</h2>
+      <p class="aatad-sub">{{ section.settings.products_sub }}</p>
+      <div class="aatad-products">
+        {% assign coll = section.settings.collection | default: collections.all %}
+        {% for product in coll.products limit: section.settings.products_limit %}
+          {% assign v = product.selected_or_first_available_variant %}
+          <article class="aatad-p">
+            <a href="{{ product.url }}" class="aatad-img">
+              {% if product.compare_at_price > product.price %}<span class="aatad-badge aatad-sale">Sale</span>{% endif %}
+              {% if product.featured_image %}
+                {{ product.featured_image | image_url: width: 600 | image_tag: loading: 'lazy', alt: product.title }}
+              {% else %}
+                {{ 'product-1' | placeholder_svg_tag: 'aatad-ph' }}
+              {% endif %}
+            </a>
+            <div class="aatad-body">
+              <a href="{{ product.url }}"><h3>{{ product.title }}</h3></a>
+              <div class="aatad-price"><b>{{ product.price | money }}</b>{% if product.compare_at_price > product.price %}<s>{{ product.compare_at_price | money }}</s>{% endif %}</div>
+              {% if product.available %}
+                {% if product.has_only_default_variant %}
+                  <button class="aatad-add" data-variant="{{ v.id }}">Add to cart</button>
+                {% else %}
+                  <a class="aatad-add" href="{{ product.url }}">Choose options</a>
+                {% endif %}
+              {% else %}
+                <button class="aatad-add" disabled>Sold out</button>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          <p class="aatad-sub">Add products to your store (or pick a collection in this section's settings) and they'll show up here.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {% if section.settings.show_newsletter %}
+  <section class="aatad-sec">
+    <div class="aatad-wrap">
+      <div class="aatad-banner">
+        <div><h2>{{ section.settings.news_heading }}</h2><p>{{ section.settings.news_text }}</p></div>
+        <div>
+          {% form 'customer', class: 'aatad-news' %}
+            <input type="hidden" name="contact[tags]" value="newsletter">
+            <input type="email" name="contact[email]" required placeholder="Your email address" aria-label="Email address">
+            <button type="submit">Subscribe</button>
+          {% endform %}
+          {% if form.posted_successfully? %}<p class="aatad-news-msg">Thanks! You're on the list.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+  <div class="aatad-toast" id="aatad-toast"></div>
+</div>
+
+<style>
+  .aatad{--ink:#111;--muted:#6b6b6b;--line:#e8e6e1;--bg:#faf8f5;--accent:{{ section.settings.accent }};background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+  .aatad *{box-sizing:border-box}
+  .aatad a{color:inherit;text-decoration:none}
+  .aatad-wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+  .aatad-hero{padding:64px 0 48px}
+  .aatad-hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+  .aatad-tag{display:inline-block;background:#fff1e6;color:var(--accent);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:18px}
+  .aatad h1{font-size:clamp(40px,5.6vw,68px);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:0}
+  .aatad h1 em{font-style:normal;color:var(--accent)}
+  .aatad h2{font-size:clamp(28px,3.2vw,40px);letter-spacing:-.025em;line-height:1.1;margin:0 0 8px}
+  .aatad-lead{font-size:18px;color:var(--muted);max-width:520px;margin:20px 0 30px}
+  .aatad-sub{color:var(--muted);margin:0 0 24px}
+  .aatad-row{display:flex;gap:12px;flex-wrap:wrap}
+  .aatad-btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:600;font-size:15px;border:1px solid transparent;transition:.15s}
+  .aatad-btn-dark{background:var(--ink);color:#fff!important}
+  .aatad-btn-line{border-color:var(--ink)}.aatad-btn-line:hover{background:var(--ink);color:#fff!important}
+  .aatad-hero-art{aspect-ratio:1/1;border-radius:28px;background:linear-gradient(135deg,#ffedd5,#fed7aa 45%,#fdba74);position:relative;overflow:hidden;display:grid;place-items:center}
+  .aatad-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .aatad-blob{position:absolute;border-radius:50%}
+  .aatad-b1{width:58%;height:58%;background:#fff;opacity:.55;top:12%;left:10%}
+  .aatad-b2{width:36%;height:36%;background:var(--accent);opacity:.85;bottom:10%;right:12%}
+  .aatad-stamp{position:relative;background:#fff;border-radius:20px;padding:22px 26px;box-shadow:0 20px 40px -18px rgba(0,0,0,.25);text-align:center}
+  .aatad-stamp b{display:block;font-size:40px;letter-spacing:-.03em}
+  .aatad-stamp small{color:var(--muted)}
+  .aatad-perks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:28px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .aatad-perk{display:flex;gap:12px;align-items:center;font-size:14.5px}
+  .aatad-perk>span{font-size:24px}
+  .aatad-perk b{display:block}.aatad-perk small{color:var(--muted)}
+  .aatad-sec{padding:64px 0 0}
+  .aatad-sec:last-of-type{padding-bottom:64px}
+  .aatad-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:24px}
+  .aatad-cat{border-radius:16px;padding:24px;min-height:170px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--line);transition:.2s}
+  .aatad-cat:hover{transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(0,0,0,.3)}
+  .aatad-em{font-size:34px}.aatad-cat b{font-size:18px}.aatad-cat small{color:var(--muted)}
+  .aatad-products{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .aatad-p{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:.2s}
+  .aatad-p:hover{box-shadow:0 18px 36px -22px rgba(0,0,0,.35)}
+  .aatad-img{aspect-ratio:1/1;display:block;position:relative;background:#f3f1ec}
+  .aatad-img img,.aatad-img svg{width:100%;height:100%;object-fit:cover;display:block}
+  .aatad-badge{position:absolute;top:12px;left:12px;z-index:1;background:var(--ink);color:#fff;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px}
+  .aatad-sale{background:var(--accent)}
+  .aatad-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .aatad-body h3{font-size:16px;font-weight:600;margin:0}
+  .aatad-price{display:flex;gap:8px;align-items:baseline;margin-top:auto;padding-top:8px}
+  .aatad-price b{font-size:18px}.aatad-price s{color:var(--muted);font-size:14px}
+  .aatad-add{margin-top:12px;width:100%;border:1px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:10px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;text-align:center;transition:.15s}
+  .aatad-add:hover{background:var(--ink);color:#fff}
+  .aatad-add.done{background:var(--accent);border-color:var(--accent);color:#fff}
+  .aatad-add[disabled]{opacity:.5;cursor:not-allowed}
+  .aatad-banner{background:var(--ink);color:#fff;border-radius:28px;padding:56px;display:grid;grid-template-columns:1.2fr .8fr;gap:32px;align-items:center}
+  .aatad-banner h2{color:#fff}.aatad-banner p{color:#bdbdbd}
+  .aatad-news{display:flex;gap:10px;background:#1f1f1f;border-radius:999px;padding:6px}
+  .aatad-news input[type=email]{flex:1;background:transparent;border:0;color:#fff;padding:10px 16px;font:inherit;outline:none;min-width:0}
+  .aatad-news button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer}
+  .aatad-news-msg{font-size:13.5px;color:#bdbdbd;margin-top:10px}
+  .aatad-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
+  .aatad-toast.show{opacity:1;transform:translateX(-50%)}
+  @media (max-width:960px){
+    .aatad-hero-grid,.aatad-banner{grid-template-columns:1fr}
+    .aatad-products,.aatad-cats,.aatad-perks{grid-template-columns:repeat(2,1fr)}
+    .aatad-banner{padding:36px 28px}
+  }
+  @media (max-width:520px){.aatad-products{gap:12px}.aatad-body{padding:12px}}
+</style>
+
+<script>
+  document.querySelectorAll('.aatad button.aatad-add[data-variant]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      fetch('{{ routes.cart_add_url }}.js', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ items: [{ id: Number(btn.dataset.variant), quantity: 1 }] })
+      }).then(function (r) {
+        if (!r.ok) throw new Error();
+        btn.textContent = 'Added ✓'; btn.classList.add('done');
+        var t = document.getElementById('aatad-toast');
+        t.innerHTML = 'Added to cart · <a href="{{ routes.cart_url }}" style="text-decoration:underline">View cart</a>';
+        t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2500);
+        document.dispatchEvent(new CustomEvent('cart:refresh'));
+        setTimeout(function () { btn.textContent = 'Add to cart'; btn.classList.remove('done'); btn.disabled = false; }, 1500);
+      }).catch(function () { btn.disabled = false; window.location = '{{ routes.cart_url }}'; });
+    });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "AATAD homepage",
+  "tag": "section",
+  "settings": [
+    { "type": "color", "id": "accent", "label": "Accent color", "default": "#f97316" },
+    { "type": "text", "id": "tag", "label": "Hero tag", "default": "New season drop is live" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Everyday essentials," },
+    { "type": "text", "id": "heading_accent", "label": "Heading (accent part)", "default": "made better." },
+    { "type": "textarea", "id": "subheading", "label": "Subheading", "default": "AATAD brings together useful, good-looking products for your home, desk, routine and workouts, at fair prices with fast delivery." },
+    { "type": "text", "id": "cta_primary", "label": "Primary button", "default": "Shop best sellers" },
+    { "type": "text", "id": "cta_secondary", "label": "Secondary button", "default": "Browse categories" },
+    { "type": "image_picker", "id": "hero_image", "label": "Hero image (optional)" },
+    { "type": "text", "id": "stamp_title", "label": "Hero badge title", "default": "Up to 30% off" },
+    { "type": "text", "id": "stamp_sub", "label": "Hero badge text", "default": "on launch collection" },
+    { "type": "text", "id": "perk_shipping", "label": "Shipping perk", "default": "Free over $50" },
+    { "type": "text", "id": "perk_returns", "label": "Returns perk", "default": "30 days, no hassle" },
+    { "type": "text", "id": "perk_support", "label": "Support perk", "default": "Replies within 24h" },
+    { "type": "header", "content": "Products" },
+    { "type": "collection", "id": "collection", "label": "Collection to show (blank = all products)" },
+    { "type": "range", "id": "products_limit", "label": "Number of products", "min": 4, "max": 24, "step": 4, "default": 8 },
+    { "type": "text", "id": "products_heading", "label": "Products heading", "default": "Best sellers" },
+    { "type": "text", "id": "products_sub", "label": "Products subheading", "default": "The products our customers keep coming back for." },
+    { "type": "header", "content": "Newsletter" },
+    { "type": "checkbox", "id": "show_newsletter", "label": "Show newsletter", "default": true },
+    { "type": "text", "id": "news_heading", "label": "Newsletter heading", "default": "Get 10% off your first order" },
+    { "type": "textarea", "id": "news_text", "label": "Newsletter text", "default": "Join the AATAD list for new drops, restocks and members-only deals. No spam, unsubscribe anytime." }
+  ],
+  "blocks": [
+    {
+      "type": "category",
+      "name": "Category tile",
+      "limit": 8,
+      "settings": [
+        { "type": "collection", "id": "collection", "label": "Collection" },
+        { "type": "text", "id": "title", "label": "Title (blank = collection name)" },
+        { "type": "text", "id": "emoji", "label": "Emoji", "default": "🛍️" },
+        { "type": "text", "id": "desc", "label": "Short description" },
+        { "type": "color", "id": "bg", "label": "Background", "default": "#fef3c7" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "AATAD homepage",
+      "blocks": [
+        { "type": "category", "settings": { "title": "Home & Living", "emoji": "🏠", "desc": "Decor, kitchen and comfort", "bg": "#fef3c7" } },
+        { "type": "category", "settings": { "title": "Tech Accessories", "emoji": "🎧", "desc": "Chargers, audio, desk gear", "bg": "#e0f2fe" } },
+        { "type": "category", "settings": { "title": "Beauty & Care", "emoji": "🧴", "desc": "Skincare and self-care", "bg": "#fce7f3" } },
+        { "type": "category", "settings": { "title": "Fitness", "emoji": "🏋️", "desc": "Train at home or on the go", "bg": "#dcfce7" } }
+      ]
+    }
+  ]
+}
+{% endschema %}
