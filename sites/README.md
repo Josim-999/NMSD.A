@@ -20,3 +20,8 @@ Deploy the folder to any static host (Netlify, Vercel, Hostinger, Cloudflare Pag
 2. On the copy: **Edit code → Sections → Add a new section** named `aatad-home`, paste `aatad.store/shopify/sections/aatad-home.liquid`, save.
 3. **Customize → Home page → Add section → AATAD homepage**. Pick a collection for the product grid and link each category tile to a collection.
 4. Preview, then **Publish** the copy.
+
+## Live hosting (Dec 2026)
+- **orthoautomate.online** → Vercel project `orthoautomate` (Lovable site). Nameservers moved from webhostbd to Namecheap BasicDNS; records: `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com`.
+- **aatad.store** → Vercel project `aatad-store` (this folder's `index.html`). Records: `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com`.
+  To go back to Shopify: replace them with `A @ 23.227.38.65` and `CNAME www shops.myshopify.com`.
