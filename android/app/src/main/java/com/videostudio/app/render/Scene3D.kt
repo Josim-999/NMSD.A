@@ -112,6 +112,13 @@ class Scene3D {
      * 3 chrome metal, 4 clay, 5 hologram, 6 toon/cel, 7 neon.
      */
     var material = 0
+    /** 3.33: the scene's StageLooks stage (picks the inside views' studio sky) and whether English call-outs show. */
+    var stage = 0
+    var labels = true
+    private val inside: Explainer3D by lazy { Explainer3D() }
+    /** 3.33: the studio sky behind an inside view (drawn by the painter before the camera moves). */
+    fun insideSky(c: Canvas, r: android.graphics.RectF, shot: Int, lt: Double) =
+        inside.sky(c, r, Explainer3D.skyFor(shot % SHOTS.size - INSIDE, stage), lt)
     /** Time used by the glitch material's jitter (set with each shot). */
     private var glitchT = 0f
 
@@ -811,6 +818,8 @@ class Scene3D {
                     Item(sphere, floatArrayOf(0.15f, 0.15f, 0.15f), floatArrayOf(0f, y + 0.3f, -0.36f), Color.WHITE)), cx, cy, s, 0.4f, 0.55f, edges = false)
             }
             in 50..61 -> character(c, shot % SHOTS.size - 50, lt, cx, cy + s * 0.2f, s * 1.03f, a1, a2)
+            // 3.33: inside views (Zack D. Films-style): the outside, then the cutaway and the mechanism working, with call-outs.
+            in INSIDE until INSIDE + Explainer3D.NAMES.size -> inside.draw(c, shot % SHOTS.size - INSIDE, lt, cx, cy, size, a1, a2, labels)
             else -> { // gyroscope: three rings around a glowing core
                 glow(c, cx, cy, s * 1.5f, a1)
                 render(c, listOf(Item(sphere, floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(0f, 0f, 0f), Color.WHITE)), cx, cy, s, 0f, 0f)
@@ -1018,7 +1027,13 @@ class Scene3D {
             "brain", "heart", "car", "airplane", "house", "trophy", "pie-chart", "hourglass", "shield-check", "target", "envelope", "map-pin",
             // 3.27: a 3D character doing a task (the trending character-led explainer style)
             "char-walking", "char-running", "char-typing", "char-thinking", "char-presenting", "char-lifting",
-            "char-celebrating", "char-phone", "char-waving", "char-shrugging", "char-reading", "char-detective")
+            "char-celebrating", "char-phone", "char-waving", "char-shrugging", "char-reading", "char-detective") +
+            // 3.33: inside views showing how the thing the line names works (data centre, chip, heart, battery...)
+            Explainer3D.NAMES
+
+        /** 3.33: the first inside-view shot. */
+        const val INSIDE = 62
+        fun isInside(shot: Int) = shot % SHOTS.size >= INSIDE
 
         /** What each shot shows, matched against the scene's own words (spoken line, on-screen text, highlight, picture search). */
         private val TOPICS: List<Pair<Int, Regex>> = listOf(
@@ -1082,10 +1097,14 @@ class Scene3D {
         ).map { (k, w) -> k to Regex("(?<![\\p{L}\\p{N}])($w)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
 
         /** Every subject shot the scene's words match, strongest (most mentions) first. */
-        fun matches(words: String): List<Int> =
+        fun matches(words: String): List<Int> {
+            // 3.33, owner: "if you speak about a data center, show the data center inside and how it works": an inside
+            // view of the very thing the line names comes first (a boost of 2 over the icon-style subject shots).
+            val inside = Explainer3D.WORDS.mapIndexed { i, re -> (INSIDE + i) to re.findAll(words).count() }.filter { it.second > 0 }.map { it.first to it.second + 2 }
             // 3.27: a character doing the task gets a small boost (character-led explainers are what trend now).
-            TOPICS.map { (k, re) -> k to re.findAll(words).count() + (if (k in 50..61) 1 else 0) }.filter { it.second > (if (it.first in 50..61) 1 else 0) }
-                .sortedByDescending { it.second }.map { it.first }
+            val subjects = TOPICS.map { (k, re) -> k to re.findAll(words).count() + (if (k in 50..61) 1 else 0) }.filter { it.second > (if (it.first in 50..61) 1 else 0) }
+            return (inside + subjects).sortedByDescending { it.second }.map { it.first }
+        }
 
         /**
          * Which 3D shot fits a scene, ONLY from what it actually says (owner's rule 3.20: no filler animation):

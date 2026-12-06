@@ -38,20 +38,28 @@ data class JobState(
  *   the app is closed and after a phone restart.
  */
 class PendingJobs(private val file: File) {
-    data class Entry(val projectId: String, val kind: String, val extra: String, val since: Long, val resumes: Int)
+    /**
+     * 3.33: [waitFor] says why a job is parked ("net" = no connection, "quota" = free AIs used up, "voice" = no natural
+     * voice answered, "retry" = anything else) and [notBefore] when it goes again by itself. [attempts] counts those
+     * planned retries; [resumes] counts only the times Android killed the app mid-job.
+     */
+    data class Entry(val projectId: String, val kind: String, val extra: String, val since: Long, val resumes: Int,
+                     val notBefore: Long = 0L, val attempts: Int = 0, val waitFor: String = "", val tried: Long = 0L)
 
     @Synchronized
     fun all(): List<Entry> = runCatching {
         val a = JSONArray(file.readText())
         (0 until a.length()).map { a.getJSONObject(it) }.map {
-            Entry(it.getString("id"), it.getString("kind"), it.optString("extra"), it.optLong("since"), it.optInt("resumes"))
+            Entry(it.getString("id"), it.getString("kind"), it.optString("extra"), it.optLong("since"), it.optInt("resumes"),
+                it.optLong("notBefore"), it.optInt("attempts"), it.optString("waitFor"), it.optLong("tried"))
         }
     }.getOrDefault(emptyList())
 
     @Synchronized
     private fun write(list: List<Entry>) {
         val a = JSONArray()
-        for (e in list) a.put(JSONObject().put("id", e.projectId).put("kind", e.kind).put("extra", e.extra).put("since", e.since).put("resumes", e.resumes))
+        for (e in list) a.put(JSONObject().put("id", e.projectId).put("kind", e.kind).put("extra", e.extra).put("since", e.since).put("resumes", e.resumes)
+            .put("notBefore", e.notBefore).put("attempts", e.attempts).put("waitFor", e.waitFor).put("tried", e.tried))
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(a.toString())
@@ -79,6 +87,8 @@ class Jobs(
     private val _state = MutableStateFlow<Map<String, JobState>>(emptyMap())
     val state: StateFlow<Map<String, JobState>> = _state
     val pending = PendingJobs(File(context.filesDir, "pending_jobs.json"))
+    /** 3.33: is the phone online? (tests replace it). Offline jobs wait and go on by themselves once it is. */
+    @Volatile var online: () -> Boolean = { Net.online(context) }
 
     val anyRunning: Boolean get() = _state.value.values.any { it.running }
 
@@ -103,7 +113,7 @@ class Jobs(
      */
     fun run(projectId: String, kind: String, extra: String = "", live: ((Pipeline) -> Unit)? = null) {
         if (isRunning(projectId)) return
-        pending.put(PendingJobs.Entry(projectId, kind, extra, System.currentTimeMillis(), pending.get(projectId)?.takeIf { it.kind == kind }?.resumes ?: 0))
+        pending.put(PendingJobs.Entry(projectId, kind, extra, System.currentTimeMillis(), 0, tried = System.currentTimeMillis()))
         runCatching { BackgroundJob.scheduleWatch(context) }
         BatteryHelp.askOnce(context, settings)
         // [live]: what the screen asked for this time; a resume after a kill rebuilds the same job from [work].
@@ -117,9 +127,16 @@ class Jobs(
             KIND_SCRIPT -> {
                 pl.writeScript(p, extra.removePrefix(AUTO).removePrefix(FEEDBACK))
                 // "auto": the one-tap New video path goes straight on to the finished video.
-                if (extra == AUTO) store.get(projectId)?.takeIf { it.scenes.isNotEmpty() && it.writer != Pipeline.BUILT_IN }?.let {
+                if (extra == AUTO) {
+                    val q = store.get(projectId)
+                    // 3.33: only a draft without AI (every free AI used up, or offline) -> wait and write it again by
+                    // itself; never stop at a draft the owner has to come back for.
+                    if (q == null || q.scenes.isEmpty() || q.writer == Pipeline.BUILT_IN)
+                        throw GeminiQuotaError("No AI could write a checked script yet; it is written again by itself.")
+                    // The script is done: from here on a retry only makes the video (no second script, no extra AI calls).
+                    pending.get(projectId)?.let { pending.put(it.copy(kind = KIND_RENDER, extra = "", attempts = 0, waitFor = "", notBefore = 0L)) }
                     com.videostudio.app.cloud.CloudMake.sendInBackground(context, settings, store, projectId) // 3.32: cloud copy too
-                    pl.render(it)
+                    pl.render(q)
                 }
             }
             KIND_RENDER -> {
@@ -137,10 +154,21 @@ class Jobs(
      * 3.32: starts again every job that was cut off (the app was closed or killed while it ran). Called when the app
      * process starts, by the watchdog and by the sticky service. Returns how many were resumed.
      */
-    fun resumePending(): Int {
+    fun resumePending(): Int = resumePending(force = false)
+
+    /**
+     * 3.33: [force] (the app came to the screen, or the connection came back) also starts jobs that are waiting for
+     * a time, at most once every [FORCE_GAP_MS] each, so opening the app finishes what can be finished right now.
+     * Offline, nothing starts: the jobs wait for the connection (a network-triggered Android job wakes the app).
+     */
+    @Synchronized
+    fun resumePending(force: Boolean): Int {
         var n = 0
         val now = System.currentTimeMillis()
-        for (e in pending.all()) {
+        val all = pending.all()
+        if (all.isEmpty()) return 0
+        val net = runCatching { online() }.getOrDefault(true)
+        for (e in all) {
             if (isRunning(e.projectId)) continue
             val p = store.get(e.projectId)
             if (p == null || now - e.since > MAX_AGE_MS || e.resumes >= MAX_RESUMES) {
@@ -148,12 +176,28 @@ class Jobs(
                 if (p != null) { p.error = "Android stopped this job ${e.resumes} times; tap the button again to finish it."; store.save(p) }
                 continue
             }
-            pending.put(e.copy(resumes = e.resumes + 1))
-            start(e.projectId, e.kind, work(e.projectId, e.kind, e.extra), resumed = true)
+            if (!net) continue // waits for the connection; scheduled below
+            val due = e.notBefore <= now || (force && (e.waitFor == "net" || now - e.tried >= FORCE_GAP_MS))
+            if (!due) continue
+            // A parked job going again on time is planned; one that was simply cut off was killed by Android.
+            val killed = e.waitFor.isEmpty()
+            pending.put(e.copy(resumes = if (killed) e.resumes + 1 else e.resumes, waitFor = "", notBefore = 0L, tried = now))
+            start(e.projectId, e.kind, work(e.projectId, e.kind, e.extra), resumed = killed)
             n++
         }
-        if (n > 0) runCatching { BackgroundJob.scheduleWatch(context) }
+        wakeLater()
         return n
+    }
+
+    /** Books the next wake-up: soon while anything runs, at the earliest waiting job otherwise, and on the connection. */
+    fun wakeLater() {
+        val left = pending.all()
+        if (left.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val next = if (anyRunning) BackgroundJob.WATCH_EVERY_MS
+            else (left.minOf { it.notBefore } - now).coerceIn(60_000L, 15 * 60_000L)
+        runCatching { BackgroundJob.scheduleWatch(context, next) }
+        runCatching { BackgroundJob.scheduleOnline(context) }
     }
 
     fun start(projectId: String, kind: String, resumed: Boolean = false, work: (Pipeline) -> Unit) = start(projectId, kind, work, resumed)
@@ -182,17 +226,22 @@ class Jobs(
                 if (!stopped) finishedNote(projectId, kind, null)
             } catch (t: Throwable) {
                 val stopped = _state.value[projectId]?.cancelRequested == true
-                pending.remove(projectId)
                 var msg = if (stopped) null else (t.message ?: t.toString())
                 if (guard) runCatching { BackgroundJob.cancel(context, projectId, BackgroundJob.KIND_SCRIPT) }
-                // Never stuck: when every free model is used up, the script is written again by itself after the reset.
-                if (!stopped && t is com.videostudio.app.voice.NoNaturalVoice) {
-                    val at = BackgroundJob.scheduleVideo(context, projectId)
-                    msg += " (Retry at ${BackgroundJob.localTime(at)}, your time.)"
-                }
-                if (!stopped && t is GeminiQuotaError && kind == "script") {
-                    val at = BackgroundJob.scheduleScript(context, projectId)
-                    msg += " Video Studio will write it again by itself at ${BackgroundJob.localTime(at)} (your time), even if the app is closed."
+                // 3.33, owner: "I only put the headline; it must finish by itself". A job that failed for a reason
+                // that passes (offline, free AIs used up, no natural voice, a busy service) stays saved and goes
+                // again by itself at the right moment, even with the app closed: never a dead end.
+                val entry = pending.get(projectId)
+                val retry = if (stopped || entry == null || store.get(projectId) == null) null else retryPlan(t, entry)
+                if (retry == null) pending.remove(projectId) else {
+                    pending.put(entry!!.copy(attempts = entry.attempts + 1, notBefore = retry.second, waitFor = retry.first, tried = System.currentTimeMillis()))
+                    msg += when (retry.first) {
+                        "net" -> " No internet right now: it goes on by itself as soon as the phone is online."
+                        "quota" -> if (kind == KIND_SCRIPT) " Video Studio will write it again by itself at ${BackgroundJob.localTime(retry.second)} (your time), even if the app is closed."
+                            else " It goes on by itself at ${BackgroundJob.localTime(retry.second)} (your time)."
+                        "voice" -> " (Retry at ${BackgroundJob.localTime(retry.second)}, your time.)"
+                        else -> " It tries again by itself at ${BackgroundJob.localTime(retry.second)} (your time)."
+                    }
                 }
                 if (msg != null) store.get(projectId)?.let { p ->
                     p.error = msg
@@ -200,7 +249,7 @@ class Jobs(
                 }
                 edit(projectId) {
                     it.copy(
-                        step = if (stopped) "Stopped" else "Failed",
+                        step = if (stopped) "Stopped" else if (retry != null) "Waiting: goes on by itself" else "Failed",
                         progress = null,
                         log = it.log + (if (msg != null) "Error: $msg" else "Stopped."),
                         running = false,
@@ -208,7 +257,7 @@ class Jobs(
                         cancelRequested = false,
                     )
                 }
-                if (msg != null) finishedNote(projectId, kind, msg)
+                if (retry != null) wakeLater() else if (msg != null) finishedNote(projectId, kind, msg)
             }
         }
     }
@@ -224,6 +273,23 @@ class Jobs(
         }
     }
 
+    /**
+     * 3.33: when a failed job goes again (why, at what time), or null when it really cannot finish (the owner
+     * stopped it, the video was deleted, or the same unexplained error came back [MAX_ATTEMPTS] times).
+     */
+    private fun retryPlan(t: Throwable, e: PendingJobs.Entry): Pair<String, Long>? {
+        val now = System.currentTimeMillis()
+        val n = e.attempts
+        if (t.message?.contains("was deleted") == true) return null
+        return when {
+            !runCatching { online() }.getOrDefault(true) || Net.isNetworkError(t) -> "net" to now + 30_000L
+            t is GeminiQuotaError -> "quota" to now + QUOTA_WAIT_MIN[n.coerceAtMost(QUOTA_WAIT_MIN.lastIndex)] * 60_000L
+            t is com.videostudio.app.voice.NoNaturalVoice -> "voice" to now + 5 * 60_000L * (1L shl n.coerceAtMost(4))
+            n >= MAX_ATTEMPTS -> null
+            else -> "retry" to now + RETRY_WAIT_MIN[n.coerceAtMost(RETRY_WAIT_MIN.lastIndex)] * 60_000L
+        }
+    }
+
     private fun startService() {
         runCatching { context.startForegroundService(Intent(context, JobService::class.java)) }
     }
@@ -236,8 +302,39 @@ class Jobs(
         const val AUTO = "auto"
         const val FEEDBACK = "fb:"
         const val SCHEDULED = "scheduled"
-        const val MAX_RESUMES = 8
-        const val MAX_AGE_MS = 36 * 60 * 60 * 1000L
+        /** Times Android may kill the app in the middle of the same job before the owner is asked (3.33: was 8). */
+        const val MAX_RESUMES = 25
+        /** 3.33: a job keeps trying for a week (was 36 hours): free AI quotas reset daily. */
+        const val MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
+        /** Unexplained errors: tries again after 2, 5, 15, 30, then every 60 minutes, this many times. */
+        const val MAX_ATTEMPTS = 12
+        val RETRY_WAIT_MIN = longArrayOf(2, 5, 15, 30, 60)
+        /** Free AIs used up: other free AIs come back within minutes or hours, so try again every 10-60 minutes. */
+        val QUOTA_WAIT_MIN = longArrayOf(10, 20, 40, 60)
+        const val FORCE_GAP_MS = 2 * 60_000L
+    }
+}
+
+/** 3.33: is there internet, and did a job fail only because there was none? */
+object Net {
+    fun online(context: Context): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val n = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(n) ?: return true
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(true)
+
+    fun isNetworkError(t: Throwable): Boolean {
+        var x: Throwable? = t
+        var depth = 0
+        while (x != null && depth++ < 8) {
+            if (x is java.net.UnknownHostException || x is java.net.ConnectException || x is java.net.NoRouteToHostException ||
+                x is java.net.SocketTimeoutException || x is java.io.InterruptedIOException) return true
+            val m = x.message.orEmpty()
+            if (m.contains("Unable to resolve host") || m.contains("Failed to connect") || m.contains("No address associated")) return true
+            x = x.cause
+        }
+        return false
     }
 }
 

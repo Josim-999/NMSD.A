@@ -44,7 +44,7 @@ class V320Test {
             "The internet and every online network" to "network",
             "Across the world, every country" to "globe",
         )
-        for ((words, shot) in cases) assertEquals(words, shot, Scene3D.SHOTS[Scene3D.pick("statement", words, 3, -1)])
+        for ((words, shot) in cases) { val got = Scene3D.SHOTS[Scene3D.pick("statement", words, 3, -1)]; assertTrue("$words: $got", subjectOrInside(words, shot, got)) }
         assertEquals("logo-coin", Scene3D.SHOTS[Scene3D.pick("statement", "Netflix", 1, -1, hasLogo = true)])
         assertEquals("unknown subject: the scene's own key word in 3D, never a random shape", "3d-word", Scene3D.SHOTS[Scene3D.pick("statement", "Then everything went quiet", 3, -1)])
         assertEquals("scales", Scene3D.SHOTS[Scene3D.pick("outro", "Who was right?", 7, 10, judge = true)])
@@ -93,3 +93,7 @@ class V320Test {
         }
     }
 }
+
+/** 3.33: a line naming a subject with an inside view gets that view first; the old subject shot stays in the line's matches for later scenes. */
+internal fun subjectOrInside(words: String, expected: String, got: String): Boolean =
+    got == expected || (got.startsWith("inside-") && com.videostudio.app.render.Scene3D.matches(words).any { com.videostudio.app.render.Scene3D.SHOTS[it] == expected })

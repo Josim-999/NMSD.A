@@ -18,6 +18,8 @@
   voice: no natural voice means the video is re-made later by itself. 3D: a relevant shot not used yet in the video;
   the bottom half prefers real 3D-rendered clips (free Pixabay/Pexels, Gemini-checked), cinematic built-in 3D otherwise.
   Every scene a new 3D look (StageLooks: material/camera/stage/entrance, 240-look history). AI examples: newest models only.
+  A line naming a subject with an inside view (Explainer3D: data centre, chip, heart...) shows that inside view first (3.33).
+- Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.

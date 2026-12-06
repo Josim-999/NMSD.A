@@ -238,6 +238,36 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.33: inside-view 3D explainers, and a headline is all it takes
+
+- **3D that shows how things work (owner: "if you speak about a data center, show the data center inside").** I studied the
+  claude-animation-skills "zach-d-films" skill and two of Zack D. Films' most-viewed shorts shot by shot (the gas pump,
+  88 M views, and the blood vessels, 158 M views). They share one formula: a plain bright sky-blue studio, the outside of
+  the thing first with a fast push-in, then the camera goes through it (cutaway, x-ray, exploded view), the mechanism
+  working inside with colour-coded flows (blue = normal / cool / in, red-amber = changed / hot / out), a close-up on the
+  part that matters, shots of 2-4 s on each sentence.
+  - The 3D half now has 15 inside views built that way: data centre (cold air up through the floor into the racks, hot
+    air out to the cooler), chip (lid lifts off, transistors switching), heart (four chambers, blue and red blood),
+    brain (neurons firing), battery (lithium ions crossing), electric car (battery pack, motor, energy to the wheels),
+    phone (exploded layers), lungs, undersea cable (cross-section with light in the fibres), rocket (fuel, oxidiser,
+    thrust), virus and cell, solar power, AI model (tokens through layers to the next word), bank (deposits, loans,
+    interest) and the Earth's layers.
+  - Whenever a line names one of these, its inside view comes first; parts are named one by one with call-outs (English
+    videos), the key moment gets the red force ripple and a small shake, and the camera pushes in on the mechanism.
+  - Every scene still gets its own look: the studio sky changes (sky blue, white studio, sunrise, mint; space and
+    underwater where they belong) along with the camera, entrance and light. The rule "never the same animation twice in
+    a video" stays.
+- **Put the headline and walk away (owner: "even offline; if the free AIs are used up it must continue by itself").**
+  3.32 restarted jobs Android killed, but a job that FAILED was over: offline, used-up free AIs or no natural voice
+  meant a message and a tap. Now nothing is a dead end:
+  - Offline: the job waits and goes on the moment the phone is online (an Android job that needs a connection, plus a
+    connection listener while the app is alive, plus opening the app).
+  - Free AIs used up: it tries again by itself every 10, 20, 40, then 60 minutes (other free AIs come back sooner than
+    the daily reset); no natural voice: 5 to 80 minutes; anything else: 2 to 60 minutes, 12 times.
+  - The one-tap New video chain goes all the way to the finished video: a draft written without AI is written again
+    later, and once the script is done a retry only makes the video (no second script, no extra AI calls).
+  - Jobs are kept for 7 days (was 36 hours); opening the app finishes right away what can be finished now.
+
 ## 3.32: every video finishes by itself, plus a free cloud phone
 
 - **Root cause (owner: "I minimise or close the app and the video is not finished").** Only new scripts could resume. Renders, uploads and auto-posts lived only in the app's memory, and Android kills apps in the background: swiped away, battery saver, low memory, phone makers' task killers (Xiaomi, OnePlus, some Samsung phones even stop foreground services), and Android 15's 6-hour daily limit for background services.

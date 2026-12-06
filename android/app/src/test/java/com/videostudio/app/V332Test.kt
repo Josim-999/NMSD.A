@@ -57,6 +57,7 @@ class V332Test {
         // New app process (opened again, or woken by the watchdog): the job is still on disk and starts again by itself.
         val ran = CopyOnWriteArrayList<String>()
         val second = Jobs(ctx, store, s) { id, kind, extra -> { _ -> ran += "$id/$kind/$extra" } }
+        second.online = { true } // 3.33: offline jobs wait for the connection (the test phone reports none)
         assertEquals(1, second.resumePending())
         waitIdle(second, "v1")
         assertEquals(listOf("v1/render/"), ran)

@@ -71,6 +71,9 @@ class ScenePainter(
      * the same plan the pipeline used to find real 3D clips (3.22).
      */
     private val shots: IntArray = Scene3D.planShots(scenes) { logos[it] != null }
+    /** 3.33: the inside views' call-outs are English words: shown only when the video is in English. */
+    private val englishVideo: Boolean = Regex("(?<![\\p{L}])(the|and|you|is|of|to|it)(?![\\p{L}])", RegexOption.IGNORE_CASE)
+        .findAll(scenes.joinToString(" ") { it.say }).take(4).count() >= 4
     private val motion: MotionPlan = motionPlan ?: MotionPlan(scenes.joinToString { it.say }.hashCode(), scenes.map { it.type.lowercase(Locale.ROOT) }, look)
     /** The scene being drawn and its local time (for text entrances). */
     private var curScene = -1
@@ -1260,10 +1263,13 @@ class ScenePainter(
         c.save()
         c.clipRect(r)
         val look = looks.getOrElse(index) { StageLook(0, 0, 0, 0) }
-        stageBackdrop(c, r, look.stage, lt)
         val sc = scenes[index]
         val progress = clamp(lt / dur.coerceAtLeast(0.5)).toFloat()
         val clip = stage[index]?.get(this)
+        // 3.33: an inside view stands in the classic bright studio sky (Zack D. Films-style), not the dark stage.
+        val insideView = clip == null && Scene3D.isInside(shots.getOrElse(index) { 10 })
+        scene3d.stage = look.stage; scene3d.labels = englishVideo
+        if (insideView) scene3d.insideSky(c, r, shots.getOrElse(index) { 10 }, lt) else stageBackdrop(c, r, look.stage, lt)
         if (clip != null) {
             // 3.22: a real 3D-rendered animation (Zach D Films-style), cover-cropped with a slow cinematic push-in.
             val frame = clip.frameAt(lt)
@@ -1275,7 +1281,7 @@ class ScenePainter(
             fill.alpha = 255
         } else {
             // Built-in 3D with a cinematic look: soft bokeh behind, a slow dolly-in, a contact shadow on the floor.
-            for (k in 0 until 9) {
+            if (!insideView) for (k in 0 until 9) {
                 val bx = ((k * 211 + lt * (14 + k * 3)) % (W + 200)).toFloat() - 100f
                 val by = r.top + 90f + ((k * 137) % 520)
                 val br = 26f + (k * 17) % 46
@@ -1283,8 +1289,10 @@ class ScenePainter(
                 c.drawCircle(bx, by, br, fill); fill.shader = null
             }
             val shadowY = STAGE_Y + STAGE_SIZE * 1.18f
-            fill.shader = RadialGradient(W / 2, shadowY, STAGE_SIZE * 1.3f, Color.argb(150, 0, 0, 0), 0, Shader.TileMode.CLAMP)
-            c.save(); c.scale(1f, 0.22f, W / 2, shadowY); c.drawCircle(W / 2, shadowY, STAGE_SIZE * 1.3f, fill); c.restore(); fill.shader = null
+            if (!insideView) {
+                fill.shader = RadialGradient(W / 2, shadowY, STAGE_SIZE * 1.3f, Color.argb(150, 0, 0, 0), 0, Shader.TileMode.CLAMP)
+                c.save(); c.scale(1f, 0.22f, W / 2, shadowY); c.drawCircle(W / 2, shadowY, STAGE_SIZE * 1.3f, fill); c.restore(); fill.shader = null
+            }
             val dolly = 1f + 0.07f * progress
             val values = (sc.items + sc.value + sc.text).mapNotNull { Regex("(\\d+(?:\\.\\d+)?)").find(it.replace(",", ""))?.groupValues?.get(1)?.toDoubleOrNull() }
             val logo = logos[index]
@@ -1299,7 +1307,7 @@ class ScenePainter(
                     face = logo?.let { l -> { cv: Canvas, x: Float, y: Float, size: Float -> drawLogoTile(cv, l, x, y, size, -1f) } })
                 c.restore()
             }
-            if (look.stage == 6) {
+            if (look.stage == 6 && !insideView) {
                 // Mirror floor: the shot reflected below, fading into the floor.
                 val floorY = STAGE_Y + STAGE_SIZE * 1.25f
                 c.saveLayerAlpha(r.left, floorY, r.right, r.bottom, 70)
@@ -1309,13 +1317,13 @@ class ScenePainter(
             drawShot()
             scene3d.material = 0
             stageLight(c, r, look.light, lt)
-            if (look.material == 5) { // hologram scan lines over the whole stage
+            if (look.material == 5 && !insideView) { // hologram scan lines over the whole stage
                 stroke.strokeWidth = 2f; stroke.color = Color.argb(26, 120, 230, 255)
                 var y = r.top + ((lt * 60) % 8).toFloat(); while (y < r.bottom) { c.drawLine(r.left, y, r.right, y, stroke); y += 8f }
             }
         }
         // Cinematic grade for both: a vignette and a soft fade into the seam.
-        fill.shader = RadialGradient(W / 2, STAGE_Y, 760f, 0, Color.argb(150, 0, 0, 0), Shader.TileMode.CLAMP)
+        fill.shader = RadialGradient(W / 2, STAGE_Y, 760f, 0, Color.argb(if (insideView) 60 else 150, 0, 0, 0), Shader.TileMode.CLAMP)
         c.drawRect(r, fill)
         fill.shader = LinearGradient(0f, r.top, 0f, r.top + 120f, Color.argb(140, 0, 0, 0), 0, Shader.TileMode.CLAMP)
         c.drawRect(r.left, r.top, r.right, r.top + 120f, fill); fill.shader = null

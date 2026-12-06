@@ -42,7 +42,7 @@ class V321Test {
             "A quantum computer with qubits" to "quantum",
             "Terabytes of data streaming" to "data-stream",
         )
-        for ((w, s) in cases) assertEquals(w, s, shot(w))
+        for ((w, s) in cases) { val got = shot(w); assertTrue("$w: $got", subjectOrInside(w, s, got)) }
         assertFalse("charged a fee is money, not a battery", Scene3D.matches("Netflix charged a fee").contains(33))
     }
 

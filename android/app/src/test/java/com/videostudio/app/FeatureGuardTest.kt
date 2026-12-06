@@ -432,4 +432,19 @@ class FeatureGuardTest {
         assertTrue("free cloud phone", cloud.contains("reactivecircus/android-emulator-runner") && cloud.contains("fun collect(context: Context): Int") && cloud.contains("fun putSecret("))
         assertTrue("cloud copy started with every video", jobs.contains("CloudMake.sendInBackground("))
     }
+
+    @Test fun headlineThenHandsOffAndInsideViews() {
+        // 3.33, owner: put the headline and walk away (offline, used-up AIs, no voice: it continues by itself).
+        val jobs = File("src/main/java/com/videostudio/app/work/Jobs.kt").readText()
+        assertTrue(jobs.contains("private fun retryPlan(") && jobs.contains("fun resumePending(force: Boolean): Int") && jobs.contains("fun wakeLater()"))
+        assertTrue(jobs.contains("q.writer == Pipeline.BUILT_IN") && jobs.contains("copy(kind = KIND_RENDER"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("fun scheduleOnline("))
+        assertTrue(File("src/main/java/com/videostudio/app/App.kt").readText().contains("registerDefaultNetworkCallback"))
+        // 3.33, owner: the 3D half shows the inside of what the line talks about (Zack D. Films style).
+        val shots = com.videostudio.app.render.Scene3D.SHOTS
+        for (n in listOf("inside-data-center", "inside-chip", "inside-heart", "inside-brain", "inside-battery", "inside-electric-car", "inside-phone",
+            "inside-lungs", "inside-undersea-cable", "inside-rocket", "inside-virus-and-cell", "inside-solar-power", "inside-ai-model", "inside-bank", "inside-the-earth")) assertTrue(n, n in shots)
+        assertEquals("inside-data-center", shots[com.videostudio.app.render.Scene3D.pick("statement", "Inside a data center the servers never sleep", 2, -1)])
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("scene3d.insideSky("))
+    }
 }

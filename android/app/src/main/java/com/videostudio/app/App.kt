@@ -23,7 +23,11 @@ class App : Application() {
         postAll = PostAll(store)
         // 3.32: knows whether the app is on screen (for "finished" notifications and the one-time battery question).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: android.app.Activity) { started++; visible = started > 0 }
+            override fun onActivityStarted(a: android.app.Activity) {
+                started++; visible = started > 0
+                // 3.33: opening the app finishes right away whatever can be finished now (waiting jobs go first).
+                if (started == 1) runCatching { jobs.resumePending(force = true) }
+            }
             override fun onActivityStopped(a: android.app.Activity) { started = (started - 1).coerceAtLeast(0); visible = started > 0 }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             override fun onActivityResumed(a: android.app.Activity) {}
@@ -36,6 +40,12 @@ class App : Application() {
         runCatching { jobs.resumePending() }
         runCatching { com.videostudio.app.cloud.CloudMake.collectInBackground(this) }
         if (settings.cloudJobs.isNotEmpty()) runCatching { com.videostudio.app.work.BackgroundJob.scheduleWatch(this) }
+        // 3.33: the moment the phone is online again (mobile data or Wi-Fi turned on), waiting jobs go on by themselves.
+        runCatching {
+            getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) { runCatching { jobs.resumePending(force = true) } }
+            })
+        }
     }
 
     private var started = 0

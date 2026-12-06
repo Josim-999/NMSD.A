@@ -29,10 +29,12 @@ import kotlin.concurrent.thread
 class BackgroundJob : android.app.job.JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val kind = params.extras.getString(EXTRA_KIND) ?: return false
-        if (kind == KIND_WATCH) return watch(params)
+        if (kind == KIND_WATCH || kind == KIND_ONLINE) return watch(params, online = kind == KIND_ONLINE)
         val id = params.extras.getString(EXTRA_PROJECT) ?: return false
         val tries = params.extras.getInt(EXTRA_TRIES, 0)
         val app = application as App
+        // 3.33: a job saved by Jobs.run is finished by Jobs itself (the whole chain to the video), never half here.
+        if (kind != KIND_UPLOAD && app.jobs.pending.get(id) != null) return watch(params, online = true)
         thread(name = "background-$kind") {
             val p = app.store.get(id)
             var reschedule = false
@@ -88,12 +90,14 @@ class BackgroundJob : android.app.job.JobService() {
      * phone restart). Waking the app already resumes cut-off jobs (App.onCreate); this keeps the app awake while they
      * run and books the next check, so a job Android kills again is picked up again within minutes.
      */
-    private fun watch(params: JobParameters): Boolean {
+    private fun watch(params: JobParameters, online: Boolean = false): Boolean {
         val app = application as App
-        app.jobs.resumePending()
+        // The connection is back (or a planned retry time came): go on with everything that waits.
+        app.jobs.resumePending(force = online)
         val cloud = app.settings.cloudJobs.isNotEmpty()
         if (app.jobs.pending.all().isEmpty() && !app.jobs.anyRunning && !cloud) return false
-        scheduleWatch(this, WATCH_EVERY_MS) // the next check is booked first, in case this process dies
+        // The next check is booked first, in case this process dies (at the earliest waiting job, and on the connection).
+        if (app.jobs.pending.all().isNotEmpty()) app.jobs.wakeLater() else scheduleWatch(this, WATCH_EVERY_MS)
         thread(name = "watchdog") {
             // 3.32: videos finished on the free cloud phone come home by themselves, even with the app closed.
             if (cloud) runCatching { com.videostudio.app.cloud.CloudMake.collect(this) }
@@ -114,6 +118,9 @@ class BackgroundJob : android.app.job.JobService() {
         const val KIND_UPLOAD = "upload"
         const val KIND_VIDEO = "video"
         const val KIND_WATCH = "watch"
+        /** 3.33: runs the moment the phone is online again (Android waits for the connection, even with the app closed). */
+        const val KIND_ONLINE = "online"
+        private const val ONLINE_ID = 0x3fff_fff2
         const val WATCH_EVERY_MS = 3 * 60_000L
         private const val WATCH_ID = 0x3fff_fff1
         private const val CHANNEL = "background"
@@ -140,6 +147,17 @@ class BackgroundJob : android.app.job.JobService() {
                 .setOverrideDeadline(delayMs + 2 * 60_000L)
                 .setPersisted(true)
                 .setExtras(PersistableBundle().apply { putString(EXTRA_KIND, KIND_WATCH) })
+                .build()
+            context.getSystemService(JobScheduler::class.java).schedule(info)
+        }
+
+        /** 3.33: wakes the app as soon as there is a connection, so offline jobs go on by themselves. */
+        fun scheduleOnline(context: Context) {
+            val info = JobInfo.Builder(ONLINE_ID, ComponentName(context, BackgroundJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setMinimumLatency(15_000L)
+                .setPersisted(true)
+                .setExtras(PersistableBundle().apply { putString(EXTRA_KIND, KIND_ONLINE) })
                 .build()
             context.getSystemService(JobScheduler::class.java).schedule(info)
         }

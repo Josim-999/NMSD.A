@@ -43,7 +43,7 @@ class V324Test {
         val cases = mapOf("Your brain forgets most memories" to "brain", "Her heart and blood pressure" to "heart", "Self-driving cars on the road" to "car",
             "Flights and airlines got cheaper" to "airplane", "Rent and housing prices" to "house",
             "Every email in your inbox" to "envelope", "Pin the location on a map" to "map-pin", "Insurance and protection" to "shield-check")
-        for ((w, s) in cases) assertEquals(w, s, Scene3D.SHOTS[Scene3D.pick("statement", w, 3, -1)])
+        for ((w, s) in cases) { val got = Scene3D.SHOTS[Scene3D.pick("statement", w, 3, -1)]; assertTrue("$w: $got", subjectOrInside(w, s, got)) }
         assertTrue("a win: the trophy or (3.27) the celebrating character", Scene3D.SHOTS[Scene3D.pick("statement", "She won the award", 3, -1)] in setOf("trophy", "char-celebrating"))
     }
 
