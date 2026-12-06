@@ -95,8 +95,8 @@ MY STANDING RULES (never break them)
     they are saved (PendingJobs) and resumed after Android kills the app (App.onCreate, sticky JobService, BackgroundJob
     watchdog). Optional free cloud phone: GitHub Actions in the owner's public repo videostudio-cloud runs the same APK on an
     emulator (cloud/CloudMake.kt, android/cloud/make.yml + make.sh must match the constants: V332Test); keys only as a
-    sealed-box secret, social sign-ins never sent. The cloud proof workflow (.github/workflows/cloud-proof.yml) runs on pushes
-    that touch android/cloud/.
+    sealed-box secret, social sign-ins never sent. The cloud proof workflow (.github/workflows/cloud-proof.yml, manual run only)
+    made a real 61 s video on 6 Dec 2026; gpu_render is a TEXT setting ("true"/"false"), never putBoolean.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the

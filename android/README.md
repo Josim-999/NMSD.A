@@ -257,6 +257,7 @@ Every look now opens the way top Shorts do:
   - Whichever finishes first wins. If the phone stopped the app, the cloud video comes back by itself (watchdog, app start, or "Check the cloud now").
   - AI and voice keys go only as an encrypted GitHub Actions secret: libsodium sealed box, written in Kotlin and checked byte for byte against libsodium. YouTube, Buffer and Upload-Post sign-ins never leave the phone; posting stays on the phone.
   - Why GitHub: the free servers we looked at either need a payment card (Oracle Always Free), sleep when idle, or are too small to render video. Only GitHub Actions gives free, unlimited, 24/7 machines that can run Android itself.
+  - Proven live (6 Dec 2026): the cloud script ran this app on a free GitHub virtual phone and made a full video from a saved script: 61 s, 1080x1920, 30 fps, voice and sound, split screen, in about 9 minutes from start to finish (including building the app). The first try showed one bug (the cloud phone saved the GPU setting with the wrong type and stopped at the voice); it was fixed and the test now checks it. The proof workflow (.github/workflows/cloud-proof.yml) now only runs when started by hand.
 
 ## 3.31: one-tap Instagram, Facebook and TikTok with Buffer, never the same topic twice
 

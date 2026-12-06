@@ -1,13 +1,10 @@
 # 3.32 proof: the Video Studio cloud script makes a real video on a free GitHub virtual Android phone.
-# Runs only when the cloud files change on this branch. No keys: settings are empty (free Microsoft voice, free pictures).
+# Proven on 6 Dec 2026 (61 s 1080x1920 video). Now runs only when started by hand. No keys: settings are empty (free Microsoft voice, free pictures).
 name: Cloud proof
 on:
-  push:
-    branches: [ccr-48b99180-tgx8af]
-    paths: [".github/workflows/cloud-proof.yml", "android/cloud/**", "android/app/src/main/java/com/videostudio/app/cloud/**"]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   proof:
     runs-on: ubuntu-latest
@@ -57,5 +54,7 @@ jobs:
             echo "::error title=No video::$(cat out/error.txt 2>/dev/null | head -c 900)"
           fi
           [ -f out/progress.txt ] && echo "::notice title=Last steps::$(tail -n 4 out/progress.txt | tr '\n' ' ' | head -c 900)"
-          gh release create "cloud-proof-${{ github.run_id }}" out/* --prerelease --title "Cloud proof ${{ github.run_id }}" --notes "Test video from the free cloud phone (to be deleted)." --target "${{ github.sha }}" || true
           [ -f out/video.mp4 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cloud-proof, path: out/, retention-days: 3 }
