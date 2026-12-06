@@ -362,10 +362,11 @@ class Settings(context: Context) {
     var videoFormat: String
         get() = str("video_format", if (com.videostudio.app.BuildConfig.FUN) "fun" else "")
         set(v) = put("video_format", if (v == "fun") "fun" else "")
-    /** 3.33: language of funny skits: "en" (English, like Laugh & Repeat / Stickman Laughs) or "hi" (desi Hindi, like SHOTS pro). */
+    /** 3.33: language of funny skits: "en" (English, like Laugh & Repeat / Stickman Laughs) or "hi" (desi Hindi, like SHOTS pro).
+     *  3.34: any code of ComedyBook.LANGS (the skit is written natively in that language). */
     var skitLanguage: String
         get() = str("skit_language", "en")
-        set(v) = put("skit_language", if (v == "hi") "hi" else "en")
+        set(v) = put("skit_language", if (com.videostudio.app.ai.ComedyBook.LANGS.any { it.code == v }) v else "en")
     /** 3.33: look of the skit characters: "" = cartoon, "stick" = stickman. */
     var skitLook: String
         get() = str("skit_look", "")

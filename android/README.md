@@ -238,6 +238,33 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.34 (Fun Video Studio 1.3): the comedy rule book, 12 skit languages, the comedy sound kit
+
+- **Comedy rules from research:** every skit is written to the rules professional comedy writers and humour
+  researchers agree on.
+  - Benign violation: something is wrong but nobody is really hurt.
+  - One game that heightens every line, with a straight man reacting.
+  - A twist hidden in the setup, ending on the punch word, with a beat before it.
+  - Specific details beat vague ones.
+  - A tag or callback after the twist.
+  - Never: puns as the joke, old jokes, explaining the joke, random nonsense, or punching down.
+- **14 proven short-form formats,** one per video: literal answer, growing misunderstanding, role reversal,
+  expectation vs reality, deadpan confession, excuse ladder, wrong expert, brutally honest, tiny problem huge drama,
+  callback trap, relatable "When...", smart comeback, and two "funny with heart" formats (a sweet moment, then a laugh).
+- **Lame-joke check:** old jokes, explaining the joke and repeated beats are sent back in the existing single rewrite.
+  No extra AI rounds, so script speed is unchanged.
+- **12 skit languages, written natively (not translated):** English, Desi Hindi, Spanish, Portuguese, Arabic,
+  Indonesian, French, Bengali, Urdu, German, Turkish and Filipino.
+  - Each language uses its own everyday life and names.
+  - Each is spoken by that language's natural male and female voices.
+  - Arabic and Urdu captions read right to left.
+- **Comedy sound kit, all made by the app:** rimshot, crickets, audience gasp and "awww", "dun dun DUN" sting,
+  applause, slide whistle, ding, cartoon thud and sad violin (plus boing, scratch, wah and laughing).
+  - The writer puts 3-5 effects on the right lines.
+  - The music drops out for a beat before every punchline and during awkward silences.
+- **Each sound has its own picture and camera move:** hearts on "aww", "..." with a slow push-in on crickets,
+  sparkles on "ding", confetti on applause, impact stars on a thud, and a dramatic zoom with a red vignette on a sting.
+
 ## 3.33 (Fun Video Studio 1.2): the two Facebook pages' styles, desi Hindi, stickman, comedy sounds
 
 - **The owner's two Facebook pages, studied from their public page data:** titles, captions, hashtags, video lengths and plays. The videos and pictures themselves could not be opened from the build machine, because Facebook's media servers are blocked there.

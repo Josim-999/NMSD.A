@@ -109,7 +109,8 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                 }
                 if (fun_) {
                     Hint("Just type a topic. The app writes a short comedy skit (setup, twist, punchline), gives every character " +
-                        "their own voice and acts it out as a full-screen 2D cartoon with comedy sound effects, then dubs it into your languages.")
+                        "their own voice and acts it out as a full-screen 2D cartoon with comedy sound effects, then dubs it into your languages. " +
+                        "It follows the rules professional comedy writers use (one twist hidden in the setup, punch word last, no old jokes).")
                 }
             }
             Section("What is the video about?") {
@@ -140,9 +141,12 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
             if (fun_) {
                 Section("Skit style") {
                         Text("Skit language", fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = skitLang == "en", onClick = { skitLang = "en"; s.skitLanguage = "en" }, label = { Text("English 🇺🇸") })
-                            FilterChip(selected = skitLang == "hi", onClick = { skitLang = "hi"; s.skitLanguage = "hi" }, label = { Text("Desi Hindi 🇮🇳") })
+                        // 3.34: written natively in the language by the comedian (not translated), read by that language's voices.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (l in com.videostudio.app.ai.ComedyBook.LANGS) {
+                                val label = if (l.code == "hi") "Desi Hindi ${l.flag}" else "${l.name} ${l.flag}"
+                                FilterChip(selected = skitLang == l.code, onClick = { skitLang = l.code; s.skitLanguage = l.code }, label = { Text(label) })
+                            }
                         }
                         Text("Characters", fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,7 +231,7 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                         topic = topic.trim(),
                         audience = audience.trim(),
                         lengthSec = length,
-                        language = if (fun_ && skitLang == "hi") "Hindi" else language,
+                        language = if (fun_) com.videostudio.app.ai.ComedyBook.lang(skitLang).name else language,
                         voice = voice,
                         palette = palette,
                         research = research,

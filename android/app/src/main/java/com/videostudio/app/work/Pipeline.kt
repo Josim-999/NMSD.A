@@ -893,6 +893,7 @@ class Pipeline(
             durationSec = timeline.duration, sceneStarts = skitSounds.whooshes, music = settings.music, sfx = settings.soundEffects,
             seed = p.id.hashCode(), mood = p.mood, pops = skitSounds.pops, hits = skitSounds.hits,
             boings = skitSounds.boings, scratches = skitSounds.scratches, wahs = skitSounds.wahs, laughs = skitSounds.laughs,
+            fx = skitSounds.fx, silences = skitSounds.silences,
         ) else AudioMix.Plan(
             durationSec = timeline.duration,
             sceneStarts = timeline.spans.map { it.start },

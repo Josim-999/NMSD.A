@@ -790,8 +790,13 @@ class ScenePainter(
             rect.set(-total / 2 - 34f, -size * 1.05f, total / 2 + 34f, size * 0.45f)
             c.drawRoundRect(rect, 28f, 28f, fill)
         }
+        // 3.34: Arabic and Urdu skits read right to left: the first spoken word sits on the right.
+        val rtl = texts.any { w -> w.any { it in '\u0590'..'\u08FF' } }
         var x = -total / 2
+        var run = 0f
         texts.forEachIndexed { i, word ->
+            x = if (rtl) total / 2 - run - widths[i] else -total / 2 + run
+            run += widths[i] + space
             val start = g.words[i].start
             val nextStart = g.words.getOrNull(i + 1)?.start ?: g.end
             val active = t >= start && t < nextStart

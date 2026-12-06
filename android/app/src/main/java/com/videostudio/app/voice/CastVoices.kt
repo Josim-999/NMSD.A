@@ -21,6 +21,10 @@ object CastVoices {
     private val MALE_HI = listOf("hi-IN-MadhurNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural")
     private val FEMALE_HI = listOf("hi-IN-SwaraNeural", "en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural")
 
+    /** 3.34: a skit written natively in another language (not English, not Hindi): that language's own natural voices first. */
+    private fun native(p: Project): com.videostudio.app.ai.ComedyBook.Lang? =
+        com.videostudio.app.ai.ComedyBook.langOf(p).takeIf { p.isFun && it.code != "en" && it.code != "hi" }
+
     /** Voices that can speak any language from text in that language (used for the dubbed tracks). */
     val MULTILINGUAL = setOf("en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural")
 
@@ -31,6 +35,7 @@ object CastVoices {
             val c = FunSkit.character(p, i)
             val pool = when {
                 p.isDesi && !multilingualOnly -> if (c.female) FEMALE_HI else MALE_HI
+                native(p) != null && !multilingualOnly -> native(p)!!.let { l -> if (c.female) listOf(l.female) + FEMALE_HI.drop(1) else listOf(l.male) + MALE_HI.drop(1) }
                 !multilingualOnly && c.female && c.age == "kid" -> listOf(KID_GIRL) + FEMALE
                 !multilingualOnly && !c.female && c.age == "old" -> listOf(OLD_MAN) + MALE
                 c.female -> FEMALE
@@ -56,7 +61,8 @@ object CastVoices {
             val piece = File(dir, "line_$i.mp3")
             val r = try { EdgeTts.speak(text, id, rate, piece) } catch (e: Exception) {
                 // A voice that fails once is replaced by another natural voice of the same kind (never a robotic one).
-                val other = (if (p.isDesi) (if (id in FEMALE_HI) FEMALE_HI else MALE_HI) else if (id in FEMALE || id == KID_GIRL) FEMALE else MALE).first { it != id }
+                val female = id in FEMALE || id == KID_GIRL || id in FEMALE_HI || id == native(p)?.female
+                val other = (if (p.isDesi || native(p) != null) (if (female) FEMALE_HI.drop(1) else MALE_HI.drop(1)) else if (female) FEMALE else MALE).first { it != id }
                 log("Voice $id did not answer; using $other for this line.")
                 EdgeTts.speak(text, other, rate, piece)
             }
@@ -68,6 +74,6 @@ object CastVoices {
         }
         out.parentFile?.mkdirs()
         out.writeBytes(audio.toByteArray())
-        return VoiceResult(out, words, audio.size() * 8.0 / 48000.0, cast.joinToString("+") { it.removePrefix("en-US-").removePrefix("hi-IN-").removeSuffix("Neural") })
+        return VoiceResult(out, words, audio.size() * 8.0 / 48000.0, cast.joinToString("+") { it.replace(Regex("^[a-z]{2,3}-[A-Z]{2}-"), "").removeSuffix("Neural") })
     }
 }

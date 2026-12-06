@@ -55,6 +55,10 @@ object AudioMix {
         val wahs: List<Double> = emptyList(),
         /** 3.33: an audience laughing (the laughing ending). */
         val laughs: List<Double> = emptyList(),
+        /** 3.34: more comedy effects by name (rimshot, crickets, gasp, sting, aww, applause, slide, ding, thud, violin) -> start times. */
+        val fx: Map<String, List<Double>> = emptyMap(),
+        /** 3.34: (start, end) windows where the music stops: the comedy beat before a punchline, an awkward silence. */
+        val silences: List<Pair<Double, Double>> = emptyList(),
     )
 
     /** Mono 48 kHz 16-bit PCM of the finished soundtrack. */
@@ -75,7 +79,7 @@ object AudioMix {
             for (i in 0 until n) {
                 val speaking = (env[i] / talkLevel.coerceAtLeast(1e-4f)).coerceIn(0f, 1f)
                 val gain = underSpeech * speaking + inPauses * (1 - speaking)
-                out[i] += bed[i] * gain.toFloat()
+                out[i] += bed[i] * (gain * quiet(plan.silences, i.toDouble() / RATE)).toFloat()
             }
         }
         if (plan.sfx) {
@@ -92,6 +96,22 @@ object AudioMix {
             for (t in plan.scratches) addScratch(out, t, rnd)
             for (t in plan.wahs) addWah(out, t)
             for (t in plan.laughs) addLaughs(out, t, rnd)
+            for ((name, times) in plan.fx) for (t in times) when (name) {
+                "rimshot" -> addRimshot(out, t, rnd)
+                "crickets" -> addCrickets(out, t)
+                "gasp" -> addCrowd(out, t, rnd, dur = 1.0, f0 = 230.0, f1 = 300.0, open0 = 0.05, open1 = 0.05, level = -22.0, inhale = true)
+                "aww" -> addCrowd(out, t, rnd, dur = 1.4, f0 = 300.0, f1 = 210.0, open0 = 0.22, open1 = 0.04, level = -21.0, inhale = false)
+                "sting" -> addSting(out, t)
+                "applause" -> addApplause(out, t, rnd)
+                "slide" -> addSlide(out, t)
+                "ding" -> addDing(out, t)
+                "thud" -> addThud(out, t, rnd)
+                "violin" -> addViolin(out, t)
+                "boing" -> addBoing(out, t)
+                "scratch" -> addScratch(out, t, rnd)
+                "wah" -> addWah(out, t)
+                "laugh" -> addLaughs(out, t, rnd)
+            }
         }
         normalizeLoudness(out, targetLufs = -14.0)
         limit(out, ceiling = db(-1.0).toFloat())
@@ -403,6 +423,196 @@ object AudioMix {
             ph += 2 * PI * f / RATE
             val env = exp(-i.toDouble() / (0.018 * RATE)) * min(1.0, i / (0.002 * RATE))
             out[idx] += (sin(ph) * env * db(-24.0)).toFloat()
+        }
+    }
+
+    /** 1 normally, 0.04 inside a silence window, with 90 ms fades so the music never clicks. */
+    private fun quiet(windows: List<Pair<Double, Double>>, t: Double): Double {
+        var g = 1.0
+        for ((a, b) in windows) {
+            val inside = when {
+                t < a - 0.09 || t > b + 0.09 -> 0.0
+                t < a -> (t - (a - 0.09)) / 0.09
+                t > b -> 1 - (t - b) / 0.09
+                else -> 1.0
+            }
+            g = min(g, 1 - 0.96 * inside)
+        }
+        return g
+    }
+
+    // ---- 3.34 comedy sound kit, all synthesised here (no one else's recordings) ----
+
+    /** "Ba-dum-tss": two tom hits, then a crash cymbal. */
+    private fun addRimshot(out: FloatArray, at: Double, rnd: Random) {
+        for ((k, f0) in listOf(190.0, 140.0).withIndex()) {
+            val s0 = ((at + k * 0.14) * RATE).toInt(); val len = (0.3 * RATE).toInt(); var ph = 0.0
+            for (i in 0 until len) {
+                val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE
+                ph += 2 * PI * f0 * (1 + 0.5 * exp(-t / 0.015)) / RATE
+                val skin = sin(ph) * exp(-t / 0.11) + (rnd.nextDouble() * 2 - 1) * 0.35 * exp(-t / 0.02)
+                out[idx] += (skin * db(-17.0)).toFloat()
+            }
+        }
+        val s0 = ((at + 0.32) * RATE).toInt(); val len = (1.3 * RATE).toInt(); var prev = 0.0; var hp: Double
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / RATE
+            val n = rnd.nextDouble() * 2 - 1; hp = n - prev; prev = n // bright noise = cymbal
+            val ring = sin(2 * PI * 5400 * t) * 0.15 + sin(2 * PI * 7300 * t) * 0.1
+            out[idx] += ((hp * 0.6 + ring) * exp(-t / 0.38) * min(1.0, t / 0.002) * db(-20.0)).toFloat()
+        }
+    }
+
+    /** Crickets in an awkward silence: two crickets, bursts of three chirps, for about 2 s. */
+    private fun addCrickets(out: FloatArray, at: Double) {
+        for ((c, f0) in listOf(4400.0, 4950.0).withIndex()) {
+            var burst = at + c * 0.27
+            while (burst < at + 2.0) {
+                for (k in 0 until 3) {
+                    val s0 = ((burst + k * 0.045) * RATE).toInt(); val len = (0.028 * RATE).toInt()
+                    for (i in 0 until len) {
+                        val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                        val t = i.toDouble() / RATE
+                        val env = sin(PI * i / len).pow(2.0) * (0.6 + 0.4 * sin(2 * PI * 240 * t))
+                        out[idx] += (sin(2 * PI * f0 * t) * env * db(-25.0)).toFloat()
+                    }
+                }
+                burst += 0.52
+            }
+        }
+    }
+
+    /**
+     * A small crowd voicing a vowel together: "ooooh!" (a gasp: a quick breath in, then a rising "ooh") or "awww"
+     * (open "a" closing to "w", falling pitch). Each voice is a sawtooth through a moving low-pass (the mouth).
+     */
+    private fun addCrowd(out: FloatArray, at: Double, rnd: Random, dur: Double, f0: Double, f1: Double, open0: Double, open1: Double, level: Double, inhale: Boolean) {
+        val s0 = (at * RATE).toInt()
+        if (inhale) {
+            var lp = 0.0
+            val len = (0.22 * RATE).toInt()
+            for (i in 0 until len) {
+                val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                lp += 0.25 * ((rnd.nextDouble() * 2 - 1) - lp)
+                out[idx] += (lp * sin(PI * i / len) * db(level + 2)).toFloat()
+            }
+        }
+        val start = s0 + if (inhale) (0.12 * RATE).toInt() else 0
+        val len = (dur * RATE).toInt()
+        repeat(12) { v ->
+            val spread = 0.8 + rnd.nextDouble() * 0.45 * (if (v % 2 == 0) 1.0 else 1.6)
+            val delay = rnd.nextDouble() * 0.12; val vib = 4.5 + rnd.nextDouble() * 2
+            var ph = rnd.nextDouble() * 2 * PI; var lp = 0.0; var lp2 = 0.0
+            for (i in 0 until len) {
+                val idx = start + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE - delay; if (t < 0) continue
+                val x = (t / dur).coerceIn(0.0, 1.0)
+                val f = (f0 + (f1 - f0) * x) * spread * (1 + 0.012 * sin(2 * PI * vib * t))
+                ph += 2 * PI * f / RATE
+                val saw = ((ph / (2 * PI)) % 1.0) * 2 - 1
+                val open = open0 + (open1 - open0) * x
+                lp += open * (saw - lp); lp2 += open * (lp - lp2)
+                val env = min(1.0, t / 0.08) * min(1.0, (dur - t) / 0.35).coerceAtLeast(0.0)
+                out[idx] += (lp2 * env * db(level)).toFloat()
+            }
+        }
+    }
+
+    /** "Dun dun DUNNN": a fake-dramatic brass and low-string sting, three hits, the last one long. */
+    private fun addSting(out: FloatArray, at: Double) {
+        val hits = listOf(Triple(0.0, 0.26, 146.8), Triple(0.33, 0.26, 138.6), Triple(0.68, 1.5, 130.8))
+        for ((off, dur, f0) in hits) {
+            val s0 = ((at + off) * RATE).toInt(); val len = (dur * RATE).toInt()
+            val ph = DoubleArray(4); var lp = 0.0
+            for (i in 0 until len) {
+                val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE
+                var x = 0.0
+                for ((k, mult) in listOf(1.0, 2.0, 1.5, 0.5).withIndex()) { // root, octave, fifth, sub
+                    ph[k] += 2 * PI * f0 * mult * (1 + 0.004 * sin(2 * PI * 5.5 * t)) / RATE
+                    x += ((ph[k] / (2 * PI)) % 1.0 * 2 - 1) * (if (k == 3) 0.8 else 0.5)
+                }
+                lp += 0.12 * (x - lp)
+                val env = min(1.0, t / 0.015) * (if (dur > 1) exp(-t / 0.9) else exp(-t / 0.18))
+                out[idx] += (lp * env * db(-19.0)).toFloat()
+            }
+        }
+    }
+
+    /** Applause: hundreds of short claps, building then thinning out over ~2.2 s. */
+    private fun addApplause(out: FloatArray, at: Double, rnd: Random) {
+        val total = 2.2
+        repeat(260) {
+            val t0 = total * rnd.nextDouble().pow(1.3)
+            val s0 = ((at + t0) * RATE).toInt(); val len = (0.03 * RATE).toInt()
+            val bright = 0.25 + rnd.nextDouble() * 0.5
+            val gain = min(1.0, t0 / 0.3) * min(1.0, (total - t0) / 0.8).coerceAtLeast(0.0)
+            var lp = 0.0; var prev = 0.0
+            for (i in 0 until len) {
+                val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                val n = rnd.nextDouble() * 2 - 1
+                lp += bright * (n - lp); val bp = lp - prev; prev = lp
+                out[idx] += (bp * exp(-i.toDouble() / (0.006 * RATE)) * gain * db(-15.0)).toFloat()
+            }
+        }
+    }
+
+    /** Slide whistle: a breathy tone that glides up (with a little wobble), then drops. */
+    private fun addSlide(out: FloatArray, at: Double) {
+        val s0 = (at * RATE).toInt(); val len = (0.75 * RATE).toInt(); var ph = 0.0
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / RATE
+            val x = t / 0.75
+            val f = (if (x < 0.65) 520 + 1300 * (x / 0.65) else 1820 - 1200 * ((x - 0.65) / 0.35)) * (1 + 0.02 * sin(2 * PI * 7 * t))
+            ph += 2 * PI * f / RATE
+            val env = min(1.0, t / 0.03) * min(1.0, (0.75 - t) / 0.06)
+            out[idx] += ((sin(ph) + 0.08 * sin(2 * ph)) * env * db(-23.0)).toFloat()
+        }
+    }
+
+    /** "Ding!": a small bell (an idea, a right answer). */
+    private fun addDing(out: FloatArray, at: Double) {
+        val s0 = (at * RATE).toInt(); val len = (1.4 * RATE).toInt()
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / RATE
+            val x = sin(2 * PI * 1318.5 * t) * exp(-t / 0.5) + 0.5 * sin(2 * PI * 2637 * t) * exp(-t / 0.25) + 0.25 * sin(2 * PI * 3952 * t) * exp(-t / 0.12)
+            out[idx] += (x * min(1.0, t / 0.002) * db(-22.0)).toFloat()
+        }
+    }
+
+    /** Cartoon fall: a soft body thump and a hollow "bonk". */
+    private fun addThud(out: FloatArray, at: Double, rnd: Random) {
+        val s0 = (at * RATE).toInt(); val len = (0.5 * RATE).toInt(); var ph = 0.0; var lp = 0.0
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / RATE
+            ph += 2 * PI * (60 + 70 * exp(-t / 0.03)) / RATE
+            lp += 0.08 * ((rnd.nextDouble() * 2 - 1) - lp)
+            val bonk = sin(2 * PI * 520 * t) * exp(-t / 0.05) * 0.4
+            out[idx] += ((sin(ph) * exp(-t / 0.14) + lp * 2 * exp(-t / 0.05) + bonk) * db(-16.0)).toFloat()
+        }
+    }
+
+    /** A sad solo violin: two slow, falling bowed notes with vibrato (fake drama, or a sweet sad moment). */
+    private fun addViolin(out: FloatArray, at: Double) {
+        var start = (at * RATE).toInt()
+        for ((f0, dur) in listOf(659.3 to 1.1, 523.3 to 1.6)) {
+            val len = (dur * RATE).toInt(); var ph = 0.0; var lp = 0.0; var lp2 = 0.0
+            for (i in 0 until len) {
+                val idx = start + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE
+                val vib = 1 + 0.009 * sin(2 * PI * 5.6 * t) * min(1.0, t / 0.35)
+                ph += 2 * PI * f0 * vib / RATE
+                val saw = ((ph / (2 * PI)) % 1.0) * 2 - 1
+                lp += 0.18 * (saw - lp); lp2 += 0.5 * (lp - lp2)
+                val env = min(1.0, t / 0.25) * min(1.0, (dur - t) / 0.3)
+                out[idx] += ((lp - 0.6 * lp2) * env * db(-18.0)).toFloat()
+            }
+            start += len - (0.08 * RATE).toInt()
         }
     }
 

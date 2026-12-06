@@ -449,4 +449,19 @@ class FeatureGuardTest {
         val ui = File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText()
         assertTrue("choices", ui.contains("Desi Hindi") && ui.contains("Stickman"))
     }
+
+    @Test fun comedyRulesLanguagesAndSoundKit() {
+        // 3.34, owner: the best comedy platform: real comedy rules, never lame, many languages, standard comedy sounds.
+        val book = File("src/main/java/com/videostudio/app/ai/ComedyBook.kt").readText()
+        assertTrue("rules", book.contains("Benign violation") && book.contains("Punch word LAST") && book.contains("fun lame("))
+        assertTrue("formats incl. heart", book.contains("val FORMATS") && book.contains("heart = true"))
+        assertTrue("languages", listOf("es-MX-", "pt-BR-", "ar-EG-", "id-ID-", "fr-FR-", "bn-IN-", "ur-PK-", "de-DE-", "tr-TR-", "fil-PH-").all { book.contains(it) })
+        val skit = File("src/main/java/com/videostudio/app/ai/FunSkit.kt").readText()
+        assertTrue("prompt uses the book", skit.contains("ComedyBook.CRAFT") && skit.contains("ComedyBook.format(p)") && skit.contains("ComedyBook.SFX_RULES") && skit.contains("ComedyBook.lame("))
+        val mix = File("src/main/java/com/videostudio/app/render/AudioMix.kt").readText()
+        assertTrue("sound kit", listOf("addRimshot", "addCrickets", "addCrowd", "addSting", "addApplause", "addSlide", "addDing", "addThud", "addViolin").all { mix.contains("private fun $it(") } && mix.contains("silences"))
+        val toon = File("src/main/java/com/videostudio/app/render/Toon2D.kt").readText()
+        assertTrue("sound pictures", toon.contains("private fun sfxMarks(") && toon.contains("private fun moodLight("))
+        assertTrue("rtl captions", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("val rtl ="))
+    }
 }

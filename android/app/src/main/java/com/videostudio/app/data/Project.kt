@@ -53,6 +53,8 @@ data class Scene(
     var setting: String = "",
     /** Fun skit: a "Moments later..." time card opens this line. */
     var cut: Boolean = false,
+    /** 3.34 Fun skit: a comedy sound effect on this line (ComedyBook.SFX: rimshot, crickets, gasp, sting, aww...), or "". */
+    var sfx: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("say", say).put("type", type).put("text", text).put("emoji", emoji)
@@ -61,7 +63,7 @@ data class Scene(
         .put("highlight", highlight).put("query", query)
         .put("brand", brand).put("domain", domain).put("brands", JSONArray(brands)).put("wiki", wiki).put("emphasis", emphasis).put("library", library)
         .put("place", place).put("lat", lat).put("lon", lon)
-        .put("speaker", speaker).put("pose", pose).put("setting", setting).put("cut", cut)
+        .put("speaker", speaker).put("pose", pose).put("setting", setting).put("cut", cut).put("sfx", sfx)
 
     companion object {
         /** Reads both the stored shape and the model's {"say", "visual": {...}} shape. */
@@ -100,6 +102,7 @@ data class Scene(
                 pose = o.optString("pose").ifBlank { v.optString("pose") }.lowercase().trim(),
                 setting = o.optString("setting").ifBlank { v.optString("setting") }.lowercase().trim(),
                 cut = o.optBoolean("cut", v.optBoolean("cut", false)),
+                sfx = o.optString("sfx", v.optString("sfx")).trim().lowercase(),
             )
         }
     }

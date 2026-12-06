@@ -44,14 +44,18 @@ THE FORMAT THAT WORKS (copy it exactly):
 - Line 1 (first 2 seconds): a confrontation, a strange request or a question that makes people stop scrolling.
 - Lines 2-5: a quick setup. Use the rule of three or a misunderstanding that builds.
 - The TWIST: one short, unexpected line at about 60-75 % of the skit that flips the meaning of everything before it
-  (a double meaning, a literal answer, a role reversal, a confession). Deadpan. Under 12 words.
+  (a hidden second meaning, a literal answer, a role reversal, a confession). Deadpan. Under 12 words. It ENDS on the
+  punch word.
 - One reaction line after the twist (shock, a comeback, or someone realising).
 - The LAST scene is "laugh": a character bursts out laughing ("Ha ha ha!" or a short laughing comeback).
 - ${MIN_WORDS}-${MAX_WORDS} spoken words in total (25-39 seconds), 9 to 14 lines, each line at most 14 words.
 - Clean, family-friendly and advertiser-friendly: no swearing, no sexual jokes, no insults about race, religion,
   gender, disability or nationality, no real people's names.
 - Original: a fresh joke that fits the topic, not a famous joke copied word for word.
-${if (p.isDesi) DESI else ENGLISH}
+${ComedyBook.CRAFT}
+
+THIS SKIT'S FORMAT (use it): ${ComedyBook.format(p).rule}
+${if (p.isDesi) DESI else ComedyBook.langOf(p).let { if (it.code == "en") ENGLISH else ComedyBook.languageBlock(it) }}
 
 FOR THE VIDEO (every line):
 - "speaker": index of the character who says it (0, 1 or 2).
@@ -61,6 +65,7 @@ FOR THE VIDEO (every line):
   "proud" for a smug line, "think" for a question, "angry" for a comeback, "point" when blaming someone.
 - "emphasis": the one funniest word of the line (it gets a zoom punch).
 - "cut": true only on the first line after a time jump ("Moments later..." card), else false. At most once.
+${ComedyBook.SFX_RULES}
 
 Answer only JSON:
 {
@@ -68,8 +73,8 @@ Answer only JSON:
  "header": "white banner text on top: a teaser of 3-7 words + 2 laughing emoji, e.g. \"The definition of real love 😂😂\"",
  "cast": [{"name": "first name", "gender": "male|female", "age": "kid|adult|old", "shirt": "#RRGGBB"}],
  "scenes": [
-  {"say": "exact spoken words", "type": "skit", "speaker": 0, "pose": "talk", "setting": "classroom", "emphasis": "...", "cut": false},
-  {"say": "Ha ha ha!", "type": "laugh", "speaker": 1, "pose": "laugh", "setting": "classroom", "emphasis": "ha", "cut": false}
+  {"say": "exact spoken words", "type": "skit", "speaker": 0, "pose": "talk", "setting": "classroom", "emphasis": "...", "cut": false, "sfx": ""},
+  {"say": "Ha ha ha!", "type": "laugh", "speaker": 1, "pose": "laugh", "setting": "classroom", "emphasis": "ha", "cut": false, "sfx": "laugh"}
  ],
  "comment_question": "a question that makes viewers tag a friend or answer in the comments",
  "mood": "playful",
@@ -144,6 +149,13 @@ THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India
             if (s.query.isBlank()) s.query = (s.setting + " " + p.topic.split(Regex("\\s+")).take(2).joinToString(" ")).trim()
             if (s.text.isBlank()) s.text = s.emphasis
             if (s.type == "laugh") s.emoji = "😂"
+            if (s.sfx !in ComedyBook.SFX) s.sfx = ""
+        }
+        // 3.34: comedy effects stay special: never two lines in a row, at most 5 in a skit.
+        var used = 0
+        for ((i, sc) in scenes.withIndex()) {
+            if (sc.sfx.isBlank()) continue
+            if (used >= 5 || (i > 0 && scenes[i - 1].sfx.isNotBlank())) sc.sfx = "" else used++
         }
         // Every skit ends on a laugh (the payoff that makes people replay and share).
         if (scenes.last().type != "laugh") {
@@ -177,6 +189,7 @@ THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India
         if (w > MAX_WORDS + 25) out += "The skit is too long ($w words); cut it to $MIN_WORDS-$MAX_WORDS words."
         if (p.scenes.count { it.type == "skit" } < 6) out += "Use at least 8 lines so the setup builds before the twist."
         if (p.scenes.any { it.say.split(Regex("\\s+")).size > 18 }) out += "Keep every line at most 14 words."
+        out += ComedyBook.lame(p.scenes.map { it.say })
         return out
     }
 

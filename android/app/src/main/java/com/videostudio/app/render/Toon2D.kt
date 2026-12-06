@@ -66,7 +66,9 @@ class Toon2D(
         for (k in order) character(c, k, i, lt, t)
         if (scene.setting == "jail") jailBars(c)
         if (scene.type == "laugh") haPops(c, lt)
+        sfxMarks(c, i, lt, dur, t)
         c.restore()
+        moodLight(c, scene.sfx, lt, dur)
         if (i == twist && lt < IMPACT) impactFrame(c, lt)
     }
 
@@ -86,6 +88,12 @@ class Toon2D(
                 val k = if (lt < 0.06) -0.03f * (lt / 0.06).toFloat() else (1 - exp(-(lt - 0.06) * 16)).toFloat()
                 s = 1.12f + 0.42f * k + drift; fx = sx; fy = headY + 210f
             }
+            scene.sfx == "sting" -> { // fake-dramatic push onto the face, one step per "dun"
+                val step = min(3, 1 + (lt / 0.34).toInt())
+                s = 1.1f + 0.16f * step + drift; fx = sx; fy = headY + 200f
+            }
+            scene.sfx in setOf("crickets", "silence") -> { s = 1.08f + (0.12 * min(1.0, lt / dur)).toFloat(); fx = sx; fy = headY + 300f } // the awkward slow push-in
+            scene.sfx in setOf("aww", "violin") -> { s = 1.2f + drift; fx = W / 2 + (sx - W / 2) * 0.5f; fy = headY + 320f } // soft, warm two-shot
             i == 0 -> { s = 1.0f + drift * 1.6f; fx = W / 2; fy = H / 2 }
             scene.pose in REACTIONS -> { s = 1.36f + drift; fx = sx; fy = headY + 260f }
             i % 3 == 1 -> { s = 1.32f + drift; fx = sx; fy = headY + 280f }
@@ -226,7 +234,8 @@ class Toon2D(
         for (w in timeline.words) {
             if (w.scene != i || t < w.start || t > w.end) continue
             val len = (w.end - w.start).coerceAtLeast(0.08)
-            val syll = max(1, (w.text.count { it.lowercaseChar() in "aeiouy" || it in '\u093E'..'\u094C' || it in '\u0905'..'\u0914' }).coerceAtMost(4))
+            val vowels = w.text.count { it.lowercaseChar() in "aeiouyáéíóúãõâêôàèùìòäöüıç" || it in '\u093E'..'\u094C' || it in '\u0905'..'\u0914' }
+            val syll = (if (vowels > 0) vowels else w.text.count { it.isLetter() } / 3).coerceIn(1, 4)
             val x = (t - w.start) / len
             return (0.35 + 0.65 * abs(sin(PI * syll * x))).toFloat()
         }
@@ -522,6 +531,64 @@ class Toon2D(
         line.color = INK; line.strokeWidth = 6f * s; c.drawLine(x + 4f * s, y, x + 4f * s, y - 56f * s, line); c.drawLine(x + 4f * s, y - 56f * s, x + 26f * s, y - 40f * s, line)
     }
 
+    /**
+     * 3.34: what the comedy sound effect looks like: floating hearts on "aww", "..." on crickets or an awkward
+     * silence, a burst of sparkles on "ding", confetti on applause, impact stars on a thud, a "?!" on a gasp.
+     */
+    private fun sfxMarks(c: Canvas, i: Int, lt: Double, dur: Double, t: Double) {
+        val k = speaker(i); val s = scale(k); val hx = xs[k]; val hy = FLOOR - 640f * s
+        val pop = spring(lt - 0.1, 12.0).coerceIn(0f, 1.25f)
+        when (scenes[i].sfx) {
+            "aww" -> for (j in 0 until 5) {
+                val age = lt - j * 0.25; if (age < 0) continue
+                val x = hx + ((j * 173) % 360 - 180).toFloat() * s + 20f * sin(age * 3 + j).toFloat()
+                heart(c, x, hy - 140f * s - (age * 110).toFloat(), (26f + 8f * (j % 3)) * s * min(1f, (age * 3).toFloat()))
+            }
+            "crickets", "silence" -> for (j in 0 until 3) {
+                val on = ((lt * 2.2).toInt() % 4) > j
+                if (on) circle(c, hx - 70f * s + j * 70f * s, hy - 210f * s, 17f * s * pop, Color.WHITE, 5f)
+            }
+            "ding" -> for (j in 0 until 6) {
+                val a = j * PI / 3 + 0.4
+                val r = 170f * s * pop
+                sparkle(c, hx + (cos(a) * r).toFloat(), hy - 120f * s + (sin(a) * r * 0.7).toFloat(), 26f * s * pop)
+            }
+            "applause" -> for (j in 0 until 28) {
+                val x = ((j * 389) % 1080).toFloat()
+                val y = (((lt * (260 + (j % 5) * 40)) + j * 211) % 1500).toFloat() + 150f
+                fill.color = GOODS[j % GOODS.size]
+                c.save(); c.rotate((t * 180 + j * 40).toFloat() % 360, x, y); rect.set(x - 12f, y - 7f, x + 12f, y + 7f); c.drawRect(rect, fill); c.restore()
+            }
+            "thud" -> if (lt > 0.15 && lt < 0.9) {
+                val r = 120f * s * spring(lt - 0.15, 16.0).coerceIn(0f, 1.2f)
+                line.color = INK; line.strokeWidth = 8f
+                for (j in 0 until 8) { val a = j * PI / 4; c.drawLine(hx + (cos(a) * r * 0.5).toFloat(), FLOOR - 40f + (sin(a) * r * 0.25).toFloat(), hx + (cos(a) * r).toFloat(), FLOOR - 40f + (sin(a) * r * 0.5).toFloat(), line) }
+            }
+            "gasp" -> bigMark(c, "?!", hx + 150f * s, hy - 150f * s, 100f * s * pop, Color.rgb(255, 214, 40), -8f)
+        }
+    }
+
+    private fun heart(c: Canvas, x: Float, y: Float, r: Float) {
+        if (r < 2f) return
+        path.reset()
+        path.moveTo(x, y + r * 0.9f)
+        path.cubicTo(x - r * 1.6f, y - r * 0.2f, x - r * 0.7f, y - r * 1.3f, x, y - r * 0.45f)
+        path.cubicTo(x + r * 0.7f, y - r * 1.3f, x + r * 1.6f, y - r * 0.2f, x, y + r * 0.9f)
+        path.close()
+        fill.color = Color.rgb(255, 90, 120); c.drawPath(path, fill); line.color = INK; line.strokeWidth = 4f; c.drawPath(path, line)
+    }
+
+    /** 3.34: the mood of the moment over the whole frame: a red dramatic vignette on a sting, a soft blue one on a sad violin, a warm glow on "aww". */
+    private fun moodLight(c: Canvas, sfx: String, lt: Double, dur: Double) {
+        val color = when (sfx) { "sting" -> Color.rgb(120, 0, 0); "violin" -> Color.rgb(20, 40, 110); "aww" -> Color.rgb(255, 150, 170); else -> return }
+        val k = (min(1.0, lt / 0.4) * min(1.0, (dur - lt) / 0.3).coerceAtLeast(0.0)).toFloat()
+        val a = ((if (sfx == "aww") 70 else 150) * k).toInt()
+        if (a <= 0) return
+        fill.shader = android.graphics.RadialGradient(W / 2, H / 2, H * 0.62f, intArrayOf(Color.TRANSPARENT, Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))), floatArrayOf(0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W, H, fill)
+        fill.shader = null
+    }
+
     /** "HA!" bubbles popping around everyone on the laughing ending. */
     private fun haPops(c: Canvas, lt: Double) {
         val words = listOf("HA!", "HA HA!", "HAHA", "HA!")
@@ -738,6 +805,8 @@ class Toon2D(
         data class Sounds(
             val whooshes: List<Double>, val boings: List<Double>, val scratches: List<Double>, val wahs: List<Double>,
             val laughs: List<Double>, val pops: List<Double>, val hits: List<Double>,
+            /** 3.34: the writer's comedy effects by name (AudioMix.Plan.fx) and the music's silent beats. */
+            val fx: Map<String, List<Double>> = emptyMap(), val silences: List<Pair<Double, Double>> = emptyList(),
         )
 
         /**
@@ -749,9 +818,30 @@ class Toon2D(
             val tw = twistOf(scenes)
             val wh = ArrayList<Double>(); val bo = ArrayList<Double>(); val sc = ArrayList<Double>(); val wa = ArrayList<Double>()
             val la = ArrayList<Double>(); val po = ArrayList<Double>(); val hi = ArrayList<Double>()
+            val fx = HashMap<String, MutableList<Double>>(); val quiet = ArrayList<Pair<Double, Double>>()
             for ((i, s) in scenes.withIndex()) {
                 val (start, end) = spans.getOrNull(i) ?: continue
+                // The comedy beat: the music drops out just before the punchline and comes back after it.
+                if (i == tw && i > 0) quiet += (start - 0.35) to end
                 when {
+                    s.sfx.isNotBlank() -> {
+                        val at = when (s.sfx) {
+                            "rimshot" -> end - 0.05
+                            "crickets" -> end
+                            "aww", "applause" -> maxOf(start + 0.3, end - 1.0)
+                            "wah" -> maxOf(start + 0.2, end - 1.3)
+                            "slide" -> start + 0.1
+                            "thud" -> start + 0.15
+                            "sting", "violin", "scratch", "laugh" -> start
+                            else -> start + 0.05
+                        }
+                        when (s.sfx) {
+                            "silence" -> quiet += start to end
+                            "crickets" -> { quiet += end to end + 1.8; fx.getOrPut("crickets") { ArrayList() } += at }
+                            else -> fx.getOrPut(s.sfx) { ArrayList() } += at
+                        }
+                        if (i == tw) { sc += start; hi += start + 0.12 }
+                    }
                     s.type == "laugh" -> la += start
                     i == tw -> { sc += start; hi += start + 0.12 }
                     s.pose == "shock" -> bo += start + 0.05
@@ -760,7 +850,7 @@ class Toon2D(
                 }
                 if (s.cut && i > 0) wh += start
             }
-            return Sounds(listOf(0.0) + wh, bo, sc, wa, la, po, hi)
+            return Sounds(listOf(0.0) + wh, bo, sc, wa, la, po, hi, fx, quiet)
         }
 
         /** The twist line of a skit (see [twist]), for the sound effects too. */

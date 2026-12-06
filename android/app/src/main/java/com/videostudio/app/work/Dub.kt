@@ -65,7 +65,8 @@ class Dub(private val log: (String) -> Unit, private val cancelled: () -> Boolea
                 val snd = com.videostudio.app.render.Toon2D.sounds(p.scenes, spans)
                 val plan = AudioMix.Plan(durationSec = duration, sceneStarts = snd.whooshes, music = music, sfx = sfx,
                     seed = p.id.hashCode(), mood = p.mood, pops = snd.pops, hits = snd.hits,
-                    boings = snd.boings, scratches = snd.scratches, wahs = snd.wahs, laughs = snd.laughs)
+                    boings = snd.boings, scratches = snd.scratches, wahs = snd.wahs, laughs = snd.laughs,
+                    fx = snd.fx, silences = snd.silences)
                 val mixed = AudioMix.mix(voice, RATE, 1, plan)
                 writeWav(File(out, "dub_$code.wav"), mixed, AudioMix.RATE)
                 File(out, "subs_$code.srt").writeText(Translate.srt(v.lines, spans))
