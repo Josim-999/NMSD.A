@@ -4,7 +4,7 @@ name: Cloud proof
 on:
   push:
     branches: [ccr-48b99180-tgx8af]
-    paths: [".github/workflows/cloud-proof.yml", "android/cloud/**"]
+    paths: [".github/workflows/cloud-proof.yml", "android/cloud/**", "android/app/src/main/java/com/videostudio/app/cloud/**"]
   workflow_dispatch:
 permissions:
   contents: write

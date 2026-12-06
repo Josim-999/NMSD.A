@@ -173,7 +173,7 @@ object CloudSettings {
             }
         }
         // The cloud phone never asks questions, never sends to the cloud itself and renders on the processor.
-        e.putBoolean("asked_battery", true).putBoolean("cloud_on", false).putBoolean("gpu_render", false)
+        e.putBoolean("asked_battery", true).putBoolean("cloud_on", false).putString("gpu_render", "false")
         e.commit()
     }
 }

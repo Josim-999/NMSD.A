@@ -114,6 +114,7 @@ class V332Test {
         assertEquals("g1", s.geminiKey)
         assertFalse("the cloud phone never sends to the cloud", s.cloudOn)
         assertTrue(s.askedBattery)
+        assertFalse("the cloud phone renders on the processor (stored as text, never a boolean)", s.gpuRender)
     }
 
     /** A fake GitHub that remembers what the app did. */
