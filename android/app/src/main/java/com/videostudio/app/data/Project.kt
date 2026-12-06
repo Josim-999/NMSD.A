@@ -160,6 +160,8 @@ data class Project(
     var cast: List<String> = emptyList(),
     /** Fun skit: the white header banner on top of the video ("The definition of real love 😂😂"). */
     var header: String = "",
+    /** 3.33: look of the skit characters: "" = cartoon (round white heads, clothes), "stick" = stickman. */
+    var toon: String = "",
     val created: Long = System.currentTimeMillis(),
     var updated: Long = System.currentTimeMillis(),
 ) {
@@ -169,6 +171,8 @@ data class Project(
     fun displayTitle(): String = title.ifBlank { topic }
     /** 3.31: a funny animated skit (Fun Video Studio). */
     val isFun: Boolean get() = format == "fun"
+    /** 3.33: a desi (Hindi/Hinglish) comedy skit, like the owner's reference page SHOTS pro. */
+    val isDesi: Boolean get() = isFun && language.startsWith("Hindi", ignoreCase = true)
 
     fun toJson(): JSONObject = JSONObject()
         .put("schema", Migrations.CURRENT)
@@ -187,7 +191,7 @@ data class Project(
         .put("take", take).put("mood", mood).put("style", style)
         .put("madeForKids", madeForKids).put("paidPromotion", paidPromotion).put("sensitive", sensitive)
         .put("scheduledAt", scheduledAt).put("scheduleZone", scheduleZone).put("scheduleState", scheduleState).put("writer", writer).put("hookOptions", JSONArray(hookOptions)).put("scriptScore", scriptScore)
-        .put("format", format).put("cast", JSONArray(cast)).put("header", header)
+        .put("format", format).put("cast", JSONArray(cast)).put("header", header).put("toon", toon)
         .put("created", created).put("updated", updated)
 
     companion object {
@@ -232,6 +236,7 @@ data class Project(
             format = o.optString("format"),
             cast = strings(o.optJSONArray("cast")),
             header = o.optString("header"),
+            toon = o.optString("toon"),
             created = o.optLong("created", System.currentTimeMillis()),
             updated = o.optLong("updated", System.currentTimeMillis()),
         )

@@ -61,8 +61,11 @@ class Dub(private val log: (String) -> Unit, private val cancelled: () -> Boolea
                     place(voice, mono24k(pcm, srcRate, ch), (start * RATE).toInt())
                     piece.delete()
                 }
-                val plan = AudioMix.Plan(durationSec = duration, sceneStarts = spans.map { it.first }, music = music, sfx = sfx,
-                    seed = p.id.hashCode(), mood = p.mood)
+                // The same comedy sounds at the same moments as the original.
+                val snd = com.videostudio.app.render.Toon2D.sounds(p.scenes, spans)
+                val plan = AudioMix.Plan(durationSec = duration, sceneStarts = snd.whooshes, music = music, sfx = sfx,
+                    seed = p.id.hashCode(), mood = p.mood, pops = snd.pops, hits = snd.hits,
+                    boings = snd.boings, scratches = snd.scratches, wahs = snd.wahs, laughs = snd.laughs)
                 val mixed = AudioMix.mix(voice, RATE, 1, plan)
                 writeWav(File(out, "dub_$code.wav"), mixed, AudioMix.RATE)
                 File(out, "subs_$code.srt").writeText(Translate.srt(v.lines, spans))

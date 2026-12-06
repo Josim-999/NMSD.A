@@ -881,13 +881,19 @@ class Pipeline(
         fun newPainter() = ScenePainter(
             context, p.scenes, timeline, Palettes.find(p.palette), settings.seriesName, media, logosFinal, look, emphasisTimes,
             animated, cutouts, stutter12 = settings.stutter12, motionPlan = motion, split3d = split3d, stage = stage, stageLooks = stageLooks, extraLogos = extraFinal,
-            skit = if (p.isFun) ScenePainter.Skit(p.header, p.cast.indices.map { com.videostudio.app.ai.FunSkit.character(p, it) }) else null,
+            skit = if (p.isFun) ScenePainter.Skit(p.header, p.cast.indices.map { com.videostudio.app.ai.FunSkit.character(p, it) }, stick = p.toon == "stick") else null,
         )
         var painter = newPainter()
         val (w, h) = if (settings.quality == "720") 720 to 1280 else 1080 to 1920
         val fps = if (settings.smooth60) 60 else 30
         val renderer = VideoRenderer(w, h, fps)
-        val audioPlan = AudioMix.Plan(
+        // 3.33: a skit gets comedy sounds (boing, record scratch, wah-wah, audience laughing) instead of explainer sounds.
+        val skitSounds = if (p.isFun) com.videostudio.app.render.Toon2D.sounds(p.scenes, timeline.spans.map { it.start to it.end }) else null
+        val audioPlan = if (skitSounds != null) AudioMix.Plan(
+            durationSec = timeline.duration, sceneStarts = skitSounds.whooshes, music = settings.music, sfx = settings.soundEffects,
+            seed = p.id.hashCode(), mood = p.mood, pops = skitSounds.pops, hits = skitSounds.hits,
+            boings = skitSounds.boings, scratches = skitSounds.scratches, wahs = skitSounds.wahs, laughs = skitSounds.laughs,
+        ) else AudioMix.Plan(
             durationSec = timeline.duration,
             sceneStarts = timeline.spans.map { it.start },
             music = settings.music,

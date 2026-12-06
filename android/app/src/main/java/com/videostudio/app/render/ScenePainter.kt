@@ -65,14 +65,14 @@ class ScenePainter(
     private val skit: Skit? = null,
 ) {
     /** 3.31: what a funny skit needs on screen: the white header banner and the characters. */
-    class Skit(val header: String, val cast: List<com.videostudio.app.ai.FunSkit.Character>)
+    class Skit(val header: String, val cast: List<com.videostudio.app.ai.FunSkit.Character>, val stick: Boolean = false)
 
     private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
     private val captionY = if (skit != null) FUN_CAPTION_Y else if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
     /** 3.32: a funny skit is one full-screen 2D cartoon scene (no picture half, no 3D half). */
-    private val toon: Toon2D? = skit?.let { Toon2D(scenes, timeline, it.cast) }
+    private val toon: Toon2D? = skit?.let { Toon2D(scenes, timeline, it.cast, it.stick) }
     /**
      * The 3D shot of every scene: relevant to its words, logo and numbers (3.20), not used yet in the video (3.21);
      * the same plan the pipeline used to find real 3D clips (3.22).

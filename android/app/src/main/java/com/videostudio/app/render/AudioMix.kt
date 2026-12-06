@@ -47,6 +47,14 @@ object AudioMix {
         val drops: List<Double> = emptyList(),
         /** Low tension heartbeats (under the hook). */
         val pulses: List<Double> = emptyList(),
+        /** 3.33 comedy skits: a cartoon spring "boing" (a jump, a shock). */
+        val boings: List<Double> = emptyList(),
+        /** 3.33: a record scratch (the twist: everything stops). */
+        val scratches: List<Double> = emptyList(),
+        /** 3.33: a sad "wah wah wah" horn (a silly answer, a facepalm, crying). */
+        val wahs: List<Double> = emptyList(),
+        /** 3.33: an audience laughing (the laughing ending). */
+        val laughs: List<Double> = emptyList(),
     )
 
     /** Mono 48 kHz 16-bit PCM of the finished soundtrack. */
@@ -80,6 +88,10 @@ object AudioMix {
             for (t in plan.papers) addPaper(out, t, rnd)
             for (t in plan.drops) addDrop(out, t)
             for (t in plan.pulses) addPulse(out, t)
+            for (t in plan.boings) addBoing(out, t)
+            for (t in plan.scratches) addScratch(out, t, rnd)
+            for (t in plan.wahs) addWah(out, t)
+            for (t in plan.laughs) addLaughs(out, t, rnd)
         }
         normalizeLoudness(out, targetLufs = -14.0)
         limit(out, ceiling = db(-1.0).toFloat())
@@ -391,6 +403,89 @@ object AudioMix {
             ph += 2 * PI * f / RATE
             val env = exp(-i.toDouble() / (0.018 * RATE)) * min(1.0, i / (0.002 * RATE))
             out[idx] += (sin(ph) * env * db(-24.0)).toFloat()
+        }
+    }
+
+    // ---- 3.33 comedy effects, all synthesised here (no one else's recordings) ----
+
+    /** Cartoon spring: a tone with a fast wobble that dies away while it bends up. */
+    private fun addBoing(out: FloatArray, at: Double) {
+        val s0 = (at * RATE).toInt(); val len = (0.65 * RATE).toInt()
+        var ph = 0.0
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / RATE
+            val f = 170 * (1 + 0.7 * t) * (1 + 0.38 * sin(2 * PI * 17 * t) * exp(-t * 3.5))
+            ph += 2 * PI * f / RATE
+            val wave = sin(ph) + 0.35 * sin(2 * ph) + 0.15 * sin(3 * ph)
+            val env = exp(-t / 0.22) * min(1.0, t / 0.004)
+            out[idx] += (wave * env * db(-21.0)).toFloat()
+        }
+    }
+
+    /** Record scratch: a rough tone and noise pulled down, then up, very fast. */
+    private fun addScratch(out: FloatArray, at: Double, rnd: Random) {
+        val s0 = (at * RATE).toInt(); val len = (0.3 * RATE).toInt()
+        var ph = 0.0; var lp = 0f
+        for (i in 0 until len) {
+            val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+            val t = i.toDouble() / len
+            val f = if (t < 0.45) 950 - 750 * (t / 0.45) else 250 + 1000 * ((t - 0.45) / 0.55)
+            ph += 2 * PI * f / RATE
+            val saw = ((ph / (2 * PI)) % 1.0) * 2 - 1
+            val noise = rnd.nextFloat() * 2 - 1
+            lp += 0.35f * (noise - lp)
+            val env = sin(PI * t).pow(0.6)
+            out[idx] += ((0.55 * saw + 0.8 * lp) * env * db(-19.0)).toFloat()
+        }
+    }
+
+    /** "Wah wah wah waaah": four falling horn notes, the last one wobbling. */
+    private fun addWah(out: FloatArray, at: Double) {
+        val notes = listOf(311.1, 293.7, 277.2, 261.6)
+        var start = (at * RATE).toInt()
+        for ((k, f0) in notes.withIndex()) {
+            val dur = if (k == 3) 0.85 else 0.3
+            val len = (dur * RATE).toInt()
+            var ph = 0.0; var lp = 0.0
+            for (i in 0 until len) {
+                val idx = start + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE
+                val f = f0 * (if (k == 3) 1 + 0.025 * sin(2 * PI * 6 * t) else 1.0) * (1 - 0.02 * t)
+                ph += 2 * PI * f / RATE
+                val saw = ((ph / (2 * PI)) % 1.0) * 2 - 1
+                val open = 0.04 + 0.2 * sin(PI * min(1.0, t / dur)) // the mute opening and closing ("wah")
+                lp += open * (saw - lp)
+                val env = min(1.0, t / 0.02) * min(1.0, (dur - t) / 0.05)
+                out[idx] += (lp * env * db(-17.0)).toFloat()
+            }
+            start += len
+        }
+    }
+
+    /** An audience laughing: many voices, each a run of pitched "ha" bursts, swelling and fading over ~2.4 s. */
+    private fun addLaughs(out: FloatArray, at: Double, rnd: Random) {
+        val s0 = (at * RATE).toInt(); val len = (2.4 * RATE).toInt()
+        repeat(16) {
+            val pitch = 140.0 + rnd.nextDouble() * 180
+            val rate = 4.2 + rnd.nextDouble() * 2.2
+            val delay = rnd.nextDouble() * 0.35
+            val formant = 0.08 + rnd.nextDouble() * 0.12
+            val pan = 0.6 + rnd.nextDouble() * 0.4
+            var ph = 0.0; var lp = 0.0; var bp = 0.0
+            for (i in 0 until len) {
+                val idx = s0 + i; if (idx < 0 || idx >= out.size) continue
+                val t = i.toDouble() / RATE - delay
+                if (t < 0) continue
+                val f = pitch * (1 - 0.18 * ((t * rate) % 1.0))
+                ph += 2 * PI * f / RATE
+                val saw = ((ph / (2 * PI)) % 1.0) * 2 - 1
+                val breath = (rnd.nextDouble() * 2 - 1) * 0.5
+                lp += formant * (saw + breath - lp); bp += 0.5 * (lp - bp)
+                val ha = sin(PI * ((t * rate) % 1.0)).pow(2.0)
+                val swell = min(1.0, t / 0.25) * exp(-max(0.0, t - 0.9) / 0.7)
+                out[idx] += ((lp - bp) * ha * swell * pan * db(-21.0)).toFloat()
+            }
         }
     }
 

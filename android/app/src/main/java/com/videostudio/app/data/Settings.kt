@@ -362,6 +362,14 @@ class Settings(context: Context) {
     var videoFormat: String
         get() = str("video_format", if (com.videostudio.app.BuildConfig.FUN) "fun" else "")
         set(v) = put("video_format", if (v == "fun") "fun" else "")
+    /** 3.33: language of funny skits: "en" (English, like Laugh & Repeat / Stickman Laughs) or "hi" (desi Hindi, like SHOTS pro). */
+    var skitLanguage: String
+        get() = str("skit_language", "en")
+        set(v) = put("skit_language", if (v == "hi") "hi" else "en")
+    /** 3.33: look of the skit characters: "" = cartoon, "stick" = stickman. */
+    var skitLook: String
+        get() = str("skit_look", "")
+        set(v) = put("skit_look", if (v == "stick") "stick" else "")
     /** 3.31: dubbed audio tracks (one per language in [languages]) are made after each Fun video. */
     var dubAudio: Boolean
         get() = p.getBoolean("dub_audio", com.videostudio.app.BuildConfig.FUN)

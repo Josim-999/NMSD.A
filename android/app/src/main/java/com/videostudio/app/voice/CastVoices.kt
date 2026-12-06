@@ -17,6 +17,10 @@ object CastVoices {
     private const val KID_GIRL = "en-US-AnaNeural"
     private const val OLD_MAN = "en-US-DavisNeural"
 
+    /** 3.33: desi skits (Hindi lines): the natural Hindi voices first, then multilingual voices that read Hindi too. */
+    private val MALE_HI = listOf("hi-IN-MadhurNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural")
+    private val FEMALE_HI = listOf("hi-IN-SwaraNeural", "en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural")
+
     /** Voices that can speak any language from text in that language (used for the dubbed tracks). */
     val MULTILINGUAL = setOf("en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural")
 
@@ -26,6 +30,7 @@ object CastVoices {
         for (i in (if (p.cast.isEmpty()) 0 until 2 else p.cast.indices)) {
             val c = FunSkit.character(p, i)
             val pool = when {
+                p.isDesi && !multilingualOnly -> if (c.female) FEMALE_HI else MALE_HI
                 !multilingualOnly && c.female && c.age == "kid" -> listOf(KID_GIRL) + FEMALE
                 !multilingualOnly && !c.female && c.age == "old" -> listOf(OLD_MAN) + MALE
                 c.female -> FEMALE
@@ -51,7 +56,7 @@ object CastVoices {
             val piece = File(dir, "line_$i.mp3")
             val r = try { EdgeTts.speak(text, id, rate, piece) } catch (e: Exception) {
                 // A voice that fails once is replaced by another natural voice of the same kind (never a robotic one).
-                val other = (if (id in FEMALE || id == KID_GIRL) FEMALE else MALE).first { it != id }
+                val other = (if (p.isDesi) (if (id in FEMALE_HI) FEMALE_HI else MALE_HI) else if (id in FEMALE || id == KID_GIRL) FEMALE else MALE).first { it != id }
                 log("Voice $id did not answer; using $other for this line.")
                 EdgeTts.speak(text, other, rate, piece)
             }
@@ -63,6 +68,6 @@ object CastVoices {
         }
         out.parentFile?.mkdirs()
         out.writeBytes(audio.toByteArray())
-        return VoiceResult(out, words, audio.size() * 8.0 / 48000.0, cast.joinToString("+") { it.removePrefix("en-US-").removeSuffix("Neural") })
+        return VoiceResult(out, words, audio.size() * 8.0 / 48000.0, cast.joinToString("+") { it.removePrefix("en-US-").removePrefix("hi-IN-").removeSuffix("Neural") })
     }
 }

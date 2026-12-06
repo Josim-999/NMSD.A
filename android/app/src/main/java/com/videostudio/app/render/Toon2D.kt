@@ -30,7 +30,11 @@ import kotlin.math.sqrt
  *   impact frame and a decaying shake on the twist), hard cuts on the line changes like an editor.
  * Everything is a pure function of time (no state between frames), so any frame renders the same, in any order.
  */
-class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, cast: List<FunSkit.Character>) {
+class Toon2D(
+    private val scenes: List<Scene>, private val timeline: Timeline, cast: List<FunSkit.Character>,
+    /** 3.33: stick figures (like the reference page Stickman Laughs) instead of the clothed cartoon look. */
+    private val stick: Boolean = false,
+) {
     private val cast = cast.ifEmpty { listOf(FunSkit.Character("Sam", false, "adult", 0xFF2F80ED.toInt()), FunSkit.Character("Mia", true, "adult", 0xFFF2C94C.toInt())) }
     private val n = this.cast.size
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -40,12 +44,7 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
     private val rect = RectF()
 
     /** The line where the joke flips (crash zoom + impact frame): the one before the first big reaction. */
-    val twist: Int = run {
-        val last = scenes.indexOfLast { it.type != "laugh" }
-        val from = (scenes.size * 0.4).toInt()
-        val reaction = (maxOf(1, from)..last).firstOrNull { i -> scenes[i].pose in REACTIONS && scenes[i].speaker != scenes[i - 1].speaker }
-        (reaction?.minus(1)) ?: (last * 0.7).toInt().coerceAtLeast(0)
-    }
+    val twist: Int = twistOf(scenes)
 
     /** Stage x of each character (2: facing each other; 3: a row). */
     private val xs: List<Float> = when (n) { 1 -> listOf(540f); 2 -> listOf(310f, 770f); else -> listOf(215f, 540f, 865f) }
@@ -65,6 +64,7 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         // Back to front: the listeners first, the speaker last (in front).
         val order = cast.indices.sortedBy { if (it == speaker(i)) 1 else 0 }
         for (k in order) character(c, k, i, lt, t)
+        if (scene.setting == "jail") jailBars(c)
         if (scene.type == "laugh") haPops(c, lt)
         c.restore()
         if (i == twist && lt < IMPACT) impactFrame(c, lt)
@@ -226,7 +226,7 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         for (w in timeline.words) {
             if (w.scene != i || t < w.start || t > w.end) continue
             val len = (w.end - w.start).coerceAtLeast(0.08)
-            val syll = max(1, (w.text.count { it.lowercaseChar() in "aeiouy" }).coerceAtMost(4))
+            val syll = max(1, (w.text.count { it.lowercaseChar() in "aeiouy" || it in '\u093E'..'\u094C' || it in '\u0905'..'\u0914' }).coerceAtMost(4))
             val x = (t - w.start) / len
             return (0.35 + 0.65 * abs(sin(PI * syll * x))).toFloat()
         }
@@ -264,6 +264,12 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         val step = if (name == "dance") 26f * sin(t * 8).toFloat() else 0f
         for (side in listOf(-1f, 1f)) {
             val hx = side * 34f; val fx = side * 50f + (if (side > 0) step else -step)
+            if (stick) {
+                path.reset(); path.moveTo(0f, hipY); path.quadTo(hx + (fx - hx) * 0.5f, hipY * 0.5f, fx, -16f)
+                line.color = ink; line.strokeWidth = STICK_W; c.drawPath(path, line)
+                fill.color = ink; rect.set(fx - 24f + 10f * f, -22f, fx + 24f + 10f * f, 2f); c.drawRoundRect(rect, 12f, 12f, fill)
+                continue
+            }
             limb(c, hx, hipY, hx + (fx - hx) * 0.5f, hipY * 0.5f, fx, -22f, 52f, pants)
             fill.color = ink; rect.set(fx - 38f + 10f * f, -34f, fx + 38f + 10f * f, 4f); c.drawRoundRect(rect, 18f, 18f, fill)
         }
@@ -272,7 +278,11 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         val topX = (sin(leanR) * 280).toFloat()
         val topY = hipY - (cos(leanR) * 280).toFloat() - p.sh * 0.3f
         val shY = topY + 16f - p.sh
-        // Torso (flat shirt with ink outline).
+        // Torso (flat shirt with ink outline; one line for a stick figure).
+        if (stick) {
+            line.color = ink; line.strokeWidth = STICK_W
+            path.reset(); path.moveTo(0f, hipY); path.quadTo(topX * 0.5f, (hipY + shY) / 2, topX, shY - 30f); c.drawPath(path, line)
+        } else {
         path.reset()
         path.moveTo(topX - 84f, shY + 6f)
         path.quadTo(topX, shY - 22f, topX + 84f, shY + 6f)
@@ -283,14 +293,16 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         line.color = ink; line.strokeWidth = 9f; c.drawPath(path, line)
         // Collar.
         line.strokeWidth = 7f; path.reset(); path.moveTo(topX - 26f, shY - 8f); path.quadTo(topX, shY + 22f, topX + 26f, shY - 8f); c.drawPath(path, line)
+        }
         // Head (with neck tilt).
         val tilt = Math.toRadians((p.lean * f + p.tilt * f).toDouble())
         val headR = 112f
         val hx = topX + (sin(tilt) * 128).toFloat()
         val hy = topY - (cos(tilt) * 128).toFloat()
         // Arms: front (towards the facing side) and back.
-        arm(c, topX + 78f * f, shY + 18f, f, p.fu, p.fl, shirt)
-        arm(c, topX - 78f * f, shY + 18f, -f, p.bu, p.bl, shirt)
+        val armX = if (stick) 6f else 78f; val armY = if (stick) -10f else 18f
+        arm(c, topX + armX * f, shY + armY, f, p.fu, p.fl, shirt)
+        arm(c, topX - armX * f, shY + armY, -f, p.bu, p.bl, shirt)
         head(c, k, hx, hy, headR, f, p, name, talking, i, t)
         c.restore()
         marks(c, k, x, FLOOR - p.lift - laughBob, s, f, name, lt, t)
@@ -307,6 +319,12 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         val a1 = Math.toRadians(upper.toDouble()); val a2 = Math.toRadians((upper + bend).toDouble())
         val ex = sx + (sin(a1) * 150 * side).toFloat(); val ey = sy + (cos(a1) * 150).toFloat()
         val hx = ex + (sin(a2) * 135 * side).toFloat(); val hy = ey + (cos(a2) * 135).toFloat()
+        if (stick) {
+            path.reset(); path.moveTo(sx, sy); path.lineTo(ex, ey); path.lineTo(hx, hy)
+            line.color = INK; line.strokeWidth = STICK_W; c.drawPath(path, line)
+            fill.color = INK; c.drawCircle(hx, hy, 13f, fill)
+            return
+        }
         // Upper arm: sleeve colour; forearm: skin (white, like the heads).
         path.reset(); path.moveTo(sx, sy); path.lineTo(ex, ey); path.lineTo(hx, hy)
         line.color = INK; line.strokeWidth = 50f; c.drawPath(path, line)
@@ -674,8 +692,36 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
                 for (j in 0 until 9) { val y = FLOOR - j * 140f; line.strokeWidth = if (j % 2 == 0) 6f else 3f; c.drawLine(0f, y, W, y, line); if (j > 0) c.drawText("${3 + j / 2}'${(j % 2) * 6}\"", 60f, y + 40f, text) }
                 circle(c, 900f, 300f, 80f, Color.rgb(240, 200, 80), 7f)
             }
+            "jail" -> {
+                // Grey brick cell; the bars are drawn in front of the cast (jailBars).
+                line.color = Color.argb(70, 0, 0, 0); line.strokeWidth = 4f
+                for (r in 0 until 18) { val y = 80f * r; c.drawLine(0f, y, W, y, line); for (q in 0 until 8) { val x = q * 160f + (r % 2) * 80f; c.drawLine(x, y, x, y + 80f, line) } }
+                box(c, 700f, 360f, 920f, 560f, Color.rgb(140, 200, 255), 4f)
+                fill.color = Color.rgb(90, 90, 100); for (j in 0 until 4) { rect.set(720f + j * 55f, 360f, 736f + j * 55f, 560f); c.drawRect(rect, fill) }
+                box(c, 620f, 1240f, 1060f, 1290f, Color.rgb(150, 110, 70), 6f); box(c, 650f, 1290f, 680f, FLOOR, INK); box(c, 1000f, 1290f, 1030f, FLOOR, INK)
+            }
+            "wedding" -> {
+                // Shaadi: a flower arch (mandap), marigold strings and fairy lights.
+                val marigold = Color.rgb(255, 160, 30)
+                for (j in 0 until 9) { val x = 60f + j * 120f; for (q in 0 until 7) { fill.color = if (q % 2 == 0) marigold else Color.rgb(255, 210, 60); c.drawCircle(x, 120f + q * 46f, 22f, fill) } }
+                box(c, 250f, 520f, 300f, FLOOR, Color.rgb(200, 40, 60), 8f); box(c, 780f, 520f, 830f, FLOOR, Color.rgb(200, 40, 60), 8f)
+                path.reset(); path.moveTo(250f, 540f); path.quadTo(540f, 260f, 830f, 540f); line.color = Color.rgb(200, 40, 60); line.strokeWidth = 40f; c.drawPath(path, line)
+                line.color = INK; line.strokeWidth = 6f
+                for (j in 0 until 14) { val x = 40f + j * 75f; val on = ((t * 4).toInt() + j) % 3 != 0
+                    circle(c, x, 470f + 20f * sin(j * 0.9).toFloat(), 12f, if (on) Color.rgb(255, 240, 120) else Color.rgb(200, 180, 90), 3f) }
+            }
             else -> window(c, 380f, 380f, 700f, 780f, time = t)
         }
+    }
+
+    /** The cell bars in front of the left side (whoever stands there is behind bars). */
+    private fun jailBars(c: Canvas) {
+        for (j in 0 until 8) {
+            val x = 40f + j * 66f
+            box(c, x, 0f, x + 18f, FLOOR + 30f, Color.rgb(120, 125, 135), 9f, 5f)
+        }
+        box(c, 20f, 360f, 560f, 390f, Color.rgb(120, 125, 135), 8f, 5f)
+        box(c, 20f, 1000f, 560f, 1030f, Color.rgb(120, 125, 135), 8f, 5f)
     }
 
     companion object {
@@ -685,6 +731,46 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
         const val FLOOR = 1460f
         /** The twist's impact frame (3 frames at 30 fps). */
         const val IMPACT = 0.11
+        /** Line width of a stick figure's body and limbs. */
+        const val STICK_W = 15f
+
+        /** 3.33: the comedy sound effects of a skit, timed to its lines (the same for every dubbed language). */
+        data class Sounds(
+            val whooshes: List<Double>, val boings: List<Double>, val scratches: List<Double>, val wahs: List<Double>,
+            val laughs: List<Double>, val pops: List<Double>, val hits: List<Double>,
+        )
+
+        /**
+         * Which sound goes where: a whoosh only on the time jump (not on every line), a record scratch and a hit on the
+         * twist, a boing on a shock, a sad "wah wah" after a facepalm or tears, a pop when a ? or sparkle appears, and
+         * an audience laughing on the laughing ending. [spans] are each line's (start, end) in seconds.
+         */
+        fun sounds(scenes: List<Scene>, spans: List<Pair<Double, Double>>): Sounds {
+            val tw = twistOf(scenes)
+            val wh = ArrayList<Double>(); val bo = ArrayList<Double>(); val sc = ArrayList<Double>(); val wa = ArrayList<Double>()
+            val la = ArrayList<Double>(); val po = ArrayList<Double>(); val hi = ArrayList<Double>()
+            for ((i, s) in scenes.withIndex()) {
+                val (start, end) = spans.getOrNull(i) ?: continue
+                when {
+                    s.type == "laugh" -> la += start
+                    i == tw -> { sc += start; hi += start + 0.12 }
+                    s.pose == "shock" -> bo += start + 0.05
+                    s.pose in setOf("facepalm", "cry", "sad") -> wa += maxOf(start + 0.2, end - 1.3)
+                    s.pose in setOf("think", "proud") -> po += start + 0.1
+                }
+                if (s.cut && i > 0) wh += start
+            }
+            return Sounds(listOf(0.0) + wh, bo, sc, wa, la, po, hi)
+        }
+
+        /** The twist line of a skit (see [twist]), for the sound effects too. */
+        fun twistOf(scenes: List<Scene>): Int {
+            if (scenes.isEmpty()) return 0
+            val last = scenes.indexOfLast { it.type != "laugh" }.coerceAtLeast(0)
+            val from = (scenes.size * 0.4).toInt()
+            val reaction = (maxOf(1, from)..last).firstOrNull { i -> scenes[i].pose in REACTIONS && scenes[i].speaker != scenes[i - 1].speaker }
+            return (reaction?.minus(1)) ?: (last * 0.7).toInt().coerceAtLeast(0)
+        }
         val INK = Color.rgb(30, 30, 38)
         val SKIN = Color.WHITE
         val REACTIONS = setOf("shock", "angry", "facepalm", "cry")
@@ -732,6 +818,8 @@ class Toon2D(private val scenes: List<Scene>, private val timeline: Timeline, ca
             "gym" to (Color.rgb(230, 235, 240) to Color.rgb(120, 120, 130)),
             "bedroom" to (Color.rgb(225, 215, 245) to Color.rgb(175, 130, 95)),
             "police" to (Color.rgb(220, 225, 230) to Color.rgb(150, 155, 165)),
+            "jail" to (Color.rgb(170, 172, 180) to Color.rgb(120, 122, 130)),
+            "wedding" to (Color.rgb(255, 214, 200) to Color.rgb(170, 60, 70)),
         )
     }
 }

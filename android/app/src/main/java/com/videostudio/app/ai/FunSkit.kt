@@ -25,7 +25,7 @@ object FunSkit {
     /** Poses the 3D characters can act. */
     val POSES = listOf("talk", "shock", "laugh", "angry", "sad", "proud", "point", "dance", "think", "facepalm", "shrug", "cry")
     /** Places the built-in cartoon set can draw (anything else falls back to a plain room). */
-    val SETTINGS = listOf("classroom", "school", "store", "office", "home", "street", "doctor", "court", "plane", "park", "restaurant", "gym", "car", "party", "bedroom", "kitchen", "police", "hospital")
+    val SETTINGS = listOf("classroom", "school", "store", "office", "home", "street", "doctor", "court", "plane", "park", "restaurant", "gym", "car", "party", "bedroom", "kitchen", "police", "hospital", "jail", "wedding")
     /** Shirt colours used when the writer gives none (the reels' flat, bright clothes). */
     val SHIRTS = listOf("#2F80ED", "#F2C94C", "#EB5757", "#27AE60", "#9B51E0", "#F2994A", "#56CCF2", "#E84393")
 
@@ -49,8 +49,9 @@ THE FORMAT THAT WORKS (copy it exactly):
 - The LAST scene is "laugh": a character bursts out laughing ("Ha ha ha!" or a short laughing comeback).
 - ${MIN_WORDS}-${MAX_WORDS} spoken words in total (25-39 seconds), 9 to 14 lines, each line at most 14 words.
 - Clean, family-friendly and advertiser-friendly: no swearing, no sexual jokes, no insults about race, religion,
-  gender, disability or nationality, no real people's names. Funny for anyone in any country (it will be translated).
+  gender, disability or nationality, no real people's names.
 - Original: a fresh joke that fits the topic, not a famous joke copied word for word.
+${if (p.isDesi) DESI else ENGLISH}
 
 FOR THE VIDEO (every line):
 - "speaker": index of the character who says it (0, 1 or 2).
@@ -80,6 +81,39 @@ Answer only JSON:
  }
 }
 """.trim()
+
+    /**
+     * 3.33, from the owner's reference pages (read from their public page data: titles, captions, lengths, plays):
+     * Stickman Laughs (39K followers, English): 20-40 s stick-figure skits, recurring places (a prison series), friends,
+     * a sad or strange situation with a funny reason; titles are curiosity questions or teasers with an emoji.
+     */
+    private val ENGLISH = """
+THE STYLE (the owner's reference pages Laugh & Repeat and Stickman Laughs):
+- Funny for anyone in any country (it will be translated).
+- Simple, everyday situations with a strange or sad-looking start and a silly reason ("Why is he crying behind
+  bars?" -> the real reason is ridiculous). Friends, a teacher and a student, a boss, a beggar, a prisoner, a waiter.
+- Title and header: a curiosity question or a teaser with an emoji, e.g. "Why Is He Crying Behind Bars? 😂",
+  "He Bought 3 Boxes for Nothing... 😂", "The Beggar Who Takes a Lunch Break! 😂".
+- Hashtags: StickmanComedy, AnimatedComedy, 2DAnimation, FunnyShorts, ComedyReels, PlotTwist, one topic tag, USA, UK.
+""".trimEnd()
+
+    /**
+     * 3.33: SHOTS pro (146K followers, Hindi/Hinglish): 20-95 s desi relatable comedy (husband and wife, in-laws,
+     * begging the boss for leave, school, a neta), Hinglish titles with 😁🫣, "Tags your friends", "Wait for end".
+     * Their voices are other creators' audio; the app makes its own Hindi voices instead.
+     */
+    private val DESI = """
+THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India and South Asia):
+- Everyday desi life: husband and wife (biwi ka shak), mummy and in-laws (sasural), begging the boss for leave
+  (chutti), a teacher and a student, a neta's promises, friends, a shopkeeper, a mistri. Relatable, light satire.
+- Every spoken "say" line is natural, everyday spoken HINDI written in Devanagari (common English words such as
+  office, boss, phone, sorry are fine, written in Devanagari): Hindi voices read it aloud. Short, punchy lines.
+- "emphasis": the funniest word of the line, copied exactly from the Devanagari "say".
+- "title", "header", "titles" and "teaser" in Roman Hinglish with 😁🫣, e.g. "Please Sir Chutti De Do 😁🫣",
+  "Biwi Shak Karti Hai 😁🫣", "Wait For End 😂"; teaser ends with "Tag your friends 😁🫣".
+- Names: common Indian first names (Ramesh, Pinky, Sharma ji, Raju, Sunita).
+- Hashtags: comedy, funny, trending, explore, fyp, relatable, desi, 2danimation, one topic tag (shadi, corporate...).
+""".trimEnd()
 
     /** Words spoken in a skit. */
     fun words(scenes: List<Scene>) = scenes.sumOf { s -> s.say.split(Regex("\\s+")).count { it.isNotBlank() } }
@@ -121,7 +155,8 @@ Answer only JSON:
         p.cast = cast
         p.scenes = scenes
         p.title = o.optString("title").trim().ifBlank { p.topic }.take(80)
-        p.header = o.optString("header").trim().take(60).ifBlank { p.title.take(40) + " 😂😂" }
+        // 🫣 (2021) shows as an empty box on older phones; the banner drawn into the video uses 🤭 instead.
+        p.header = o.optString("header").trim().take(60).ifBlank { p.title.take(40) + " 😂😂" }.replace("\uD83E\uDEE3", "\uD83E\uDD2D")
         p.commentQuestion = o.optString("comment_question").trim()
         p.mood = "playful"
         val publish = o.optJSONObject("publish")

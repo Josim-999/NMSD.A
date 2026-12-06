@@ -238,6 +238,24 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.33 (Fun Video Studio 1.2): the two Facebook pages' styles, desi Hindi, stickman, comedy sounds
+
+- **The owner's two Facebook pages, studied from their public page data:** titles, captions, hashtags, video lengths and plays. The videos and pictures themselves could not be opened from the build machine, because Facebook's media servers are blocked there.
+  - **Stickman Laughs** (39K followers, English): 20-40 s stick-figure skits. Titles are curiosity questions ("Why Is He Crying Behind Bars? 😂"). There is a recurring prison series, and the stories are a strange-looking start with a silly reason.
+  - **SHOTS pro** (146K followers, Hindi): 20-95 s desi relatable comedy (wife, in-laws, the boss and leave, school, a neta). Titles are Hinglish with 😁🫣; captions say "Tag your friends" or "Wait for end". Their voices are other creators' audio, so the app makes its own Hindi voices.
+- **Skit language:** English 🇺🇸 or Desi Hindi 🇮🇳, chosen on the New video screen. Hindi skits are written in Devanagari and spoken by natural Hindi voices, with Hindi captions and Hinglish titles and teasers.
+- **Characters:** Cartoon or Stickman.
+- **New places:** a jail cell, with bars in front of the prisoner, and a desi wedding.
+- **Comedy sound effects, all made by the app:**
+  - a record scratch and a hit on the twist;
+  - a cartoon boing on a shock;
+  - a sad "wah wah wah" after a facepalm or tears;
+  - pops when a ? or sparkle appears;
+  - an audience laughing on the laughing ending;
+  - a whoosh only on the time jump.
+
+  Dubbed languages get the same sounds.
+
 ## 3.32 (Fun Video Studio 1.1): full-screen 2D cartoon skits
 
 - **The owner asked for a full-screen 2D cartoon with talking characters, exactly like the reference reels, and no pictures or 3D.** A funny skit is now one 2D cartoon filling the whole screen. The picture half and the 3D half are gone from skits.

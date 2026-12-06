@@ -72,6 +72,8 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
     // 3.31: Fun Video Studio needs only the topic; free Gemini keys are enough to write a skit.
     var format by rememberSaveable { mutableStateOf(s.videoFormat) }
     val fun_ = format == "fun"
+    var skitLang by rememberSaveable { mutableStateOf(s.skitLanguage) }
+    var skitLook by rememberSaveable { mutableStateOf(s.skitLook) }
     val needsKey = remember { s.geminiKey.isBlank() && s.geminiFreeKeys.isEmpty() }
 
     Scaffold(
@@ -105,8 +107,10 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     FilterChip(selected = fun_, onClick = { format = "fun"; s.videoFormat = "fun" }, label = { Text("Funny skit 😂") })
                     FilterChip(selected = !fun_, onClick = { format = ""; s.videoFormat = "" }, label = { Text("Explainer") })
                 }
-                if (fun_) Hint("Just type a topic. The app writes a short comedy skit (setup, twist, punchline), gives every character " +
-                    "their own voice, acts it out with 3D cartoon characters, adds 15-20 matching pictures and dubbed languages.")
+                if (fun_) {
+                    Hint("Just type a topic. The app writes a short comedy skit (setup, twist, punchline), gives every character " +
+                        "their own voice and acts it out as a full-screen 2D cartoon with comedy sound effects, then dubs it into your languages.")
+                }
             }
             Section("What is the video about?") {
                 OutlinedTextField(
@@ -131,6 +135,20 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     minLines = 2,
                 )
                 Hint("One sentence of your own opinion. It goes into the script, and original views keep a channel monetizable.")
+                }
+            }
+            if (fun_) {
+                Section("Skit style") {
+                        Text("Skit language", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = skitLang == "en", onClick = { skitLang = "en"; s.skitLanguage = "en" }, label = { Text("English 🇺🇸") })
+                            FilterChip(selected = skitLang == "hi", onClick = { skitLang = "hi"; s.skitLanguage = "hi" }, label = { Text("Desi Hindi 🇮🇳") })
+                        }
+                        Text("Characters", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = skitLook != "stick", onClick = { skitLook = ""; s.skitLook = "" }, label = { Text("Cartoon") })
+                            FilterChip(selected = skitLook == "stick", onClick = { skitLook = "stick"; s.skitLook = "stick" }, label = { Text("Stickman") })
+                        }
                 }
             }
             if (!fun_) {
@@ -209,12 +227,13 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                         topic = topic.trim(),
                         audience = audience.trim(),
                         lengthSec = length,
-                        language = language,
+                        language = if (fun_ && skitLang == "hi") "Hindi" else language,
                         voice = voice,
                         palette = palette,
                         research = research,
                         take = take.trim(),
                         format = format,
+                        toon = if (fun_) skitLook else "",
                     )
                     app.store.save(p)
                     s.language = language

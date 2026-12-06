@@ -111,7 +111,7 @@ object EdgeTts {
                     "X-Timestamp:${jsDate()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
                         "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"false\",\"wordBoundaryEnabled\":\"true\"},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}\r\n"
                 )
-                val ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
+                val ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${voice.take(5).takeIf { Regex("[a-z]{2}-[A-Z]{2}").matches(it) } ?: "en-US"}'>" +
                     "<voice name='${longVoiceName(voice)}'><prosody pitch='+0Hz' rate='$rate' volume='+0%'>" +
                     escapeXml(clean(text)) + "</prosody></voice></speak>"
                 webSocket.send(

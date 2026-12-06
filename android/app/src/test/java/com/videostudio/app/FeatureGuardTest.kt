@@ -435,4 +435,18 @@ class FeatureGuardTest {
         val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
         assertTrue("no pictures or 3D for skits", pl.contains("val photoScenes = if (p.isFun) emptyList()") && pl.contains("val split3d = !p.isFun &&"))
     }
+
+    @Test fun desiStickmanAndComedySounds() {
+        // 3.33, owner: copy the two Facebook pages (Stickman Laughs, SHOTS pro): their way, sound effects and content.
+        val skit = File("src/main/java/com/videostudio/app/ai/FunSkit.kt").readText()
+        assertTrue("English and desi styles", skit.contains("private val ENGLISH") && skit.contains("private val DESI") && skit.contains("\"jail\", \"wedding\""))
+        assertTrue("Hindi voices", File("src/main/java/com/videostudio/app/voice/CastVoices.kt").readText().contains("hi-IN-MadhurNeural"))
+        val toon = File("src/main/java/com/videostudio/app/render/Toon2D.kt").readText()
+        assertTrue("stickman and jail", toon.contains("private val stick: Boolean") && toon.contains("private fun jailBars("))
+        assertTrue("comedy sounds plan", toon.contains("fun sounds(scenes: List<Scene>"))
+        val mix = File("src/main/java/com/videostudio/app/render/AudioMix.kt").readText()
+        assertTrue("comedy sounds", listOf("addBoing", "addScratch", "addWah", "addLaughs").all { mix.contains("private fun $it(") })
+        val ui = File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText()
+        assertTrue("choices", ui.contains("Desi Hindi") && ui.contains("Stickman"))
+    }
 }
