@@ -418,4 +418,18 @@ class FeatureGuardTest {
         assertTrue("repeat topics blocked", nv.contains("TopicMemory.repeats(topic, history)") && nv.contains("(repeats.isEmpty() || newAngle)") && nv.contains("s.addUsedTopic(p.topic)"))
         assertTrue("AI told what was already made", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("ALREADY MADE on this subject"))
     }
+
+    @Test fun jobsFinishByThemselvesAndCloudCopy() {
+        // 3.32, owner: once started, a video must finish even if the app is minimised, closed or killed;
+        // use free servers (GitHub) too.
+        val jobs = File("src/main/java/com/videostudio/app/work/Jobs.kt").readText()
+        assertTrue("jobs saved and resumed", jobs.contains("class PendingJobs") && jobs.contains("fun resumePending(): Int") && jobs.contains("fun run(projectId: String, kind: String, extra: String = \"\""))
+        assertTrue("resumed on every app start", File("src/main/java/com/videostudio/app/App.kt").readText().contains("jobs.resumePending()"))
+        assertTrue("watchdog", File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("fun scheduleWatch("))
+        assertTrue("sticky service", File("src/main/java/com/videostudio/app/work/JobService.kt").readText().contains("return START_STICKY"))
+        assertTrue("never posts twice", File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("fun autoPostAll(p: Project)"))
+        val cloud = File("src/main/java/com/videostudio/app/cloud/CloudMake.kt").readText()
+        assertTrue("free cloud phone", cloud.contains("reactivecircus/android-emulator-runner") && cloud.contains("fun collect(context: Context): Int") && cloud.contains("fun putSecret("))
+        assertTrue("cloud copy started with every video", jobs.contains("CloudMake.sendInBackground("))
+    }
 }

@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.31)
+# Video Studio: master prompt (state at version 3.32)
 
-The full app (every feature up to 3.31) lives in this repository:
+The full app (every feature up to 3.32) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.31). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.32). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.31. If it was merged into main, continue from the newest commit that contains
-  "3.31" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.32. If it was merged into main, continue from the newest commit that contains
+  "3.32" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -91,17 +91,23 @@ MY STANDING RULES (never break them)
 26. Since 3.31: Instagram, the Facebook Page and TikTok are posted in one tap through the owner's own Buffer account
     (Buffer API key pasted once on the phone, never in code; GraphQL api.buffer.com + tus uploads.buffer.com). Never make the
     same topic twice: TopicMemory remembers every topic/title and New video blocks repeats (override = a different angle).
+27. Since 3.32 every job finishes by itself: start jobs with app.jobs.run(id, kind, extra) (never a bare jobs.start), so
+    they are saved (PendingJobs) and resumed after Android kills the app (App.onCreate, sticky JobService, BackgroundJob
+    watchdog). Optional free cloud phone: GitHub Actions in the owner's public repo videostudio-cloud runs the same APK on an
+    emulator (cloud/CloudMake.kt, android/cloud/make.yml + make.sh must match the constants: V332Test); keys only as a
+    sealed-box secret, social sign-ins never sent. The cloud proof workflow (.github/workflows/cloud-proof.yml) runs on pushes
+    that touch android/cloud/.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.31 -> 3.32).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.32 -> 3.33).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.31)
+WHAT THE APP IS (3.32)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s

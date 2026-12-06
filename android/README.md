@@ -238,6 +238,26 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.32: every video finishes by itself, plus a free cloud phone
+
+- **Root cause (owner: "I minimise or close the app and the video is not finished").** Only new scripts could resume. Renders, uploads and auto-posts lived only in the app's memory, and Android kills apps in the background: swiped away, battery saver, low memory, phone makers' task killers (Xiaomi, OnePlus, some Samsung phones even stop foreground services), and Android 15's 6-hour daily limit for background services.
+- **Fix on the phone (always on):**
+  - Every job (script, video, upload, auto-post) is written to disk the moment it starts and removed only when it ends.
+  - A job Android cut off starts again by itself:
+    - on every app start;
+    - from the background service, which Android restarts after a kill;
+    - from a watchdog Android runs every few minutes while anything is unfinished, even with the app closed and after a phone restart.
+  - Auto-post never posts twice: networks already posted to are skipped.
+  - A notification says when a video is ready while the app is not on screen.
+  - The app asks once to be allowed to work in the background (Android's own one-tap question; also in Settings).
+  - On Android 15 the service uses the separate "media processing" budget and lets go politely at the limit, so the watchdog keeps going.
+- **Free cloud phone (optional, about 1 minute to set up):** Settings → Cloud → Get my GitHub token → paste → Set up.
+  - The app creates a public repository `videostudio-cloud` in the owner's GitHub. Public repositories get unlimited free GitHub Actions minutes on 4-CPU machines that can run a hardware-accelerated Android emulator.
+  - Every video is then also made there, on a virtual Android phone running the very same app version (uploaded once per version).
+  - Whichever finishes first wins. If the phone stopped the app, the cloud video comes back by itself (watchdog, app start, or "Check the cloud now").
+  - AI and voice keys go only as an encrypted GitHub Actions secret: libsodium sealed box, written in Kotlin and checked byte for byte against libsodium. YouTube, Buffer and Upload-Post sign-ins never leave the phone; posting stays on the phone.
+  - Why GitHub: the free servers we looked at either need a payment card (Oracle Always Free), sleep when idle, or are too small to render video. Only GitHub Actions gives free, unlimited, 24/7 machines that can run Android itself.
+
 ## 3.31: one-tap Instagram, Facebook and TikTok with Buffer, never the same topic twice
 
 - **One tap to every network (owner: "like YouTube now").** The owner's Buffer account already has Instagram, the Facebook Page and TikTok connected, and Buffer is an approved app on each network, so no developer account is needed.

@@ -88,6 +88,13 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Section("Posting") {
+                Hint(
+                    "Post to all uses the apps on this phone (TikTok, Instagram, YouTube, Facebook, X, Threads, LinkedIn, WhatsApp). " +
+                        "You are already signed in there, so there is nothing to connect and no keys. Pick the apps on each video's Video & upload tab."
+                )
+            }
+
             // 3.32 (owner): every video finishes by itself, even if the app is minimised, closed or killed.
             Section("Finish videos in the background (always on)") {
                 Hint("Every video you start is saved the moment it starts. If Android stops the app (minimised, swiped away, battery saver), the job starts again by itself within minutes, and whenever you open the app.")
@@ -132,13 +139,6 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                         }
                     }) { Text("Check the cloud now") }
                 }
-            }
-
-            Section("Posting") {
-                Hint(
-                    "Post to all uses the apps on this phone (TikTok, Instagram, YouTube, Facebook, X, Threads, LinkedIn, WhatsApp). " +
-                        "You are already signed in there, so there is nothing to connect and no keys. Pick the apps on each video's Video & upload tab."
-                )
             }
 
             // 3.28: automatic upload like posting services (Upload-Post is the approved app; no developer account).

@@ -29,13 +29,13 @@ import kotlin.concurrent.thread
  * Keys travel only as an encrypted GitHub Actions secret (sealed box), never in the repository or the logs.
  * Social sign-ins (YouTube, Buffer, Upload-Post) are never sent: posting stays on the phone.
  */
-class GitHub(private val token: String) {
+class GitHub(private val token: String, private val api: String = CloudMake.apiBase) {
     class Error(message: String) : Exception(message)
 
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(300, TimeUnit.SECONDS).writeTimeout(300, TimeUnit.SECONDS).build()
 
-    private fun req(url: String) = Request.Builder().url(if (url.startsWith("http")) url else API + url)
+    private fun req(url: String) = Request.Builder().url(if (url.startsWith("http")) url else api + url)
         .header("Authorization", "Bearer ${token.trim()}")
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
@@ -179,6 +179,8 @@ object CloudSettings {
 }
 
 object CloudMake {
+    /** GitHub's API (tests point this at a local fake). */
+    @Volatile var apiBase = GitHub.API
     const val REPO = "videostudio-cloud"
     const val WORKFLOW = "make.yml"
     const val SECRET = "VS_SETTINGS"

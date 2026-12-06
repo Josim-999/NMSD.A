@@ -68,7 +68,13 @@ class PendingJobs(private val file: File) {
 }
 
 /** Long work (script, render, upload) runs here, one job per video, kept alive by [JobService]. */
-class Jobs(private val context: Context, private val store: ProjectStore, private val settings: Settings) {
+class Jobs(
+    private val context: Context,
+    private val store: ProjectStore,
+    private val settings: Settings,
+    /** Tests only: replaces what a kind of job does. */
+    private val factory: ((String, String, String) -> (Pipeline) -> Unit)? = null,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<Map<String, JobState>>(emptyMap())
     val state: StateFlow<Map<String, JobState>> = _state
@@ -92,18 +98,20 @@ class Jobs(private val context: Context, private val store: ProjectStore, privat
 
     /**
      * 3.32: starts a job that survives the app being closed or killed. [kind] is one of script / render / upload /
-     * autopost; [extra] is what the job needs to be done again from scratch (see [work]).
+     * autopost; [extra] is what the job needs to be done again from scratch (see [work]); [live] optionally replaces
+     * the work for this first run (the resume always uses [work]).
      */
-    fun run(projectId: String, kind: String, extra: String = "") {
+    fun run(projectId: String, kind: String, extra: String = "", live: ((Pipeline) -> Unit)? = null) {
         if (isRunning(projectId)) return
         pending.put(PendingJobs.Entry(projectId, kind, extra, System.currentTimeMillis(), pending.get(projectId)?.takeIf { it.kind == kind }?.resumes ?: 0))
         runCatching { BackgroundJob.scheduleWatch(context) }
         BatteryHelp.askOnce(context, settings)
-        start(projectId, kind, work(projectId, kind, extra), false)
+        // [live]: what the screen asked for this time; a resume after a kill rebuilds the same job from [work].
+        start(projectId, kind, live ?: work(projectId, kind, extra), false)
     }
 
     /** What each kind of job does, rebuilt from the saved record so it can be done again after a kill. */
-    fun work(projectId: String, kind: String, extra: String): (Pipeline) -> Unit = { pl ->
+    fun work(projectId: String, kind: String, extra: String): (Pipeline) -> Unit = factory?.invoke(projectId, kind, extra) ?: { pl ->
         val p = store.get(projectId) ?: throw IllegalStateException("This video was deleted.")
         when (kind) {
             KIND_SCRIPT -> {

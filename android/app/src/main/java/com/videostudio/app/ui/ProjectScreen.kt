@@ -238,6 +238,9 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
         modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = RoundedCornerShape(16.dp),
     ) { Text(if (p.video(app.store.root).exists()) "Make the video again" else "Make the video", fontWeight = FontWeight.Bold) }
+    // 3.32: tell the owner the video finishes by itself.
+    Hint(if (com.videostudio.app.cloud.CloudMake.ready(app.settings)) "Finishes by itself, even if you close the app. A copy is also made on your free cloud phone and comes back by itself if this phone stops the app."
+        else "Finishes by itself, even if you close the app (it starts again where Android stopped it). For a cloud copy too: Settings → Cloud.", Muted)
     if (p.video(app.store.root).exists()) {
         TextButton(onClick = toVideo) { Text("Watch the current video →") }
     }
@@ -515,7 +518,25 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
             if (last.value.isNotBlank()) Hint(last.value)
             Button(enabled = plats.isNotEmpty() && !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
                 val fresh = freshProject()
-                app.jobs.run(fresh.id, "autopost") // 3.32: resumable; already-posted networks are skipped
+                // 3.32: resumable (a resume uses Pipeline.autoPostAll, which skips networks already posted to).
+                app.jobs.run(fresh.id, "autopost") { pipeline ->
+                    val results = ArrayList<String>()
+                    var rest = plats
+                    if ("youtube" in plats && ytDirect) {
+                        results += runCatching { pipeline.uploadYouTube(app.store.get(fresh.id) ?: fresh, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
+                        rest = plats - "youtube"
+                    }
+                    if (rest.isNotEmpty()) {
+                        val video = fresh.video(app.store.root)
+                        val credits = Pipeline.credits(fresh.dir(app.store.root))
+                        val caps = com.videostudio.app.upload.Captions.all(listOf("tiktok", "instagram", "facebook", "youtube"), fresh, s, credits)
+                        results += runCatching {
+                            com.videostudio.app.upload.AutoPost(s.autoPostKey).upload(video, s.autoPostProfile, rest, fresh.ytTitle.ifBlank { fresh.displayTitle() }, caps, s.autoPostPageId)
+                                .also { app.store.get(fresh.id)?.let { q -> q.uploads.add(com.videostudio.app.data.Upload("uploadpost", rest.joinToString(","), "public", System.currentTimeMillis())); app.store.save(q) } }
+                        }.getOrElse { "Upload-Post: ${it.message?.take(160)}" }
+                    }
+                    s.setLastAutoPost(fresh.id, results.joinToString(" · "))
+                }
                 toast(ctx, "Uploading to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}…")
             }) { Text("Upload to all ${plats.size} automatically", fontWeight = FontWeight.Bold) }
             var more by remember { mutableStateOf(false) }
