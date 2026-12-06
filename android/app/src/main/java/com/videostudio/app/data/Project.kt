@@ -119,6 +119,8 @@ data class Project(
     var durationSec: Double = 0.0,
     /** The creator's own view, worked into the script (original insight, not a template). */
     var take: String = "",
+    /** 3.31: titles already made on this same subject; the script must take a clearly different angle. */
+    var avoid: List<String> = emptyList(),
     /** Mood of the music and pacing, chosen by the script writer: energetic, calm, dramatic, playful. */
     var mood: String = "",
     /** Visual style of this video (captions, transitions, background); -1 = not chosen yet. */
@@ -163,7 +165,7 @@ data class Project(
             JSONObject().put("platform", it.platform).put("url", it.url).put("visibility", it.visibility).put("at", it.at)
         }))
         .put("error", error).put("voiceUsed", voiceUsed).put("durationSec", durationSec)
-        .put("take", take).put("mood", mood).put("style", style)
+        .put("take", take).put("avoid", org.json.JSONArray(avoid)).put("mood", mood).put("style", style)
         .put("madeForKids", madeForKids).put("paidPromotion", paidPromotion).put("sensitive", sensitive)
         .put("scheduledAt", scheduledAt).put("scheduleZone", scheduleZone).put("scheduleState", scheduleState).put("writer", writer).put("hookOptions", JSONArray(hookOptions)).put("scriptScore", scriptScore)
         .put("created", created).put("updated", updated)
@@ -196,6 +198,7 @@ data class Project(
             voiceUsed = o.optString("voiceUsed"),
             durationSec = o.optDouble("durationSec", 0.0),
             take = o.optString("take"),
+            avoid = o.optJSONArray("avoid")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
             mood = o.optString("mood"),
             style = o.optInt("style", -1),
             madeForKids = o.optBoolean("madeForKids", false),

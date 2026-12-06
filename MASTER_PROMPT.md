@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.30)
+# Video Studio: master prompt (state at version 3.31)
 
-The full app (every feature up to 3.30) lives in this repository:
+The full app (every feature up to 3.31) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.30). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.31). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.30. If it was merged into main, continue from the newest commit that contains
-  "3.30" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.31. If it was merged into main, continue from the newest commit that contains
+  "3.31" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -88,17 +88,20 @@ MY STANDING RULES (never break them)
     Multi-language on by default: YouTube gets translated titles/descriptions and subtitle tracks (one free-first AI call
     after the video); Facebook/Instagram use Meta's own voice translation (the app shows how). Reels tactics from the owner's
     reference page (laugh_and_repeat10): delayed reveal (rule of three, twist at 70-80%) and a teaser first line on IG/FB/TikTok.
+26. Since 3.31: Instagram, the Facebook Page and TikTok are posted in one tap through the owner's own Buffer account
+    (Buffer API key pasted once on the phone, never in code; GraphQL api.buffer.com + tus uploads.buffer.com). Never make the
+    same topic twice: TopicMemory remembers every topic/title and New video blocks repeats (override = a different angle).
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.30 -> 3.31).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.31 -> 3.32).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.30)
+WHAT THE APP IS (3.31)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s

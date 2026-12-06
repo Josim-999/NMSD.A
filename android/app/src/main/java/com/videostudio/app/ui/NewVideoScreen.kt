@@ -40,6 +40,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +73,11 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
     var palette by rememberSaveable { mutableStateOf(s.palette) }
     var research by rememberSaveable { mutableStateOf(true) }
     val needsKey = remember { s.geminiKey.isBlank() }
+    // 3.31 (owner): never the same topic twice. History survives deleted projects.
+    val projects by app.store.projects.collectAsState()
+    val history = remember(projects) { com.videostudio.app.data.TopicMemory.history(s, projects) }
+    val repeats = remember(topic, history) { com.videostudio.app.data.TopicMemory.repeats(topic, history) }
+    var newAngle by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Bg,
@@ -103,7 +111,16 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     label = { Text("Topic") },
                     placeholder = { Text("e.g. Why your phone battery dies faster in the cold") },
                     minLines = 2,
+                    isError = repeats.isNotEmpty() && !newAngle,
                 )
+                if (repeats.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Hint("Already made: " + repeats.joinToString(" · ") { "\u201C$it\u201D" } + ". Pick a new topic so nothing repeats.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = newAngle, onCheckedChange = { newAngle = it })
+                        Text("Same subject, but a completely different angle", fontSize = 13.sp)
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     audience, { audience = it }, Modifier.fillMaxWidth(),
@@ -199,8 +216,10 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                         palette = palette,
                         research = research,
                         take = take.trim(),
+                        avoid = repeats,
                     )
                     app.store.save(p)
+                    s.addUsedTopic(p.topic)
                     s.language = language
                     s.voice = voice
                     s.palette = palette
@@ -212,7 +231,7 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     }
                     onCreated(p.id)
                 },
-                enabled = topic.isNotBlank() && s.geminiKey.isNotBlank(),
+                enabled = topic.isNotBlank() && s.geminiKey.isNotBlank() && (repeats.isEmpty() || newAngle),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),

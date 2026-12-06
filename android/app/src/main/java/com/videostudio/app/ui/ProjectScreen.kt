@@ -489,7 +489,20 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
     // 3.29 (owner): automatic upload like YouTube, first on the screen. TikTok, Instagram and the Facebook Page go through
     // Upload-Post (the approved app; one key, one-click sign-in); YouTube uses the direct upload when it is signed in.
     Section("Upload automatically (no app opens)") {
-        if (s.autoPostKey.isBlank()) {
+        // 3.31 (owner): one tap through the owner's own Buffer account (Instagram, Facebook Page, TikTok connected there).
+        val bufferReady = s.bufferKey.isNotBlank() && s.bufferChannels.any { it.id in s.bufferChosen }
+        if (bufferReady) {
+            BufferUpload(app, p, freshProject)
+            var more by remember { mutableStateOf(false) }
+            TextButton(onClick = { more = !more }) { Text(if (more) "Hide Buffer setup" else "Buffer key and channels") }
+            if (more) BufferSetup(app)
+        } else if (s.autoPostKey.isBlank()) {
+            Hint("Recommended: your Buffer account (Instagram, Facebook Page and TikTok are already connected there).")
+            BufferSetup(app)
+            var other by remember { mutableStateOf(false) }
+            TextButton(onClick = { other = !other }) { Text(if (other) "Hide Upload-Post" else "Or use Upload-Post instead") }
+            if (other) AutoPostSetup(app)
+        } else if (false) {
             AutoPostSetup(app)
         } else {
             val yt = remember { YouTube(s) }
@@ -856,6 +869,68 @@ private fun toast(ctx: android.content.Context, msg: String) = Toast.makeText(ct
  * 3.29: the one-time automatic-upload setup, right on the video screen: free Upload-Post account, its key, one-click
  * sign-in to each network on its connect page, then the Facebook Page and the networks to post to.
  */
+/** 3.31: one-tap upload through Buffer: YouTube direct (when signed in), then the video once to Buffer and a post per channel. */
+@Composable
+private fun BufferUpload(app: App, p: Project, freshProject: () -> Project) {
+    val ctx = LocalContext.current
+    val s = app.settings
+    val chosen = s.bufferChannels.filter { it.id in s.bufferChosen }
+    val yt = remember { YouTube(s) }
+    val ytDirect = yt.configProblem() == null && yt.signedIn
+    val ytViaBuffer = chosen.any { it.service == "youtube" }
+    Hint("Uploads this video by itself to " + (listOfNotNull("YouTube".takeIf { ytDirect && !ytViaBuffer }) + chosen.map { com.videostudio.app.upload.BufferPost.label(it) }).joinToString() +
+        ". Posted at once through your Buffer account; no app opens, and it keeps going if you leave Video Studio.")
+    val last = remember { mutableStateOf(s.lastAutoPost(p.id)) }
+    if (last.value.isNotBlank()) Hint(last.value)
+    Button(enabled = !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
+        val fresh = freshProject()
+        app.jobs.start(fresh.id, "autopost") { pipeline ->
+            val results = ArrayList<String>()
+            if (ytDirect && !ytViaBuffer) results += runCatching { pipeline.uploadYouTube(app.store.get(fresh.id) ?: fresh, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
+            results += pipeline.postWithBuffer(app.store.get(fresh.id) ?: fresh)
+            s.setLastAutoPost(fresh.id, results.joinToString(" · "))
+        }
+        toast(ctx, "Uploading to ${chosen.size + (if (ytDirect && !ytViaBuffer) 1 else 0)} networks…")
+    }) { Text("Upload to all automatically", fontWeight = FontWeight.Bold) }
+}
+
+/** 3.31: the one-time Buffer setup: paste the key, Check finds the channels, pick where to post. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BufferSetup(app: App) {
+    val ctx = LocalContext.current
+    val s = app.settings
+    val scope = rememberCoroutineScope()
+    var key by remember { mutableStateOf(s.bufferKey) }
+    var status by remember { mutableStateOf("") }
+    var channels by remember { mutableStateOf(s.bufferChannels) }
+    var chosen by remember { mutableStateOf(s.bufferChosen.toSet()) }
+    if (channels.isEmpty()) Hint("One-time setup, about 1 minute:\n1. Open Buffer's API page and create a key (tick all permissions).\n2. Paste it below.\n3. Tap Check: your Instagram, Facebook Page and TikTok appear, all ticked.")
+    TextButton(onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.videostudio.app.upload.BufferPost.KEY_PAGE))) } }) { Text("1. Open Buffer → Settings → API") }
+    OutlinedTextField(value = key, onValueChange = { key = it.trim(); s.bufferKey = key }, label = { Text("2. Buffer API key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    TextButton(enabled = key.isNotBlank(), onClick = {
+        status = "Checking…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching {
+                val b = com.videostudio.app.upload.BufferPost(key)
+                val org = b.organizations().firstOrNull() ?: throw IllegalStateException("No Buffer organization on this account.")
+                org to b.channels(org.id)
+            } }
+            r.onSuccess { (org, list) ->
+                s.bufferOrgId = org.id; s.bufferChannels = list; channels = list
+                if (chosen.none { id -> list.any { it.id == id } }) { chosen = list.filter { it.service in setOf("instagram", "facebook", "tiktok") }.map { it.id }.toSet(); s.bufferChosen = chosen.toList() }
+                status = if (list.isEmpty()) "No channels in Buffer yet: connect Instagram, Facebook and TikTok at buffer.com, then Check again." else "Connected in Buffer: " + list.joinToString { com.videostudio.app.upload.BufferPost.label(it) }
+            }.onFailure { status = it.message ?: "Could not check." }
+        }
+    }) { Text("3. Check") }
+    if (status.isNotBlank()) Hint(status)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (c in channels) FilterChip(selected = c.id in chosen, onClick = {
+            chosen = if (c.id in chosen) chosen - c.id else chosen + c.id; s.bufferChosen = chosen.toList()
+        }, label = { Text(com.videostudio.app.upload.BufferPost.label(c), fontSize = 12.sp) })
+    }
+}
+
 @Composable
 private fun AutoPostSetup(app: App) {
     val ctx = LocalContext.current

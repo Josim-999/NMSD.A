@@ -409,6 +409,7 @@ class Pipeline(
         p.scenes = scenes.toMutableList()
         if (p.scenes.first().type != "hook" && p.scenes.first().text.isBlank()) p.scenes.first().type = "hook"
         p.title = o.optString("title").ifBlank { p.topic }
+        settings.addUsedTopic(p.title) // 3.31: the made title joins the no-repeat history too
         p.hookOptions = objects(o.optJSONArray("hook_options"))
             .sortedByDescending { it.optDouble("score", 0.0) }
             .map { it.optString("text").trim() }
@@ -967,6 +968,37 @@ class Pipeline(
             if (err == null) added++ else { log("Subtitles ($name): $err"); if (err == YouTube.NEEDS_SIGN_IN) break }
         }
         if (added > 0) log("Subtitles: $added language track(s) added; viewers pick theirs in the CC menu.")
+    }
+
+    /**
+     * 3.31: one-tap posting through the owner's Buffer account: the video goes up to Buffer once, then one post per
+     * chosen channel (Instagram Reel, Facebook Page Reel, TikTok video; YouTube Short if the owner ticked it there),
+     * each with the caption made for that network. Returns one result line per channel.
+     */
+    fun postWithBuffer(p: Project): List<String> {
+        val chosen = settings.bufferChannels.filter { it.id in settings.bufferChosen }
+        if (settings.bufferKey.isBlank() || chosen.isEmpty()) return listOf("Buffer: set the key and tap Check first.")
+        val video = p.video(store.root)
+        if (!video.exists()) return listOf("Render the video first.")
+        val b = com.videostudio.app.upload.BufferPost(settings.bufferKey)
+        step("Uploading to Buffer", 0f)
+        val org = settings.bufferOrgId.ifBlank { runCatching { b.organizations().first().id }.getOrElse { return listOf("Buffer: ${it.message?.take(100)}") }.also { settings.bufferOrgId = it } }
+        val asset = runCatching { b.uploadVideo(video, org) { step("Uploading to Buffer", it) } }.getOrElse { return listOf("Buffer: ${it.message?.take(140)}") }
+        val credits = credits(p.dir(store.root))
+        val title = p.ytTitle.ifBlank { p.displayTitle() }
+        val out = ArrayList<String>()
+        for (c in chosen) {
+            val text = com.videostudio.app.upload.Captions.forPlatform(com.videostudio.app.upload.BufferPost.captionKey(c.service), p, settings, credits)
+            val err = b.post(c, asset, text, title, settings.aiLabel)
+            val name = com.videostudio.app.upload.BufferPost.label(c)
+            if (err == null) {
+                out += "$name: posted"
+                p.uploads.add(Upload(c.service, "buffer:" + (b.lastPostId ?: c.id), "public", System.currentTimeMillis()))
+            } else out += "$name: ${err.take(120)}"
+            log(out.last())
+        }
+        if (out.any { it.endsWith("posted") }) { p.status = Status.POSTED; store.save(p) }
+        return out
     }
 
     /** Direct YouTube upload with the user's own Google Cloud client (advanced). */

@@ -238,6 +238,16 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.31: one-tap Instagram, Facebook and TikTok with Buffer, never the same topic twice
+
+- **One tap to every network (owner: "like YouTube now").** The owner's Buffer account already has Instagram, the Facebook Page and TikTok connected, and Buffer is an approved app on each network, so no developer account is needed.
+  - One-time setup on the video screen: "Open Buffer → Settings → API", create a key (all permissions), paste it, tap Check. The connected channels appear, all ticked.
+  - "Upload to all automatically" uploads the video to Buffer once, then publishes right away: a Reel on Instagram (also shown in the feed), a Reel on the Facebook Page, a video on TikTok, each with its own caption and the AI label. YouTube keeps the direct upload (or a YouTube channel ticked in Buffer).
+  - It runs as a background job; results are shown per network. Upload-Post stays available as the alternative.
+  - The key lives only on the phone (never in the app or the repository).
+  - Checked live on the owner's account with the app's own code: upload of a 5 MB video in about 1 s, a draft on TikTok, the Facebook Page and Instagram, each deleted again.
+- **Never the same topic twice.** Every topic and finished title is remembered, even after a project is deleted. New video spots the same subject in other words ("How Nvidia became worth 4 trillion" = "Nvidia's 4 trillion valuation explained", but not "Apple's 4 trillion valuation"), shows what was already made and blocks "Write the script". Ticking "completely different angle" allows it, and the AI is then told the titles already made so it takes a new angle, hook and facts.
+
 ## 3.30: 15-20 pictures for real, multi-language, Reels tactics
 
 - **Pictures (owner: recent videos had only 0-2).** The free photo sites (Openverse, Wikimedia Commons) refuse busy connections with "too many requests", and each scene stopped after its first miss. Now:

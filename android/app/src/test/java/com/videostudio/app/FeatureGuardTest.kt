@@ -405,4 +405,17 @@ class FeatureGuardTest {
         assertTrue("translated titles and subtitle tracks on YouTube", pl.contains("addSubtitles(p, result.id, localized)") && File("src/main/java/com/videostudio/app/upload/YouTube.kt").readText().contains("put(\"localizations\""))
         assertTrue("delayed reveal and teaser", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().let { it.contains("DELAYED REVEAL") && it.contains("\"teaser\"") })
     }
+
+    @Test fun bufferOneTapAndNoRepeatTopics() {
+        // 3.31, owner: one-click uploads to Facebook, Instagram and TikTok like YouTube (through the owner's Buffer),
+        // and never make the same topic twice.
+        val bp = File("src/main/java/com/videostudio/app/upload/BufferPost.kt").readText()
+        assertTrue("Buffer upload + per-network Reels", bp.contains("fun uploadVideo(video: File, organizationId: String") && bp.contains("put(\"type\", \"reel\")") && bp.contains("\"tiktok\" ->"))
+        val ui = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue("Buffer setup and one button, Upload-Post kept", ui.contains("BufferSetup(app)") && ui.contains("BufferUpload(app, p, freshProject)") && ui.contains("AutoPostSetup(app)"))
+        assertTrue("Buffer job", File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("fun postWithBuffer(p: Project)"))
+        val nv = File("src/main/java/com/videostudio/app/ui/NewVideoScreen.kt").readText()
+        assertTrue("repeat topics blocked", nv.contains("TopicMemory.repeats(topic, history)") && nv.contains("(repeats.isEmpty() || newAngle)") && nv.contains("s.addUsedTopic(p.topic)"))
+        assertTrue("AI told what was already made", File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText().contains("ALREADY MADE on this subject"))
+    }
 }

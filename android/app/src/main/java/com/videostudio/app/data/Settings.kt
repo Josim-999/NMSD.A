@@ -173,6 +173,25 @@ class Settings(context: Context) {
         get() = str("pixabay_key", "")
         set(v) = put("pixabay_key", v.trim())
 
+    /** 3.31: the owner's own Buffer API key (publish.buffer.com -> Settings -> API). Kept only on this phone. */
+    var bufferKey: String
+        get() = str("buffer_key", "")
+        set(v) = put("buffer_key", v.trim())
+
+    var bufferOrgId: String
+        get() = str("buffer_org", "")
+        set(v) = put("buffer_org", v)
+
+    /** 3.31: the Buffer channels found by Check: "id|service|type|name" per line. */
+    var bufferChannels: List<com.videostudio.app.upload.BufferPost.Channel>
+        get() = str("buffer_channels", "").lines().mapNotNull { l -> l.split("|", limit = 4).takeIf { it.size == 4 }?.let { com.videostudio.app.upload.BufferPost.Channel(it[0], it[3], it[1], it[2]) } }
+        set(v) = put("buffer_channels", v.joinToString("\n") { "${it.id}|${it.service}|${it.type}|${it.name.replace("\n", " ")}" })
+
+    /** 3.31: the channel ids the one-tap upload posts to (all found channels by default). */
+    var bufferChosen: List<String>
+        get() = str("buffer_chosen", "").split(",").filter { it.isNotBlank() }
+        set(v) = put("buffer_chosen", v.joinToString(","))
+
     /** 3.30: YouTube title, description and subtitles in other languages (viewers pick theirs). On by default. */
     var multiLanguage: Boolean
         get() = p.getBoolean("multi_language", true)
@@ -335,6 +354,14 @@ class Settings(context: Context) {
         set(v) = put("gpu_render", v.toString())
 
     /** New videos go straight from the script to the finished video. */
+    /** 3.31: every topic and title ever made, newest first (kept when a project is deleted), so no topic is made twice. */
+    val usedTopics: List<String>
+        get() = str("used_topics").split('\n').map { it.trim() }.filter { it.isNotBlank() }
+    fun addUsedTopic(topic: String) {
+        val t = topic.replace('\n', ' ').trim(); if (t.isBlank()) return
+        put("used_topics", (listOf(t) + usedTopics.filter { !it.equals(t, ignoreCase = true) }).take(1000).joinToString("\n"))
+    }
+
     var autoMake: Boolean
         get() = str("auto_make", "true") == "true"
         set(v) = put("auto_make", v.toString())

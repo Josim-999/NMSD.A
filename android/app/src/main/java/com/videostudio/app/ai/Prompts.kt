@@ -114,7 +114,7 @@ E. FACTS ONLY (the most important rule): every fact, number, date, name and quot
 - Numbers and specific claims must come from the research above; list each one in "sources" with its URL.
 - Never invent statistics, studies, quotes, dates, prices or results. If you are not sure, say it without a number or leave it out.
 - Prefer one verified fact over three impressive guesses. No exaggeration of what a tool or study really did.
-Originality matters (platforms refuse to pay for template-like videos): include one line that gives a clear, reasoned take or insight in the creator's voice, not just facts.${if (take.isNotBlank()) " The creator's own take, to work in faithfully: \"$take\"." else ""}
+Originality matters (platforms refuse to pay for template-like videos): include one line that gives a clear, reasoned take or insight in the creator's voice, not just facts.${if (take.isNotBlank()) " The creator's own take, to work in faithfully: \"$take\"." else ""}${if (p.avoid.isNotEmpty()) "\nALREADY MADE on this subject (the owner never repeats a topic): " + p.avoid.joinToString("; ") { "\"$it\"" } + ". Take a clearly different angle, hook, title and main facts from those." else ""}
 YouTube rules (the channel must stay monetizable), follow every one:
 - Advertiser-friendly: no profanity, no graphic, shocking or hateful content, no dangerous instructions.
 - The title and first line must honestly match what the video delivers: no clickbait that over-promises.
