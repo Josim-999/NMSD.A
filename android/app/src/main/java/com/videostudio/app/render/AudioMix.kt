@@ -675,8 +675,9 @@ object AudioMix {
 
     /** An audience laughing: many voices, each a run of pitched "ha" bursts, swelling and fading over ~2.4 s. */
     private fun addLaughs(out: FloatArray, at: Double, rnd: Random) {
-        val s0 = (at * RATE).toInt(); val len = (2.4 * RATE).toInt()
-        repeat(16) {
+        // 3.35: a longer, bigger laugh (the reference reels end on several seconds of laughter).
+        val s0 = (at * RATE).toInt(); val len = (3.4 * RATE).toInt()
+        repeat(22) {
             val pitch = 140.0 + rnd.nextDouble() * 180
             val rate = 4.2 + rnd.nextDouble() * 2.2
             val delay = rnd.nextDouble() * 0.35
@@ -693,7 +694,7 @@ object AudioMix {
                 val breath = (rnd.nextDouble() * 2 - 1) * 0.5
                 lp += formant * (saw + breath - lp); bp += 0.5 * (lp - bp)
                 val ha = sin(PI * ((t * rate) % 1.0)).pow(2.0)
-                val swell = min(1.0, t / 0.25) * exp(-max(0.0, t - 0.9) / 0.7)
+                val swell = min(1.0, t / 0.25) * exp(-max(0.0, t - 1.6) / 0.8)
                 out[idx] += ((lp - bp) * ha * swell * pan * db(-21.0)).toFloat()
             }
         }

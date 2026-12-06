@@ -69,12 +69,13 @@ object EdgeTts {
     private fun unescapeXml(s: String) =
         s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
-    fun speak(text: String, voice: String, rate: String, out: File): VoiceResult {
+    /** [pitch] like "+0Hz" or "-12Hz" (3.34: skit characters: kids higher, older people lower). */
+    fun speak(text: String, voice: String, rate: String, out: File, pitch: String = "+0Hz"): VoiceResult {
         var last = "no answer"
         for (wait in longArrayOf(0, 3000, 10000, 25000)) {
             if (wait > 0) Thread.sleep(wait)
             try {
-                val r = once(text, voice, rate, out)
+                val r = once(text, voice, rate, out, pitch)
                 if (out.length() >= 1000 && r.words.isNotEmpty()) return r
                 last = "the voice service returned no audio"
             } catch (e: Exception) {
@@ -85,7 +86,7 @@ object EdgeTts {
         throw VoiceError("Microsoft voice failed: $last")
     }
 
-    private fun once(text: String, voice: String, rate: String, out: File): VoiceResult {
+    private fun once(text: String, voice: String, rate: String, out: File, pitch: String = "+0Hz"): VoiceResult {
         val token = EdgeToken.generate(System.currentTimeMillis() / 1000.0 + clockSkewSeconds)
         val request = Request.Builder()
             .url("$WSS?TrustedClientToken=${EdgeToken.TRUSTED_CLIENT_TOKEN}&ConnectionId=${uuid()}&Sec-MS-GEC=$token&Sec-MS-GEC-Version=2-$CHROMIUM_FULL")
@@ -112,7 +113,7 @@ object EdgeTts {
                         "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"false\",\"wordBoundaryEnabled\":\"true\"},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}\r\n"
                 )
                 val ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${voice.take(5).takeIf { Regex("[a-z]{2}-[A-Z]{2}").matches(it) } ?: "en-US"}'>" +
-                    "<voice name='${longVoiceName(voice)}'><prosody pitch='+0Hz' rate='$rate' volume='+0%'>" +
+                    "<voice name='${longVoiceName(voice)}'><prosody pitch='${pitch.takeIf { Regex("[+-]\\d{1,3}Hz").matches(it) } ?: "+0Hz"}' rate='$rate' volume='+0%'>" +
                     escapeXml(clean(text)) + "</prosody></voice></speak>"
                 webSocket.send(
                     "X-RequestId:${uuid()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${jsDate()}Z\r\nPath:ssml\r\n\r\n$ssml"

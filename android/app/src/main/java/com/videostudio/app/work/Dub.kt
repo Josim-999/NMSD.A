@@ -51,11 +51,15 @@ class Dub(private val log: (String) -> Unit, private val cancelled: () -> Boolea
                     val start = spans[i].first
                     val room = (spans.getOrNull(i + 1)?.first ?: duration) - start
                     val piece = File(out, "tmp_${code}_$i.mp3")
-                    var r = EdgeTts.speak(text, id, rate, piece)
+                    // 3.35: the same character profile (kids higher, older people lower) and line delivery as the original.
+                    val k = scene.speaker.coerceIn(0, voices.size - 1)
+                    val (cp, cr) = CastVoices.profile(p, k, id); val (dp, dr) = CastVoices.delivery(scene)
+                    val pitch = (cp + dp).let { if (it >= 0) "+${it}Hz" else "${it}Hz" }
+                    var r = EdgeTts.speak(text, id, rate, piece, pitch)
                     // A longer language gets a slightly faster read so it stays with the pictures (at most +35 %).
                     if (r.seconds > room * 1.08) {
                         val faster = "+" + ((r.seconds / room - 1) * 100).toInt().coerceIn(8, 35) + "%"
-                        r = runCatching { EdgeTts.speak(text, id, faster, piece) }.getOrDefault(r)
+                        r = runCatching { EdgeTts.speak(text, id, faster, piece, pitch) }.getOrDefault(r)
                     }
                     val (pcm, srcRate, ch) = renderer.decodeAudio(piece)
                     place(voice, mono24k(pcm, srcRate, ch), (start * RATE).toInt())

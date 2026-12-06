@@ -1,4 +1,4 @@
-# Video Studio: master prompt (state at version 3.34)
+# Video Studio: master prompt (state at version 3.35)
 
 The full app (every feature up to 3.30) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.34). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.35). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.34. If it was merged into main, continue from the newest commit that contains
-  "3.34" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.35. If it was merged into main, continue from the newest commit that contains
+  "3.35" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -108,10 +108,13 @@ MY STANDING RULES (never break them)
 29. Since 3.34: ai/ComedyBook.kt is the comedy rule book (CRAFT rules, 14 FORMATS picked per project, lame() check,
     12 native skit LANGS with their Edge voices, SFX list). Scene.sfx -> Toon2D.sounds -> AudioMix fx + silences
     (music beat before the punchline); Toon2D.sfxMarks/moodLight draw each sound. Never add AI rounds for comedy.
+30. Since 3.35 (owner was angry: "only one side speaking"): skits are conversations (FunSkit THE FORMAT, dialogue()
+    check, cast repaired to >= 2), CastVoices never falls back to one voice (per-line voice chain, else NoNaturalVoice),
+    profile()/delivery() set pitch and speed per character and line. Reference reels: Laugh & Repeat, 8-18 s.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.34 -> 3.35; Fun Video Studio's own versionName 1.3 -> 1.4).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.35 -> 3.36; Fun Video Studio's own versionName 1.4 -> 1.5).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.

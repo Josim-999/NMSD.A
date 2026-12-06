@@ -464,4 +464,15 @@ class FeatureGuardTest {
         assertTrue("sound pictures", toon.contains("private fun sfxMarks(") && toon.contains("private fun moodLight("))
         assertTrue("rtl captions", File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("val rtl ="))
     }
+
+    @Test fun skitsAreConversationsWithFittingVoices() {
+        // 3.35, owner: "only one side is speaking": 2-3 people talk in every video, voices match the characters.
+        val skit = File("src/main/java/com/videostudio/app/ai/FunSkit.kt").readText()
+        assertTrue("conversation format", skit.contains("It is a CONVERSATION") && skit.contains("Speakers ALTERNATE") && skit.contains("fun dialogue("))
+        assertTrue("at least two characters", skit.contains("if (cast.size < 2)"))
+        val voices = File("src/main/java/com/videostudio/app/voice/CastVoices.kt").readText()
+        assertTrue("fitting voices", voices.contains("fun profile(") && voices.contains("fun delivery(") && voices.contains("throw NoNaturalVoice"))
+        assertTrue("pitch", File("src/main/java/com/videostudio/app/voice/EdgeTts.kt").readText().contains("pitch: String = \"+0Hz\""))
+        assertTrue("never one voice", !File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("using one voice"))
+    }
 }

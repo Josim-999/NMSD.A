@@ -31,24 +31,29 @@ object FunSkit {
 
     /** Spoken words per second of a skit (characters talk a little faster than a narrator). */
     const val WORDS_PER_SECOND = 2.8
-    const val MIN_WORDS = 70   // about 25 s
-    const val MAX_WORDS = 110  // about 39 s
+    const val MIN_WORDS = 40   // about 15 s (3.35: as short and tight as the reference reels)
+    const val MAX_WORDS = 80   // about 28 s
 
     fun prompt(p: Project, feedback: String = ""): String = """
 You write viral animated comedy skits for Instagram Reels, Facebook Reels, TikTok and YouTube Shorts.
 Write ONE short, genuinely funny skit about: "${p.topic.trim()}".
 ${if (p.audience.isNotBlank()) "Audience: ${p.audience.trim()}.\n" else ""}${if (feedback.isNotBlank()) "Fix this in the new version: ${feedback.trim()}\n" else ""}
-THE FORMAT THAT WORKS (copy it exactly):
-- 2 or 3 characters in ONE everyday place (classroom, store, doctor, court, office, home, plane, street, restaurant...).
-  Every line is spoken by a character, in their own voice. No narrator.
-- Line 1 (first 2 seconds): a confrontation, a strange request or a question that makes people stop scrolling.
-- Lines 2-5: a quick setup. Use the rule of three or a misunderstanding that builds.
-- The TWIST: one short, unexpected line at about 60-75 % of the skit that flips the meaning of everything before it
-  (a hidden second meaning, a literal answer, a role reversal, a confession). Deadpan. Under 12 words. It ENDS on the
-  punch word.
-- One reaction line after the twist (shock, a comeback, or someone realising).
-- The LAST scene is "laugh": a character bursts out laughing ("Ha ha ha!" or a short laughing comeback).
-- ${MIN_WORDS}-${MAX_WORDS} spoken words in total (25-39 seconds), 9 to 14 lines, each line at most 14 words.
+THE FORMAT (copied from the owner's reference reels, Laugh & Repeat: 8-30 s, 150K-600K plays each):
+- It is a CONVERSATION. 2 or 3 characters in ONE everyday place (store, classroom, doctor, office, home, court,
+  restaurant, plane, street...) talk to EACH OTHER, fast, like real people, with zero filler. No narrator. No monologue.
+- Speakers ALTERNATE: never more than 2 lines in a row by the same character. EVERY character speaks at least 2 lines.
+  With 3 characters, all three speak.
+- Line 1 (first 2 seconds) is a confrontation, a complaint or a strange question between them that stops the scroll,
+  e.g. a cashier: "Excuse me sir, you cannot smoke in here." / a teacher: "Why are you sad? The school burned down!"
+- 2-4 quick exchanges: the other character argues back with what sounds like perfect logic.
+- The PUNCHLINE (the TWIST) is a sharp comeback or a dark-but-harmless honest answer that wins the argument and flips the meaning,
+  e.g. "But I bought these cigarettes here!" -> "We also sell toilet paper, sir. Doesn't mean you use it here."
+  e.g. "Why are you sad? School is gone!" -> "...Because you survived, teacher." It is the line people quote.
+  Deadpan, under 12 words, punch word LAST. Give it "sfx": "gasp" (the audience gasps) unless another sound fits better.
+- Then at most one reaction line, and the LAST scene is "laugh": someone bursts out laughing ("Ha ha ha!").
+- ${MIN_WORDS}-${MAX_WORDS} spoken words in total (15-28 seconds), 6 to 10 lines, each line at most 14 words.
+- Voices are matched to the characters: pick names, gender and age (kid, adult, old) that fit the roles
+  (a student is a kid, a grandpa is old, a teacher or a boss is an adult).
 - Clean, family-friendly and advertiser-friendly: no swearing, no sexual jokes, no insults about race, religion,
   gender, disability or nationality, no real people's names.
 - Original: a fresh joke that fits the topic, not a famous joke copied word for word.
@@ -128,7 +133,7 @@ THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India
      * known poses, a laugh ending, one time card at most, a query on every line. Throws only when it is not a skit.
      */
     fun apply(p: Project, o: JSONObject) {
-        val cast = objects(o.optJSONArray("cast")).mapIndexedNotNull { i, c ->
+        val castIn = objects(o.optJSONArray("cast")).mapIndexedNotNull { i, c ->
             val name = c.optString("name").trim().take(16).ifBlank { return@mapIndexedNotNull null }
             val gender = c.optString("gender").lowercase().let { if (it.startsWith("f")) "female" else "male" }
             val age = c.optString("age").lowercase().let { if (it in setOf("kid", "old")) it else "adult" }
@@ -136,6 +141,15 @@ THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India
             "$name|$gender|$age|$shirt"
         }.take(3).ifEmpty { listOf("Sam|male|adult|${SHIRTS[0]}", "Mia|female|adult|${SHIRTS[1]}") }
         val scenes = objects(o.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }.toMutableList()
+        // 3.35 (owner: "only one side is speaking"): a skit always has at least two characters who really talk.
+        var cast = castIn
+        if (cast.size < 2) {
+            val first = cast.first().split('|')
+            val female = first.getOrNull(1) != "female"
+            cast = cast + listOf(if (female) "Mia|female|adult|${SHIRTS[1]}" else "Sam|male|adult|${SHIRTS[0]}")
+        }
+        if (scenes.size >= 2 && scenes.map { it.speaker.coerceAtLeast(0) }.distinct().size < 2)
+            scenes.forEachIndexed { i, sc -> if (sc.type != "laugh") sc.speaker = i % 2 }
         if (scenes.size < 4) throw IllegalStateException("The skit came back with only ${scenes.size} lines. Try again.")
         val setting = scenes.map { it.setting }.firstOrNull { it in SETTINGS } ?: "home"
         var cutSeen = false
@@ -187,9 +201,21 @@ THE STYLE (the owner's reference page SHOTS pro: desi relatable comedy for India
         val w = words(p.scenes)
         if (w < MIN_WORDS - 15) out += "The skit is too short ($w words); make it $MIN_WORDS-$MAX_WORDS words."
         if (w > MAX_WORDS + 25) out += "The skit is too long ($w words); cut it to $MIN_WORDS-$MAX_WORDS words."
-        if (p.scenes.count { it.type == "skit" } < 6) out += "Use at least 8 lines so the setup builds before the twist."
+        if (p.scenes.count { it.type == "skit" } < 5) out += "Use at least 6 lines of quick back-and-forth before the laugh."
+        out += dialogue(p)
         if (p.scenes.any { it.say.split(Regex("\\s+")).size > 18 }) out += "Keep every line at most 14 words."
         out += ComedyBook.lame(p.scenes.map { it.say })
+        return out
+    }
+
+    /** 3.35: the skit must be a real conversation: every character talks, speakers alternate. */
+    fun dialogue(p: Project): List<String> {
+        val out = ArrayList<String>()
+        val lines = p.scenes.filter { it.type != "laugh" }
+        val counts = p.cast.indices.map { k -> lines.count { it.speaker == k } }
+        if (counts.any { it < 2 }) out += "Every character must speak at least 2 lines; make it a real back-and-forth conversation."
+        var run = 1
+        for (i in 1 until lines.size) { run = if (lines[i].speaker == lines[i - 1].speaker) run + 1 else 1; if (run > 2) { out += "Speakers must alternate: never more than 2 lines in a row by one character."; break } }
         return out
     }
 

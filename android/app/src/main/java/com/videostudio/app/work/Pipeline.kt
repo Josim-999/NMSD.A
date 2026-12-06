@@ -708,10 +708,12 @@ class Pipeline(
         val script = Speech.forVoice(p.scenes.joinToString(" ") { it.say.trim() })
         step("Recording the voice", null)
         // 3.31: a funny skit gives every character their own natural voice (one Microsoft neural voice each).
-        val castVoice: VoiceResult? = if (p.isFun) runCatching {
+        // 3.35 (owner: "only one side is speaking"): a skit is never read by one voice. CastVoices retries every line
+        // with other voices of the same kind; if none answers it throws NoNaturalVoice and the video is re-made later.
+        val castVoice: VoiceResult? = if (p.isFun) {
             log("Voices: one natural voice per character (${p.cast.joinToString { it.substringBefore('|') }})…")
             com.videostudio.app.voice.CastVoices.record(p, dir, settings.voiceRate, File(dir, "voice.mp3"), log = log, cancelled = cancelled)
-        }.onFailure { if (cancelled()) throw it; log("Character voices are not available right now (${it.message?.take(80)}); using one voice.") }.getOrNull() else null
+        } else null
         val expressive: VoiceResult? = castVoice ?: if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
             log("Voice: expressive Gemini voice (${settings.expressiveVoiceName})…")
             GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
@@ -749,7 +751,8 @@ class Pipeline(
         if (cancelled()) return
 
         // Just under 50 s? Hold the ending (comment question on screen, music playing) for up to 4.5 s.
-        val duration = if (p.isFun) voice.seconds + 0.6 else if (voice.seconds < Prompts.MIN_SEC) minOf(Prompts.MIN_SEC + 0.5, voice.seconds + 4.5) else voice.seconds
+        // 3.35: skits hold the laughing payoff ~3 s after the last line, like the reference reels' laughing reaction.
+        val duration = if (p.isFun) voice.seconds + 2.8 else if (voice.seconds < Prompts.MIN_SEC) minOf(Prompts.MIN_SEC + 0.5, voice.seconds + 4.5) else voice.seconds
         if (duration > voice.seconds + 0.1) log(String.format("Holding the ending %.1f s so the video reaches %.0f s.", duration - voice.seconds, duration))
         val timeline = Timeline(p.scenes, voice.words, duration)
         // 3.30: scene times for the subtitle tracks in other languages (made at upload time).

@@ -238,6 +238,21 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.35 (Fun Video Studio 1.4): real conversations, voices that fit the characters
+
+- **Every skit is a conversation, like the reference reels.** I re-checked the reels' breakdowns: they run 8-18 s,
+  open with a confrontation, have 2-4 quick exchanges and one sharp comeback, then a gasp and long laughter.
+  - 2-3 characters talk to each other, and speakers take turns (never 3 lines in a row by one person).
+  - Every character speaks at least twice, and a skit lasts 15-28 s.
+  - A skit that comes back with only one character gets a second one, and they take turns.
+- **Never one voice for the whole skit.** A line whose voice fails is retried with other natural voices of the same
+  kind. If none answers, the video is re-made later by itself; it is never read by a single narrator.
+- **Voices fit the characters.**
+  - Kids speak higher and faster, older people lower and slower.
+  - Two characters of the same kind never sound alike.
+  - Every line is acted: shock is faster and higher, anger faster, sadness slower and lower.
+- **Longer laughing payoff:** the picture holds about 3 s after the last line while a bigger, longer audience laugh plays.
+
 ## 3.34 (Fun Video Studio 1.3): the comedy rule book, 12 skit languages, the comedy sound kit
 
 - **Comedy rules from research:** every skit is written to the rules professional comedy writers and humour
