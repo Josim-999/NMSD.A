@@ -28,8 +28,9 @@ import kotlin.concurrent.thread
  */
 class BackgroundJob : android.app.job.JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        val id = params.extras.getString(EXTRA_PROJECT) ?: return false
         val kind = params.extras.getString(EXTRA_KIND) ?: return false
+        if (kind == KIND_WATCH) return watch(params)
+        val id = params.extras.getString(EXTRA_PROJECT) ?: return false
         val tries = params.extras.getInt(EXTRA_TRIES, 0)
         val app = application as App
         thread(name = "background-$kind") {
@@ -82,6 +83,27 @@ class BackgroundJob : android.app.job.JobService() {
         return true
     }
 
+    /**
+     * 3.32 watchdog: runs every few minutes while any job is unfinished, even when the app is closed (and after a
+     * phone restart). Waking the app already resumes cut-off jobs (App.onCreate); this keeps the app awake while they
+     * run and books the next check, so a job Android kills again is picked up again within minutes.
+     */
+    private fun watch(params: JobParameters): Boolean {
+        val app = application as App
+        app.jobs.resumePending()
+        val cloud = app.settings.cloudJobs.isNotEmpty()
+        if (app.jobs.pending.all().isEmpty() && !app.jobs.anyRunning && !cloud) return false
+        scheduleWatch(this, WATCH_EVERY_MS) // the next check is booked first, in case this process dies
+        thread(name = "watchdog") {
+            // 3.32: videos finished on the free cloud phone come home by themselves, even with the app closed.
+            if (cloud) runCatching { com.videostudio.app.cloud.CloudMake.collect(this) }
+            val until = System.currentTimeMillis() + 9 * 60_000L // regular jobs get about 10 minutes
+            while (app.jobs.anyRunning && System.currentTimeMillis() < until) Thread.sleep(5_000)
+            jobFinished(params, false)
+        }
+        return true
+    }
+
     override fun onStopJob(params: JobParameters): Boolean = true
 
     companion object {
@@ -91,6 +113,9 @@ class BackgroundJob : android.app.job.JobService() {
         const val KIND_SCRIPT = "script"
         const val KIND_UPLOAD = "upload"
         const val KIND_VIDEO = "video"
+        const val KIND_WATCH = "watch"
+        const val WATCH_EVERY_MS = 3 * 60_000L
+        private const val WATCH_ID = 0x3fff_fff1
         private const val CHANNEL = "background"
 
         private fun jobId(id: String, kind: String) = (kind + id).hashCode() and 0x3fffffff
@@ -104,6 +129,17 @@ class BackgroundJob : android.app.job.JobService() {
                 .setMinimumLatency(delayMs.coerceAtLeast(0))
                 .setPersisted(true)
                 .setExtras(extras)
+                .build()
+            context.getSystemService(JobScheduler::class.java).schedule(info)
+        }
+
+        /** 3.32: books the watchdog (see [watch]); runs once there is a connection, survives a phone restart. */
+        fun scheduleWatch(context: Context, delayMs: Long = 60_000L) {
+            val info = JobInfo.Builder(WATCH_ID, ComponentName(context, BackgroundJob::class.java))
+                .setMinimumLatency(delayMs)
+                .setOverrideDeadline(delayMs + 2 * 60_000L)
+                .setPersisted(true)
+                .setExtras(PersistableBundle().apply { putString(EXTRA_KIND, KIND_WATCH) })
                 .build()
             context.getSystemService(JobScheduler::class.java).schedule(info)
         }

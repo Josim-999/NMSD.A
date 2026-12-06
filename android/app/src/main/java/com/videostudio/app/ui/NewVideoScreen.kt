@@ -224,11 +224,8 @@ fun NewVideoScreen(app: App, onBack: () -> Unit, onCreated: (String) -> Unit, on
                     s.voice = voice
                     s.palette = palette
                     // One tap: script, then straight on to the finished video (Settings → "Make the video right after the script").
-                    val auto = s.autoMake
-                    app.jobs.start(p.id, "script") {
-                        it.writeScript(p)
-                        if (auto) app.store.get(p.id)?.takeIf { q -> q.scenes.isNotEmpty() }?.let { q -> it.render(q) }
-                    }
+                    // 3.32: resumable: if Android stops the app, the script (and the video) still finish by themselves.
+                    app.jobs.run(p.id, "script", if (s.autoMake) com.videostudio.app.work.Jobs.AUTO else "")
                     onCreated(p.id)
                 },
                 enabled = topic.isNotBlank() && s.geminiKey.isNotBlank() && (repeats.isEmpty() || newAngle),

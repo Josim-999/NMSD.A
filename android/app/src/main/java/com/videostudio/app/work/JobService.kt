@@ -49,16 +49,20 @@ class JobService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(
-            this, ID, notification("Working…", null),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        )
+        // 3.32: Android 15 counts 6 hours a day per type; video work uses its own "media processing" budget there.
+        // If Android refuses (started from the background), the job still runs and the watchdog keeps it going.
+        val started = runCatching {
+            ServiceCompat.startForeground(this, ID, notification("Working…", null), fgsType())
+        }.isSuccess
+        if (!started) { stopSelf(); return START_NOT_STICKY }
+        // Woken again by Android after it killed the app: carry on with the jobs it cut off.
+        if (intent == null) runCatching { (application as App).jobs.resumePending() }
         if (wakeLock == null) {
             wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "videostudio:jobs")
                 .apply { acquire(2 * 60 * 60 * 1000L) }
         }
-        if (watcher != null) return START_NOT_STICKY
+        if (watcher != null) return START_STICKY
         val jobs = (application as App).jobs
         watcher = scope.launch {
             jobs.state.collectLatest { map ->
@@ -73,7 +77,21 @@ class JobService : Service() {
                 }
             }
         }
-        return START_NOT_STICKY
+        // 3.32: sticky, so Android starts the service (and the cut-off jobs) again after it kills the app.
+        return START_STICKY
+    }
+
+    private fun fgsType(): Int = when {
+        Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+        Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        else -> 0
+    }
+
+    /** 3.32: Android 15's daily limit reached: let go politely; the job keeps going and the watchdog covers it. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { BackgroundJob.scheduleWatch(this, 30_000L) }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

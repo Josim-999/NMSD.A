@@ -988,6 +988,7 @@ class Pipeline(
         val title = p.ytTitle.ifBlank { p.displayTitle() }
         val out = ArrayList<String>()
         for (c in chosen) {
+            if (p.uploads.any { it.platform == c.service && it.url.startsWith("buffer:") }) { out += "${com.videostudio.app.upload.BufferPost.label(c)}: already posted"; continue }
             val text = com.videostudio.app.upload.Captions.forPlatform(com.videostudio.app.upload.BufferPost.captionKey(c.service), p, settings, credits)
             val err = b.post(c, asset, text, title, settings.aiLabel)
             val name = com.videostudio.app.upload.BufferPost.label(c)
@@ -999,6 +1000,39 @@ class Pipeline(
         }
         if (out.any { it.endsWith("posted") }) { p.status = Status.POSTED; store.save(p) }
         return out
+    }
+
+    /**
+     * 3.32: the whole "Upload automatically" job in one place, so it can be resumed by itself after Android stops the app.
+     * YouTube direct (when signed in, unless Buffer has a YouTube channel ticked), then Buffer (or Upload-Post).
+     * Networks this video was already posted to are skipped, so a resumed job never posts twice.
+     */
+    fun autoPostAll(p: Project): String {
+        val yt = com.videostudio.app.upload.YouTube(settings)
+        val ytDirect = yt.configProblem() == null && yt.signedIn
+        val chosen = settings.bufferChannels.filter { it.id in settings.bufferChosen }
+        val useBuffer = settings.bufferKey.isNotBlank() && chosen.isNotEmpty()
+        val results = ArrayList<String>()
+        val wantsYouTube = if (useBuffer) chosen.none { it.service == "youtube" } else "youtube" in settings.autoPostPlatforms
+        if (wantsYouTube && ytDirect) {
+            results += if (p.uploads.any { it.platform == "youtube" }) "YouTube: already posted"
+            else runCatching { uploadYouTube(store.get(p.id) ?: p, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
+        }
+        val fresh = store.get(p.id) ?: p
+        if (useBuffer) results += postWithBuffer(fresh)
+        else if (settings.autoPostKey.isNotBlank()) {
+            val rest = settings.autoPostPlatforms.filter { it != "youtube" || !ytDirect }
+            if (rest.isNotEmpty()) results += if (fresh.uploads.any { it.platform == "uploadpost" }) "Upload-Post: already sent" else runCatching {
+                val caps = com.videostudio.app.upload.Captions.all(listOf("tiktok", "instagram", "facebook", "youtube"), fresh, settings, credits(fresh.dir(store.root)))
+                com.videostudio.app.upload.AutoPost(settings.autoPostKey).upload(fresh.video(store.root), settings.autoPostProfile, rest, fresh.ytTitle.ifBlank { fresh.displayTitle() }, caps, settings.autoPostPageId)
+                    .also { fresh.uploads.add(Upload("uploadpost", rest.joinToString(","), "public", System.currentTimeMillis())); fresh.status = Status.POSTED; store.save(fresh) }
+            }.getOrElse { "Upload-Post: ${it.message?.take(160)}" }
+        }
+        if (results.isEmpty()) results += "Nothing to upload to: set up Buffer (or Upload-Post) first."
+        val line = results.joinToString(" · ")
+        settings.setLastAutoPost(p.id, line)
+        log(line)
+        return line
     }
 
     /** Direct YouTube upload with the user's own Google Cloud client (advanced). */

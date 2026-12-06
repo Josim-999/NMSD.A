@@ -38,6 +38,8 @@ class LiveScriptSpeedTest {
             val gate = com.videostudio.app.ai.ContentGate.check(p, p.writer, "built-in writer")
             line("TOTAL ${(System.currentTimeMillis() - t0) / 1000} s, scenes=${p.scenes.size}, gate-at-render=${gate.size} ${gate.take(2)}")
             line("JUDGE poll=${com.videostudio.app.ai.JudgeMode.hasPoll(p)} verdict=${com.videostudio.app.ai.JudgeMode.hasVerdict(p)} words=${p.scenes.sumOf { it.say.split(" ").size }}")
+            // 3.32: LIVE_DUMP_DIR saves the finished project as a cloud job (no keys inside) for the cloud proof run.
+            System.getenv("LIVE_DUMP_DIR")?.let { d -> File(d, "job$i.json").writeText(org.json.JSONObject().put("project", p.toJson()).toString()) }
             p.scenes.forEach { sb.appendLine("   [${it.type}] ${it.say} | ${it.text} ${if (it.items.isEmpty()) "" else it.items}") }
             out[i] = sb.toString()
         }.apply { start() } }.forEach { it.join() }

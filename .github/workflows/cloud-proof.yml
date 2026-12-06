@@ -1,0 +1,61 @@
+# 3.32 proof: the Video Studio cloud script makes a real video on a free GitHub virtual Android phone.
+# Runs only when the cloud files change on this branch. No keys: settings are empty (free Microsoft voice, free pictures).
+name: Cloud proof
+on:
+  push:
+    branches: [ccr-48b99180-tgx8af]
+    paths: [".github/workflows/cloud-proof.yml", "android/cloud/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build the app
+        run: cd android && ./gradlew -q :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../app.apk
+      - name: Hardware acceleration for the virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Job like the phone sends it
+        run: |
+          mkdir -p jobs
+          cp android/cloud/proof-job.json jobs/proof.json
+          cp android/cloud/make.sh .github/make.sh
+          echo '{}' > settings.json
+      - name: Make the video on a virtual Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/make.sh proof
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out; ls -la out
+          if [ -f out/video.mp4 ]; then
+            D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/video.mp4 || echo "?")
+            S=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,codec_name -of csv=p=0 out/video.mp4 || echo "?")
+            echo "::notice title=Cloud video made::$(stat -c%s out/video.mp4) bytes, $D s, $S"
+          else
+            echo "::error title=No video::$(cat out/error.txt 2>/dev/null | head -c 900)"
+          fi
+          [ -f out/progress.txt ] && echo "::notice title=Last steps::$(tail -n 4 out/progress.txt | tr '\n' ' ' | head -c 900)"
+          gh release create "cloud-proof-${{ github.run_id }}" out/* --prerelease --title "Cloud proof ${{ github.run_id }}" --notes "Test video from the free cloud phone (to be deleted)." --target "${{ github.sha }}" || true
+          [ -f out/video.mp4 ]

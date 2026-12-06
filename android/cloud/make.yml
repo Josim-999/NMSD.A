@@ -1,0 +1,54 @@
+name: Make video
+run-name: make ${{ inputs.job }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job id (jobs/<id>.json)
+        required: true
+      apk:
+        description: Release tag that holds the app
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: make-${{ inputs.job }}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: Hardware acceleration for the virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.apk }}" -p app.apk -O app.apk
+      - name: Settings (encrypted secret, never printed)
+        env:
+          VS_SETTINGS: ${{ secrets.VS_SETTINGS }}
+        run: printf '%s' "$VS_SETTINGS" > settings.json
+      - name: Make the video on a virtual Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/make.sh "${{ inputs.job }}"
+      - name: Send the video back to the phone
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f settings.json
+          mkdir -p out
+          [ -f out/video.mp4 ] || [ -f out/error.txt ] || echo "The virtual phone stopped before the video was made." > out/error.txt
+          gh release create "job-${{ inputs.job }}" out/* --title "job ${{ inputs.job }}" --notes "Made by Video Studio cloud" --target "${{ github.ref_name }}"

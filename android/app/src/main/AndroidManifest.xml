@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -83,13 +84,19 @@
         <service
             android:name=".work.JobService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|mediaProcessing" />
 
         <!-- Keeps the app awake during Google sign-in, so the page does not hang after Continue. -->
         <service
             android:name=".work.KeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 3.32: only runs on the free cloud virtual phone; DUMP means only adb/the system can start it. -->
+        <activity
+            android:name=".cloud.CloudRunActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

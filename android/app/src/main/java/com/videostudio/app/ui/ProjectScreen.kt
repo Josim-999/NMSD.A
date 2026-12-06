@@ -197,7 +197,7 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
             Hint(if (busy) "The script is being written…" else "Tap below to research and write the script.")
             if (!busy) {
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = { app.jobs.start(p.id, "script") { it.writeScript(p) } }) { Text("Write the script") }
+                Button(onClick = { app.jobs.run(p.id, "script") }) { Text("Write the script") }
             }
         }
         return
@@ -231,7 +231,7 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
     Button(
         onClick = {
             if (dirty) save(app, p, scenes)
-            app.jobs.start(p.id, "render") { it.render(app.store.get(p.id) ?: p) }
+            app.jobs.run(p.id, "render")
             toVideo()
         },
         enabled = !busy,
@@ -283,7 +283,7 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
             onClick = {
                 if (dirty) save(app, p, scenes)
                 val f = feedback
-                app.jobs.start(p.id, "script") { it.writeScript(app.store.get(p.id) ?: p, f) }
+                app.jobs.run(p.id, "script", com.videostudio.app.work.Jobs.FEEDBACK + f)
                 feedback = ""
             },
             enabled = !busy && feedback.isNotBlank(),
@@ -444,7 +444,7 @@ private fun ColumnScope.VideoTab(app: App, p: Project, job: JobState?) {
     // ---- Direct YouTube upload: only for people who set up their own Google Cloud client ----
     YouTubeDirect(app, busy) { visibility ->
         saveText()
-        app.jobs.start(p.id, "upload") { it.uploadYouTube(app.store.get(p.id) ?: p, visibility) }
+        app.jobs.run(p.id, "upload", visibility)
     }
 
     if (p.uploads.isNotEmpty()) {
@@ -515,23 +515,7 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
             if (last.value.isNotBlank()) Hint(last.value)
             Button(enabled = plats.isNotEmpty() && !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
                 val fresh = freshProject()
-                app.jobs.start(fresh.id, "autopost") { pipeline ->
-                    val results = ArrayList<String>()
-                    var rest = plats
-                    if ("youtube" in plats && ytDirect) {
-                        results += runCatching { pipeline.uploadYouTube(app.store.get(fresh.id) ?: fresh, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
-                        rest = plats - "youtube"
-                    }
-                    if (rest.isNotEmpty()) {
-                        val video = fresh.video(app.store.root)
-                        val credits = Pipeline.credits(fresh.dir(app.store.root))
-                        val caps = com.videostudio.app.upload.Captions.all(listOf("tiktok", "instagram", "facebook", "youtube"), fresh, s, credits)
-                        results += runCatching {
-                            com.videostudio.app.upload.AutoPost(s.autoPostKey).upload(video, s.autoPostProfile, rest, fresh.ytTitle.ifBlank { fresh.displayTitle() }, caps, s.autoPostPageId)
-                        }.getOrElse { "Upload-Post: ${it.message?.take(160)}" }
-                    }
-                    s.setLastAutoPost(fresh.id, results.joinToString(" · "))
-                }
+                app.jobs.run(fresh.id, "autopost") // 3.32: resumable; already-posted networks are skipped
                 toast(ctx, "Uploading to ${plats.joinToString { com.videostudio.app.upload.AutoPost.name(it) }}…")
             }) { Text("Upload to all ${plats.size} automatically", fontWeight = FontWeight.Bold) }
             var more by remember { mutableStateOf(false) }
@@ -807,7 +791,7 @@ private fun ScheduleSection(app: App, p: Project, busy: Boolean, saveText: () ->
                     val online = ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null
                     if (online) {
                         mark("")
-                        app.jobs.start(p.id, "upload") { it.uploadScheduled(app.store.get(p.id) ?: p) }
+                        app.jobs.run(p.id, "upload", com.videostudio.app.work.Jobs.SCHEDULED)
                     } else {
                         mark("queued")
                         com.videostudio.app.work.BackgroundJob.scheduleUpload(ctx, p.id)
@@ -884,12 +868,7 @@ private fun BufferUpload(app: App, p: Project, freshProject: () -> Project) {
     if (last.value.isNotBlank()) Hint(last.value)
     Button(enabled = !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
         val fresh = freshProject()
-        app.jobs.start(fresh.id, "autopost") { pipeline ->
-            val results = ArrayList<String>()
-            if (ytDirect && !ytViaBuffer) results += runCatching { pipeline.uploadYouTube(app.store.get(fresh.id) ?: fresh, "public"); "YouTube: posted" }.getOrElse { "YouTube: ${it.message?.take(80)}" }
-            results += pipeline.postWithBuffer(app.store.get(fresh.id) ?: fresh)
-            s.setLastAutoPost(fresh.id, results.joinToString(" · "))
-        }
+        app.jobs.run(fresh.id, "autopost") // 3.32: resumable; already-posted networks are skipped
         toast(ctx, "Uploading to ${chosen.size + (if (ytDirect && !ytViaBuffer) 1 else 0)} networks…")
     }) { Text("Upload to all automatically", fontWeight = FontWeight.Bold) }
 }

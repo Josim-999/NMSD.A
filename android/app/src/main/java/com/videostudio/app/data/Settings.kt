@@ -362,6 +362,26 @@ class Settings(context: Context) {
         put("used_topics", (listOf(t) + usedTopics.filter { !it.equals(t, ignoreCase = true) }).take(1000).joinToString("\n"))
     }
 
+    /** 3.32: free cloud copy of every video (GitHub Actions in the owner's own repository). Token stays on the phone. */
+    var cloudToken: String get() = str("cloud_token"); set(v) = put("cloud_token", v.trim())
+    var cloudRepo: String get() = str("cloud_repo"); set(v) = put("cloud_repo", v)
+    var cloudBranch: String get() = str("cloud_branch", "main"); set(v) = put("cloud_branch", v)
+    var cloudLast: String get() = str("cloud_last"); set(v) = put("cloud_last", v)
+    var cloudOn: Boolean
+        get() = p.getBoolean("cloud_on", false)
+        set(v) = p.edit().putBoolean("cloud_on", v).apply()
+
+    data class CloudJob(val projectId: String, val jobId: String, val sentAt: Long)
+    val cloudJobs: List<CloudJob>
+        get() = str("cloud_jobs").split('\n').mapNotNull { l -> l.split('|').takeIf { it.size == 3 }?.let { CloudJob(it[0], it[1], it[2].toLongOrNull() ?: 0L) } }
+    @Synchronized fun addCloudJob(j: CloudJob) = put("cloud_jobs", (cloudJobs.filter { it.projectId != j.projectId } + j).joinToString("\n") { "${it.projectId}|${it.jobId}|${it.sentAt}" })
+    @Synchronized fun removeCloudJob(jobId: String) = put("cloud_jobs", cloudJobs.filter { it.jobId != jobId }.joinToString("\n") { "${it.projectId}|${it.jobId}|${it.sentAt}" })
+
+    /** 3.32: the one-time "let Video Studio work in the background" question was shown. */
+    var askedBattery: Boolean
+        get() = p.getBoolean("asked_battery", false)
+        set(v) = p.edit().putBoolean("asked_battery", v).apply()
+
     var autoMake: Boolean
         get() = str("auto_make", "true") == "true"
         set(v) = put("auto_make", v.toString())

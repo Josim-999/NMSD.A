@@ -88,6 +88,52 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 3.32 (owner): every video finishes by itself, even if the app is minimised, closed or killed.
+            Section("Finish videos in the background (always on)") {
+                Hint("Every video you start is saved the moment it starts. If Android stops the app (minimised, swiped away, battery saver), the job starts again by itself within minutes, and whenever you open the app.")
+                var exempt by remember { mutableStateOf(com.videostudio.app.work.BatteryHelp.exempt(ctx)) }
+                if (!exempt) {
+                    Hint("One more step makes it fully reliable: allow Video Studio to run in the background (Android asks once).")
+                    OutlinedButton(onClick = {
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName))) }
+                            .onFailure { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+                        exempt = true
+                    }) { Text("Allow background work") }
+                } else Hint("Background work: allowed.")
+            }
+
+            Section("Cloud: a free virtual phone also makes every video") {
+                Hint("Even if this phone kills the app, the same video is made on a free virtual Android phone in your own GitHub (GitHub Actions: free and unlimited for public repositories) and comes back to this app by itself. Your AI keys go only as an encrypted GitHub secret; YouTube, Buffer and other sign-ins never leave this phone.")
+                var token by remember { mutableStateOf(s.cloudToken) }
+                var on by remember { mutableStateOf(s.cloudOn) }
+                var status by remember { mutableStateOf(if (s.cloudRepo.isNotBlank()) "Ready: github.com/${s.cloudRepo}" else "") }
+                if (s.cloudRepo.isBlank()) Hint("One-time setup, about 1 minute:\n1. Open GitHub's token page (sign in or make a free account), tap Generate token at the bottom, copy it.\n2. Paste it below and tap Set up.")
+                TextButton(onClick = { open(com.videostudio.app.cloud.CloudMake.TOKEN_PAGE) }) { Text("1. Get my GitHub token") }
+                OutlinedTextField(value = token, onValueChange = { token = it.trim() }, label = { Text("2. GitHub token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(enabled = token.isNotBlank(), onClick = {
+                    status = "Setting up your free cloud…"
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.cloud.CloudMake.setup(s, token) } }
+                        r.onSuccess { on = true; status = "Ready: github.com/$it. Every video is now also made in the cloud." }
+                            .onFailure { status = it.message ?: "Could not set up the cloud." }
+                    }
+                }) { Text(if (s.cloudRepo.isBlank()) "3. Set up" else "Set up again") }
+                if (status.isNotBlank()) Hint(status)
+                if (s.cloudRepo.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = on, onCheckedChange = { on = it; s.cloudOn = it })
+                        Spacer(Modifier.width(8.dp)); Text("Also make every video in the cloud")
+                    }
+                    if (s.cloudLast.isNotBlank()) Hint(s.cloudLast)
+                    if (s.cloudJobs.isNotEmpty()) TextButton(onClick = {
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.cloud.CloudMake.collect(ctx) }.getOrDefault(0) }
+                            status = if (n > 0) "$n video(s) came back from the cloud." else "Still being made in the cloud (${s.cloudJobs.size})."
+                        }
+                    }) { Text("Check the cloud now") }
+                }
+            }
+
             Section("Posting") {
                 Hint(
                     "Post to all uses the apps on this phone (TikTok, Instagram, YouTube, Facebook, X, Threads, LinkedIn, WhatsApp). " +
