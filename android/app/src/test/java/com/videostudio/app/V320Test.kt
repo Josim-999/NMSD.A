@@ -83,6 +83,8 @@ class V320Test {
         }
         val s3 = Scene3D(); val bmp = Bitmap.createBitmap(1080, 960, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
         for (k in 11 until Scene3D.SHOTS.size) {
+            // Warm-up frame first (3.35): only steady drawing speed is timed, so a busy test machine cannot fail it.
+            s3.shot(c, k, 1.4, 540f, 480f, 175f, 0xFF00E5FF.toInt(), 0xFFFFB300.toInt(), listOf(3.0, 5.0))
             val st = System.nanoTime()
             repeat(10) { c.drawColor(0xFF000000.toInt()); s3.shot(c, k, 1.5 + it / 30.0, 540f, 480f, 175f, 0xFF00E5FF.toInt(), 0xFFFFB300.toInt(), listOf(3.0, 5.0)) }
             val ms = (System.nanoTime() - st) / 1e6 / 10
