@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.34)
+# Video Studio: master prompt (state at version 3.35)
 
-The full app (every feature up to 3.34) lives in this repository:
+The full app (every feature up to 3.35) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.34). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.35). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.34. If it was merged into main, continue from the newest commit that contains
-  "3.34" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.35. If it was merged into main, continue from the newest commit that contains
+  "3.35" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -107,17 +107,23 @@ MY STANDING RULES (never break them)
     shot on the studio sky with solid materials (the dark sci-fi looks are kept in code but mapped to studio cousins),
     characters are real-looking people (studioBody), and Story3D adds acted-out props (price tag, register, stamp,
     ranked list, calendar, choices, crowd %, shop) from the line's own words and numbers. The top half keeps pictures.
+30. Since 3.35 every video is also made on the zero-setup free cloud: FreeCloud sends the encrypted job (ntfy.sh topic
+    FreeCloud.QUEUE) the moment it starts; .github/workflows/cloud-worker.yml (always one run, each queues the next via
+    workflow_dispatch on this branch) runs android/cloud/worker/worker.py on a virtual phone; the key opener
+    (Vercel project "videostudio-key", api/open.js, private key only in its VS_PRIV env var, GitHub OIDC check) unwraps
+    job keys; results are encrypted release assets cj-<id> (deleted after 2 days). Renders are resumable pieces
+    (VideoRenderer checkpoint) and the voice is reused on resume. Never put the key opener's private key in the repo.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.34 -> 3.35).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.35 -> 3.36).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.34)
+WHAT THE APP IS (3.35)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s

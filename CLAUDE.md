@@ -21,6 +21,8 @@
   A line naming a subject with an inside view (Explainer3D: data centre, chip, heart...) shows that inside view first (3.33).
 - 3D half = Zack D. Films style everywhere (3.34): studio sky, solid materials, real-looking people, Story3D props from
   the line's own words/numbers; never bring back wireframe/neon/tunnel looks for built-in 3D. Top half keeps pictures.
+- Free cloud (3.35): every video also goes, encrypted, to the always-on free worker (cloud-worker.yml + worker.py + Vercel
+  key opener); keep it zero-setup, keep renders resumable (VideoRenderer pieces, voice reuse); never commit the opener's key.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

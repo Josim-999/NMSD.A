@@ -238,6 +238,14 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.35: videos finish even when the phone is offline or the app is closed
+
+- **Zero-setup free cloud.** Nothing to set up and no token. The moment a video starts, it is also sent through the free ntfy.sh relay to an always-on free worker: GitHub Actions in the owner's public repository, running a virtual Android phone with this same app. Each job is encrypted with its own key. The worker writes, voices and renders the whole video. Each worker queues the next, so one is always online.
+- **The result comes home by itself.** The finished video is left as an encrypted download that only the phone can open. The phone brings it home without being opened: a background Android job runs every few minutes and the moment the connection is back, and it also runs when the app opens. If the phone finished first, it tells the cloud to stop.
+- **Keys stay private.** A small Vercel "key opener" unwraps job keys only for the owner's own workflow, proved with GitHub's signed OIDC token. The relay, the logs and the download see only encrypted bytes. Social sign-ins are never sent.
+- **Rendering never goes back to 0 %.** The video is made in pieces cut at scene starts and kept on disk. A job that Android cut off keeps its recorded voice and goes on from the last finished piece. The pieces are joined with the sound, without encoding again.
+- **Pause the cloud** with Settings → Free cloud, add `android/cloud/worker.off`, or disable the "Cloud worker" workflow.
+
 ## 3.34: the whole 3D half in the Zack D. Films style
 
 - **No more wireframe people in neon tunnels (owner: "avoid this disgusting thing", chose "Zack style everywhere"; the top
