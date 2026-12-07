@@ -1,0 +1,453 @@
+[
+  {
+    "slug": "marvel-legends-doctor-doom-avengers-doomsday",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["avengers-doomsday", "marvel-legends", "doctor-doom"],
+    "character": "doom",
+    "color": "#1f5c3a",
+    "price_sar": 139,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "hero": true,
+    "name": {
+      "ar": "مجسم دكتور دوم مارفل ليجندز 6 إنش — أفنجرز: دومزداي",
+      "en": "Marvel Legends Doctor Doom 6-inch Figure — Avengers: Doomsday"
+    },
+    "short": {
+      "ar": "الشرير الأشهر في دومزداي بمقاس 15 سم ومفاصل متعددة. قطعة إلزامية لأي مجموعة.",
+      "en": "The villain of Doomsday in 15 cm collector scale with multiple points of articulation. A must-have centrepiece."
+    },
+    "desc": {
+      "ar": "مجسم دكتور دوم الرسمي من سلسلة Hasbro Marvel Legends المستوحى من فيلم Avengers: Doomsday. مقاس 6 إنش (حوالي 15 سم) بتفاصيل درع ورداء دقيقة ومفاصل متعددة تسمح بوضعيات عرض درامية. يصل في علبة العرض الأصلية للمقتنين. منتج أصلي 100% بضمان عتاد.",
+      "en": "Official Hasbro Marvel Legends Doctor Doom figure inspired by Avengers: Doomsday. 6-inch scale (about 15 cm) with detailed armour and cloak sculpt and multiple points of articulation for dramatic display poses. Ships in the original collector window box. 100% authentic, guaranteed by Aatad."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش (15 سم) — مقياس مارفل ليجندز القياسي", "مفاصل متعددة لوضعيات عرض", "علبة عرض أصلية مناسبة للمقتنين", "منتج أصلي من Hasbro"],
+      "en": ["6-inch (15 cm) Marvel Legends standard scale", "Multiple points of articulation", "Original collector window box", "Genuine Hasbro product"]
+    }
+  },
+  {
+    "slug": "lego-doctor-doom-bust",
+    "brand": "LEGO",
+    "line": "lego",
+    "collections": ["avengers-doomsday", "lego", "doctor-doom", "gifts-for-adults"],
+    "character": "doom",
+    "color": "#2d4a3e",
+    "price_sar": 249,
+    "stock": "preorder",
+    "age": "18+",
+    "gtin": "",
+    "hero": true,
+    "name": {
+      "ar": "ليغو مارفل تمثال رأس دكتور دوم (مع شخصية دوم الصغيرة)",
+      "en": "LEGO Marvel Doctor Doom Bust (includes Doom minifigure)"
+    },
+    "short": {
+      "ar": "أجمل قطعة عرض في تشكيلة دومزداي — تركيب ممتع وقطعة ديكور فخمة للمكتب.",
+      "en": "The best shelf-presence piece of the Doomsday line — a satisfying build and a striking desk display."
+    },
+    "desc": {
+      "ar": "تمثال رأس دكتور دوم من ليغو مارفل لهواة التركيب البالغين، ويأتي مع شخصية دوم صغيرة (Minifigure). مثالي كهدية لعشاق مارفل ولتزيين المكتب أو غرفة الألعاب. متوفر بالطلب المسبق — احجز نسختك قبل نفاد الكمية.",
+      "en": "LEGO Marvel Doctor Doom bust designed for adult builders, including a Doom minifigure. A perfect gift for Marvel fans and a premium display for the office or game room. Available for pre-order — reserve yours before stock runs out."
+    },
+    "features": {
+      "ar": ["تجربة تركيب للبالغين 18+", "تشمل شخصية دوم الصغيرة", "قطعة ديكور فاخرة", "طلب مسبق — الأولوية لأول المشترين"],
+      "en": ["Adult 18+ build experience", "Includes Doom minifigure", "Premium display piece", "Pre-order — first come, first served"]
+    }
+  },
+  {
+    "slug": "funko-pop-doctor-doom-avengers-doomsday",
+    "brand": "Funko",
+    "line": "funko",
+    "collections": ["avengers-doomsday", "funko-pop", "doctor-doom", "gifts-under-100"],
+    "character": "doom",
+    "color": "#35694a",
+    "price_sar": 69,
+    "stock": "in_stock",
+    "age": "3+",
+    "gtin": "",
+    "name": {
+      "ar": "فانكو بوب دكتور دوم — أفنجرز: دومزداي",
+      "en": "Funko Pop! Doctor Doom — Avengers: Doomsday"
+    },
+    "short": {
+      "ar": "دوم بأسلوب فانكو الكيوت. هدية سريعة وسعر مناسب.",
+      "en": "Doom in classic Funko style. A quick, affordable gift."
+    },
+    "desc": {
+      "ar": "مجسم فانكو بوب فينيل لدكتور دوم من موجة Avengers: Doomsday. ارتفاع تقريبي 9.5 سم في علبة العرض الأصلية. مثالي لبدء مجموعتك أو كهدية بسعر أقل من 100 ريال.",
+      "en": "Funko Pop! vinyl Doctor Doom from the Avengers: Doomsday wave. Approx. 9.5 cm tall in the original window box. Perfect for starting a collection or as a gift under 100."
+    },
+    "features": {
+      "ar": ["فينيل بارتفاع تقريبي 9.5 سم", "علبة عرض أصلية", "من موجة دومزداي الرسمية"],
+      "en": ["Vinyl, approx. 9.5 cm tall", "Original window box", "Official Doomsday wave"]
+    }
+  },
+  {
+    "slug": "funko-pop-lord-doom",
+    "brand": "Funko",
+    "line": "funko",
+    "collections": ["avengers-doomsday", "funko-pop", "doctor-doom", "gifts-under-100"],
+    "character": "doom",
+    "color": "#4a3b1e",
+    "price_sar": 69,
+    "stock": "in_stock",
+    "age": "3+",
+    "gtin": "",
+    "name": {
+      "ar": "فانكو بوب لورد دوم — أفنجرز: دومزداي",
+      "en": "Funko Pop! Lord Doom — Avengers: Doomsday"
+    },
+    "short": {
+      "ar": "نسخة «لورد دوم» الملكية — كمّل الثنائي مع دوم الأساسي.",
+      "en": "The regal ‘Lord Doom’ suit — complete the pair with standard Doom."
+    },
+    "desc": {
+      "ar": "فانكو بوب بتصميم «لورد دوم» من موجة Avengers: Doomsday. اجمعه مع دكتور دوم الأساسي لعرض الثنائي جنباً إلى جنب.",
+      "en": "Funko Pop! in the ‘Lord Doom’ suit from the Avengers: Doomsday wave. Pair it with standard Doctor Doom for a side-by-side display."
+    },
+    "features": {
+      "ar": ["تصميم لورد دوم", "فينيل في علبة عرض أصلية", "مثالي للمجموعات"],
+      "en": ["Lord Doom suit", "Vinyl in original window box", "Great for collectors"]
+    }
+  },
+  {
+    "slug": "funko-diecast-doctor-doom",
+    "brand": "Funko",
+    "line": "funko",
+    "collections": ["avengers-doomsday", "funko-pop", "doctor-doom", "gifts-for-adults"],
+    "character": "doom",
+    "color": "#5b6770",
+    "price_sar": 219,
+    "stock": "preorder",
+    "age": "15+",
+    "gtin": "",
+    "name": {
+      "ar": "فانكو بوب دكتور دوم معدن (Die-cast) — مع فرصة النسخة الكروم النادرة",
+      "en": "Funko Pop! Die-cast Doctor Doom — with chance of rare Chrome Chase"
+    },
+    "short": {
+      "ar": "نسخة معدنية ثقيلة للمقتنين، وفرصة 1 من 6 للحصول على النسخة الكروم النادرة.",
+      "en": "Heavy die-cast metal collector edition, with a 1-in-6 chance of the rare chrome chase."
+    },
+    "desc": {
+      "ar": "فانكو بوب معدني (Die-cast) لدكتور دوم من تشكيلة Avengers: Doomsday، مع فرصة 1:6 للحصول على نسخة «تشيس» كروم نادرة. قطعة استثمارية لهواة الاقتناء. الطلب المسبق متاح.",
+      "en": "Die-cast metal Funko Pop! Doctor Doom from the Avengers: Doomsday line, with a 1:6 chance of a rare chrome ‘chase’ variant. An investment piece for serious collectors. Pre-order now."
+    },
+    "features": {
+      "ar": ["معدن Die-cast", "فرصة 1:6 لنسخة كروم نادرة", "للمقتنين 15+"],
+      "en": ["Die-cast metal", "1:6 chrome chase chance", "Collector 15+"]
+    }
+  },
+  {
+    "slug": "marvel-legends-captain-america-sam-wilson-doomsday",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["avengers-doomsday", "marvel-legends"],
+    "character": "cap",
+    "color": "#1d3f8f",
+    "price_sar": 139,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم كابتن أمريكا (سام ويلسون) مارفل ليجندز 6 إنش — دومزداي",
+      "en": "Marvel Legends Captain America (Sam Wilson) 6-inch — Doomsday"
+    },
+    "short": {
+      "ar": "قائد الأفنجرز الجديد بمقاس 15 سم — في مواجهة دوم.",
+      "en": "The new leader of the Avengers in 15 cm scale — ready to face Doom."
+    },
+    "desc": {
+      "ar": "مجسم سام ويلسون بزي كابتن أمريكا من سلسلة Hasbro Marvel Legends لفيلم Avengers: Doomsday. مقاس 6 إنش بمفاصل متعددة. ضعه أمام دكتور دوم لعرض المواجهة الكبرى.",
+      "en": "Sam Wilson as Captain America from the Hasbro Marvel Legends Avengers: Doomsday line. 6-inch scale with multiple points of articulation. Display him facing Doctor Doom for the ultimate showdown."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "مفاصل متعددة", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "Multiple articulation points", "Original window box"]
+    }
+  },
+  {
+    "slug": "marvel-legends-cyclops-doomsday",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["avengers-doomsday", "marvel-legends", "x-men"],
+    "character": "cyclops",
+    "color": "#1b4f8c",
+    "price_sar": 139,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم سايكلوبس مارفل ليجندز 6 إنش — دومزداي",
+      "en": "Marvel Legends Cyclops 6-inch — Doomsday"
+    },
+    "short": {
+      "ar": "الإكس-مِن يدخلون عالم الأفنجرز! سايكلوبس بمقاس المقتنين.",
+      "en": "The X-Men enter the Avengers' world! Cyclops in collector scale."
+    },
+    "desc": {
+      "ar": "سايكلوبس من سلسلة Hasbro Marvel Legends ضمن تشكيلة Avengers: Doomsday. لحظة تاريخية لجمهور الإكس-مِن — مقاس 6 إنش بمفاصل متعددة.",
+      "en": "Cyclops from the Hasbro Marvel Legends Avengers: Doomsday line. A historic moment for X-Men fans — 6-inch scale with multiple points of articulation."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "من عالم الإكس-مِن", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "X-Men icon", "Original window box"]
+    }
+  },
+  {
+    "slug": "marvel-legends-magneto-doomsday",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["avengers-doomsday", "marvel-legends", "x-men"],
+    "character": "magneto",
+    "color": "#6b1f3a",
+    "price_sar": 139,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم ماغنيتو مارفل ليجندز 6 إنش — دومزداي",
+      "en": "Marvel Legends Magneto 6-inch — Doomsday"
+    },
+    "short": {
+      "ar": "سيد المغناطيس بمقاس 15 سم — واحد من أكثر شخصيات دومزداي طلباً.",
+      "en": "The Master of Magnetism in 15 cm scale — one of Doomsday's most wanted figures."
+    },
+    "desc": {
+      "ar": "ماغنيتو من سلسلة Hasbro Marvel Legends لفيلم Avengers: Doomsday. مقاس 6 إنش بخوذته الأيقونية ورداء بتفاصيل دقيقة.",
+      "en": "Magneto from the Hasbro Marvel Legends Avengers: Doomsday line. 6-inch scale with his iconic helmet and detailed cape."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "خوذة ورداء بتفاصيل دقيقة", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "Iconic helmet and cape", "Original window box"]
+    }
+  },
+  {
+    "slug": "marvel-legends-gambit-doomsday",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["avengers-doomsday", "marvel-legends", "x-men"],
+    "character": "gambit",
+    "color": "#4b1f5c",
+    "price_sar": 139,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم غامبيت مارفل ليجندز 6 إنش — دومزداي",
+      "en": "Marvel Legends Gambit 6-inch — Doomsday"
+    },
+    "short": {
+      "ar": "غامبيت المحبوب يعود — أضفه لفريق الإكس-مِن عندك.",
+      "en": "Fan-favourite Gambit returns — add him to your X-Men line-up."
+    },
+    "desc": {
+      "ar": "غامبيت من سلسلة Hasbro Marvel Legends لفيلم Avengers: Doomsday بمقاس 6 إنش ومفاصل متعددة.",
+      "en": "Gambit from the Hasbro Marvel Legends Avengers: Doomsday line in 6-inch scale with multiple points of articulation."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "مفاصل متعددة", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "Multiple articulation points", "Original window box"]
+    }
+  },
+  {
+    "slug": "funko-pop-jumbo-sentinel",
+    "brand": "Funko",
+    "line": "funko",
+    "collections": ["avengers-doomsday", "funko-pop", "x-men"],
+    "character": "sentinel",
+    "color": "#7a2b2b",
+    "price_sar": 179,
+    "stock": "preorder",
+    "age": "3+",
+    "gtin": "",
+    "name": {
+      "ar": "فانكو بوب جامبو سنتنل — أفنجرز: دومزداي",
+      "en": "Funko Pop! Jumbo Sentinel — Avengers: Doomsday"
+    },
+    "short": {
+      "ar": "فانكو بحجم جامبو الضخم — نجم الرف في أي مجموعة.",
+      "en": "Jumbo-size Funko — the star of any shelf."
+    },
+    "desc": {
+      "ar": "سنتنل بحجم فانكو جامبو الكبير من موجة Avengers: Doomsday. قطعة ضخمة تخطف الأنظار في أي مجموعة.",
+      "en": "The Sentinel in large Funko Jumbo size from the Avengers: Doomsday wave. An eye-catching centrepiece for any collection."
+    },
+    "features": {
+      "ar": ["حجم جامبو كبير", "فينيل في علبة أصلية", "طلب مسبق"],
+      "en": ["Large Jumbo size", "Vinyl in original box", "Pre-order"]
+    }
+  },
+  {
+    "slug": "doctor-doom-plush-12-inch-lights-sound",
+    "brand": "Mattel",
+    "line": "plush",
+    "collections": ["avengers-doomsday", "doctor-doom", "kids", "gifts-under-200"],
+    "character": "doom",
+    "color": "#2f6b4f",
+    "price_sar": 149,
+    "stock": "in_stock",
+    "age": "3+",
+    "gtin": "",
+    "name": {
+      "ar": "دمية دكتور دوم 12 إنش بإضاءة وأصوات — للأطفال",
+      "en": "Doctor Doom 12-inch Plush with Lights & Sound — for Kids"
+    },
+    "short": {
+      "ar": "دوم بنسخة ناعمة للأطفال مع إضاءة وأصوات. هدية العيد والإجازة.",
+      "en": "A soft Doom for kids with lights and sounds. The perfect holiday gift."
+    },
+    "desc": {
+      "ar": "دمية دكتور دوم ناعمة بطول 12 إنش (حوالي 30 سم) من Mattel مع إضاءة وأصوات. مناسبة للأطفال من 3 سنوات — طريقة ممتعة لمشاركة حماس دومزداي مع العائلة.",
+      "en": "Soft 12-inch (about 30 cm) Doctor Doom plush from Mattel with lights and sounds. Suitable for kids 3+ — a fun way to share the Doomsday hype with the family."
+    },
+    "features": {
+      "ar": ["طول 12 إنش (30 سم)", "إضاءة وأصوات", "للأطفال 3+"],
+      "en": ["12-inch (30 cm)", "Lights & sound", "Kids 3+"]
+    }
+  },
+  {
+    "slug": "marvel-legends-infinity-gauntlet-electronic",
+    "brand": "Hasbro",
+    "line": "roleplay",
+    "collections": ["mcu", "marvel-legends", "gifts-for-adults"],
+    "character": "thanos",
+    "color": "#8a6a12",
+    "price_sar": 549,
+    "stock": "in_stock",
+    "age": "14+",
+    "gtin": "",
+    "hero": true,
+    "name": {
+      "ar": "قفاز اللانهاية الإلكتروني مارفل ليجندز (مقاس قابل للارتداء)",
+      "en": "Marvel Legends Infinity Gauntlet Electronic Fist (Wearable)"
+    },
+    "short": {
+      "ar": "أيقونة MCU الأكبر — قفاز قابل للارتداء بأحجار مضيئة. الهدية التي لا تُنسى.",
+      "en": "The MCU's biggest icon — a wearable gauntlet with light-up stones. The unforgettable gift."
+    },
+    "desc": {
+      "ar": "قفاز اللانهاية من Hasbro Marvel Legends بحجم قابل للارتداء مع أحجار مضيئة ومفاصل أصابع متحركة. قطعة عرض ولعب أدوار لعشاق ملحمة إنفينيتي — مثالي للتصوير والمحتوى على تيك توك.",
+      "en": "Hasbro Marvel Legends Infinity Gauntlet in wearable size with light-up stones and articulated fingers. A display and role-play piece for Infinity Saga fans — perfect for photos and TikTok content."
+    },
+    "features": {
+      "ar": ["قابل للارتداء", "أحجار مضيئة", "أصابع متحركة", "للمقتنين 14+"],
+      "en": ["Wearable size", "Light-up stones", "Articulated fingers", "Collector 14+"]
+    }
+  },
+  {
+    "slug": "marvel-legends-iron-man",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["mcu", "marvel-legends"],
+    "character": "ironman",
+    "color": "#9c1c1c",
+    "price_sar": 129,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم آيرون مان مارفل ليجندز 6 إنش",
+      "en": "Marvel Legends Iron Man 6-inch Figure"
+    },
+    "short": {
+      "ar": "البطل الذي بدأ كل شيء في MCU — بمقاس المقتنين.",
+      "en": "The hero who started the MCU — in collector scale."
+    },
+    "desc": {
+      "ar": "آيرون مان من سلسلة Hasbro Marvel Legends بمقاس 6 إنش ومفاصل متعددة. أساس أي مجموعة MCU.",
+      "en": "Iron Man from the Hasbro Marvel Legends line in 6-inch scale with multiple points of articulation. The foundation of any MCU collection."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "مفاصل متعددة", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "Multiple articulation points", "Original window box"]
+    }
+  },
+  {
+    "slug": "marvel-legends-spider-man",
+    "brand": "Hasbro",
+    "line": "marvel-legends",
+    "collections": ["mcu", "marvel-legends", "kids"],
+    "character": "spiderman",
+    "color": "#b3122e",
+    "price_sar": 129,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم سبايدر مان مارفل ليجندز 6 إنش",
+      "en": "Marvel Legends Spider-Man 6-inch Figure"
+    },
+    "short": {
+      "ar": "الأكثر مبيعاً للأطفال والكبار — مرونة عالية لوضعيات العنكبوت.",
+      "en": "A best-seller for kids and adults — high articulation for classic spider poses."
+    },
+    "desc": {
+      "ar": "سبايدر مان من سلسلة Hasbro Marvel Legends بمقاس 6 إنش ومفاصل متعددة لوضعيات حركية مميزة.",
+      "en": "Spider-Man from the Hasbro Marvel Legends line in 6-inch scale with multiple points of articulation for dynamic poses."
+    },
+    "features": {
+      "ar": ["مقاس 6 إنش", "مرونة عالية", "علبة عرض أصلية"],
+      "en": ["6-inch scale", "Highly articulated", "Original window box"]
+    }
+  },
+  {
+    "slug": "marvel-titan-hero-captain-america-12-inch",
+    "brand": "Hasbro",
+    "line": "titan-hero",
+    "collections": ["mcu", "kids", "gifts-under-100"],
+    "character": "cap",
+    "color": "#23408e",
+    "price_sar": 79,
+    "stock": "in_stock",
+    "age": "4+",
+    "gtin": "",
+    "name": {
+      "ar": "مجسم كابتن أمريكا تايتان هيرو 12 إنش — للأطفال",
+      "en": "Marvel Titan Hero Captain America 12-inch — for Kids"
+    },
+    "short": {
+      "ar": "مجسم كبير 30 سم بسعر اقتصادي — أفضل هدية أولى لعشاق مارفل الصغار.",
+      "en": "A big 30 cm figure at a friendly price — the best first gift for little Marvel fans."
+    },
+    "desc": {
+      "ar": "كابتن أمريكا من سلسلة Hasbro Titan Hero بطول 12 إنش (حوالي 30 سم). متين ومناسب للعب اليومي للأطفال من 4 سنوات.",
+      "en": "Captain America from the Hasbro Titan Hero series, 12 inches (about 30 cm) tall. Durable and made for everyday play, ages 4+."
+    },
+    "features": {
+      "ar": ["طول 12 إنش (30 سم)", "متين للعب اليومي", "للأطفال 4+"],
+      "en": ["12-inch (30 cm)", "Durable for daily play", "Kids 4+"]
+    }
+  },
+  {
+    "slug": "funko-pop-iron-man",
+    "brand": "Funko",
+    "line": "funko",
+    "collections": ["mcu", "funko-pop", "gifts-under-100"],
+    "character": "ironman",
+    "color": "#a3241c",
+    "price_sar": 65,
+    "stock": "in_stock",
+    "age": "3+",
+    "gtin": "",
+    "name": {
+      "ar": "فانكو بوب آيرون مان",
+      "en": "Funko Pop! Iron Man"
+    },
+    "short": {
+      "ar": "كلاسيكية فانكو الأشهر من MCU — هدية سريعة لأي مناسبة.",
+      "en": "The classic MCU Funko — a quick gift for any occasion."
+    },
+    "desc": {
+      "ar": "فانكو بوب آيرون مان فينيل في علبة العرض الأصلية. ارتفاع تقريبي 9.5 سم.",
+      "en": "Funko Pop! Iron Man vinyl in the original window box. Approx. 9.5 cm tall."
+    },
+    "features": {
+      "ar": ["فينيل 9.5 سم تقريباً", "علبة عرض أصلية"],
+      "en": ["Vinyl, approx. 9.5 cm", "Original window box"]
+    }
+  }
+]

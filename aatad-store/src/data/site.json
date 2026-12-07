@@ -1,0 +1,54 @@
+{
+  "_README": "Edit this file, then run: python3 tools/build.py. Values marked TODO must be filled before launch.",
+  "domain": "https://aatad.store",
+  "brand": {
+    "ar": "عتاد",
+    "en": "Aatad"
+  },
+  "tagline": {
+    "ar": "عتاد الأبطال — ألعاب أفنجرز دومزداي ومارفل الأصلية في السعودية والإمارات",
+    "en": "Gear for Heroes — Authentic Avengers: Doomsday & Marvel toys in Saudi Arabia & the UAE"
+  },
+  "whatsapp": "TODO_9665XXXXXXXX",
+  "whatsapp_channel": "",
+  "email": "hello@aatad.store",
+  "instagram": "https://www.instagram.com/aatad.store",
+  "tiktok": "https://www.tiktok.com/@aatad.store",
+  "snapchat": "https://www.snapchat.com/add/aatad.store",
+  "x": "https://x.com/aatadstore",
+  "commercial_registration": "TODO",
+  "vat_number": "TODO",
+  "free_shipping_sar": 299,
+  "free_shipping_aed": 299,
+  "shipping_fee_sar": 25,
+  "shipping_fee_aed": 25,
+  "delivery_days": {
+    "SA": [
+      1,
+      4
+    ],
+    "AE": [
+      1,
+      3
+    ]
+  },
+  "return_days": 14,
+  "release": {
+    "_note": "UAE (VOX) lists Dec 16-17, US Dec 18. Countdown target = first Gulf screenings.",
+    "countdown_target": "2026-12-17T18:00:00+03:00",
+    "date_label_ar": "17 ديسمبر 2026 (عروض مبكرة في الإمارات من 16 ديسمبر)",
+    "date_label_en": "17 December 2026 (early UAE screenings from 16 December)"
+  },
+  "launch_code": "DOOM10",
+  "launch_code_percent": 10,
+  "analytics": {
+    "ga4": "",
+    "meta_pixel": "",
+    "tiktok_pixel": "",
+    "snap_pixel": "",
+    "google_site_verification": "",
+    "bing_site_verification": ""
+  },
+  "referral_reward_sar": 25,
+  "_referral_note": "Referral reward is honoured manually: WhatsApp orders include the referrer's code."
+}

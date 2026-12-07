@@ -1,0 +1,240 @@
+[
+ {
+  "key": "home",
+  "title": "عتاد · AATAD",
+  "sub": "ألعاب أفنجرز دومزداي ومارفل الأصلية\nAuthentic Avengers: Doomsday & Marvel toys",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-avengers-doomsday",
+  "title": "ألعاب أفنجرز: دومزداي",
+  "sub": "Avengers: Doomsday Toys · aatad.store",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-doctor-doom",
+  "title": "دكتور دوم",
+  "sub": "Doctor Doom · aatad.store",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-mcu",
+  "title": "ألعاب مارفل MCU",
+  "sub": "MCU Toys · aatad.store",
+  "color": "#8a6a12",
+  "img": "/assets/img/products/marvel-legends-infinity-gauntlet-electronic.svg"
+ },
+ {
+  "key": "col-marvel-legends",
+  "title": "مارفل ليجندز",
+  "sub": "Marvel Legends · aatad.store",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-funko-pop",
+  "title": "فانكو بوب",
+  "sub": "Funko Pop! · aatad.store",
+  "color": "#35694a",
+  "img": "/assets/img/products/funko-pop-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-lego",
+  "title": "ليغو مارفل",
+  "sub": "LEGO Marvel · aatad.store",
+  "color": "#2d4a3e",
+  "img": "/assets/img/products/lego-doctor-doom-bust.svg"
+ },
+ {
+  "key": "col-x-men",
+  "title": "إكس-مِن",
+  "sub": "X-Men · aatad.store",
+  "color": "#1b4f8c",
+  "img": "/assets/img/products/marvel-legends-cyclops-doomsday.svg"
+ },
+ {
+  "key": "col-kids",
+  "title": "ألعاب أطفال مارفل",
+  "sub": "Marvel Toys for Kids · aatad.store",
+  "color": "#2f6b4f",
+  "img": "/assets/img/products/doctor-doom-plush-12-inch-lights-sound.svg"
+ },
+ {
+  "key": "col-gifts-under-100",
+  "title": "هدايا أقل من 100",
+  "sub": "Gifts under 100 · aatad.store",
+  "color": "#35694a",
+  "img": "/assets/img/products/funko-pop-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "col-gifts-under-200",
+  "title": "هدايا أقل من 200",
+  "sub": "Gifts under 200 · aatad.store",
+  "color": "#2f6b4f",
+  "img": "/assets/img/products/doctor-doom-plush-12-inch-lights-sound.svg"
+ },
+ {
+  "key": "col-gifts-for-adults",
+  "title": "هدايا للمقتنين الكبار",
+  "sub": "Gifts for Collectors · aatad.store",
+  "color": "#2d4a3e",
+  "img": "/assets/img/products/lego-doctor-doom-bust.svg"
+ },
+ {
+  "key": "marvel-legends-doctor-doom-avengers-doomsday",
+  "title": "مجسم دكتور دوم مارفل ليجندز 6 إنش — أفنجرز: دومزداي",
+  "sub": "Marvel Legends Doctor Doom 6-inch Figure — Avengers: Doomsday\n139 SAR · 136 AED · aatad.store",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "lego-doctor-doom-bust",
+  "title": "ليغو مارفل تمثال رأس دكتور دوم (مع شخصية دوم الصغيرة)",
+  "sub": "LEGO Marvel Doctor Doom Bust (includes Doom minifigure)\n249 SAR · 244 AED · aatad.store",
+  "color": "#2d4a3e",
+  "img": "/assets/img/products/lego-doctor-doom-bust.svg"
+ },
+ {
+  "key": "funko-pop-doctor-doom-avengers-doomsday",
+  "title": "فانكو بوب دكتور دوم — أفنجرز: دومزداي",
+  "sub": "Funko Pop! Doctor Doom — Avengers: Doomsday\n69 SAR · 68 AED · aatad.store",
+  "color": "#35694a",
+  "img": "/assets/img/products/funko-pop-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "funko-pop-lord-doom",
+  "title": "فانكو بوب لورد دوم — أفنجرز: دومزداي",
+  "sub": "Funko Pop! Lord Doom — Avengers: Doomsday\n69 SAR · 68 AED · aatad.store",
+  "color": "#4a3b1e",
+  "img": "/assets/img/products/funko-pop-lord-doom.svg"
+ },
+ {
+  "key": "funko-diecast-doctor-doom",
+  "title": "فانكو بوب دكتور دوم معدن (Die-cast) — مع فرصة النسخة الكروم النادرة",
+  "sub": "Funko Pop! Die-cast Doctor Doom — with chance of rare Chrome Chase\n219 SAR · 215 AED · aatad.store",
+  "color": "#5b6770",
+  "img": "/assets/img/products/funko-diecast-doctor-doom.svg"
+ },
+ {
+  "key": "marvel-legends-captain-america-sam-wilson-doomsday",
+  "title": "مجسم كابتن أمريكا (سام ويلسون) مارفل ليجندز 6 إنش — دومزداي",
+  "sub": "Marvel Legends Captain America (Sam Wilson) 6-inch — Doomsday\n139 SAR · 136 AED · aatad.store",
+  "color": "#1d3f8f",
+  "img": "/assets/img/products/marvel-legends-captain-america-sam-wilson-doomsday.svg"
+ },
+ {
+  "key": "marvel-legends-cyclops-doomsday",
+  "title": "مجسم سايكلوبس مارفل ليجندز 6 إنش — دومزداي",
+  "sub": "Marvel Legends Cyclops 6-inch — Doomsday\n139 SAR · 136 AED · aatad.store",
+  "color": "#1b4f8c",
+  "img": "/assets/img/products/marvel-legends-cyclops-doomsday.svg"
+ },
+ {
+  "key": "marvel-legends-magneto-doomsday",
+  "title": "مجسم ماغنيتو مارفل ليجندز 6 إنش — دومزداي",
+  "sub": "Marvel Legends Magneto 6-inch — Doomsday\n139 SAR · 136 AED · aatad.store",
+  "color": "#6b1f3a",
+  "img": "/assets/img/products/marvel-legends-magneto-doomsday.svg"
+ },
+ {
+  "key": "marvel-legends-gambit-doomsday",
+  "title": "مجسم غامبيت مارفل ليجندز 6 إنش — دومزداي",
+  "sub": "Marvel Legends Gambit 6-inch — Doomsday\n139 SAR · 136 AED · aatad.store",
+  "color": "#4b1f5c",
+  "img": "/assets/img/products/marvel-legends-gambit-doomsday.svg"
+ },
+ {
+  "key": "funko-pop-jumbo-sentinel",
+  "title": "فانكو بوب جامبو سنتنل — أفنجرز: دومزداي",
+  "sub": "Funko Pop! Jumbo Sentinel — Avengers: Doomsday\n179 SAR · 175 AED · aatad.store",
+  "color": "#7a2b2b",
+  "img": "/assets/img/products/funko-pop-jumbo-sentinel.svg"
+ },
+ {
+  "key": "doctor-doom-plush-12-inch-lights-sound",
+  "title": "دمية دكتور دوم 12 إنش بإضاءة وأصوات — للأطفال",
+  "sub": "Doctor Doom 12-inch Plush with Lights & Sound — for Kids\n149 SAR · 146 AED · aatad.store",
+  "color": "#2f6b4f",
+  "img": "/assets/img/products/doctor-doom-plush-12-inch-lights-sound.svg"
+ },
+ {
+  "key": "marvel-legends-infinity-gauntlet-electronic",
+  "title": "قفاز اللانهاية الإلكتروني مارفل ليجندز (مقاس قابل للارتداء)",
+  "sub": "Marvel Legends Infinity Gauntlet Electronic Fist (Wearable)\n549 SAR · 538 AED · aatad.store",
+  "color": "#8a6a12",
+  "img": "/assets/img/products/marvel-legends-infinity-gauntlet-electronic.svg"
+ },
+ {
+  "key": "marvel-legends-iron-man",
+  "title": "مجسم آيرون مان مارفل ليجندز 6 إنش",
+  "sub": "Marvel Legends Iron Man 6-inch Figure\n129 SAR · 126 AED · aatad.store",
+  "color": "#9c1c1c",
+  "img": "/assets/img/products/marvel-legends-iron-man.svg"
+ },
+ {
+  "key": "marvel-legends-spider-man",
+  "title": "مجسم سبايدر مان مارفل ليجندز 6 إنش",
+  "sub": "Marvel Legends Spider-Man 6-inch Figure\n129 SAR · 126 AED · aatad.store",
+  "color": "#b3122e",
+  "img": "/assets/img/products/marvel-legends-spider-man.svg"
+ },
+ {
+  "key": "marvel-titan-hero-captain-america-12-inch",
+  "title": "مجسم كابتن أمريكا تايتان هيرو 12 إنش — للأطفال",
+  "sub": "Marvel Titan Hero Captain America 12-inch — for Kids\n79 SAR · 77 AED · aatad.store",
+  "color": "#23408e",
+  "img": "/assets/img/products/marvel-titan-hero-captain-america-12-inch.svg"
+ },
+ {
+  "key": "funko-pop-iron-man",
+  "title": "فانكو بوب آيرون مان",
+  "sub": "Funko Pop! Iron Man\n65 SAR · 64 AED · aatad.store",
+  "color": "#a3241c",
+  "img": "/assets/img/products/funko-pop-iron-man.svg"
+ },
+ {
+  "key": "guide-avengers-doomsday-release-date-saudi-uae",
+  "title": "موعد عرض أفنجرز: دومزداي في السعودية والإمارات",
+  "sub": "Avengers: Doomsday Release Date in Saudi Arabia & the UAE",
+  "color": "#1f5c3a",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "guide-mcu-watch-order-before-avengers-doomsday",
+  "title": "ترتيب مشاهدة أفلام مارفل قبل أفنجرز: دومزداي",
+  "sub": "MCU Watch Order Before Avengers: Doomsday",
+  "color": "#1d3f8f",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "guide-best-avengers-doomsday-toys-gift-guide",
+  "title": "أفضل ألعاب أفنجرز: دومزداي كهدايا — حسب العمر والميزانية",
+  "sub": "Best Avengers: Doomsday Gifts — by Age & Budget",
+  "color": "#8a6a12",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "guide-marvel-legends-vs-funko-vs-lego",
+  "title": "مارفل ليجندز أم فانكو بوب أم ليغو؟",
+  "sub": "Marvel Legends vs Funko Pop! vs LEGO",
+  "color": "#4b1f5c",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "guide-how-to-spot-fake-marvel-toys",
+  "title": "كيف تعرف أن مجسم مارفل أصلي؟",
+  "sub": "How to Tell If a Marvel Figure Is Authentic",
+  "color": "#7a2b2b",
+  "img": "/assets/img/products/marvel-legends-doctor-doom-avengers-doomsday.svg"
+ },
+ {
+  "key": "quiz",
+  "title": "أي بطل من دومزداي أنت؟ 🎯",
+  "sub": "Which Avengers: Doomsday hero are you?\naatad.store/quiz",
+  "color": "#4b1f5c",
+  "img": "/assets/img/products/marvel-legends-magneto-doomsday.svg"
+ }
+]
