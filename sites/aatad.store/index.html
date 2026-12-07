@@ -119,10 +119,10 @@ select{height:38px;border-radius:999px;border:1px solid var(--line2);background:
 .ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px}
 .ph .ico{width:64px;height:64px;color:var(--c,#fff);filter:drop-shadow(0 0 14px var(--c,#fff))}
 .ph .ico svg{width:100%;height:100%}
-.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .hero-tile{position:relative;overflow:hidden;border-radius:20px;border:1px solid var(--line2);padding:26px;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;cursor:pointer;transition:.2s}
 .hero-tile:hover{transform:translateY(-3px);border-color:var(--c)}
-.hero-tile .ico{position:absolute;right:-10px;top:-10px;width:150px;height:150px;color:var(--c);opacity:.9;filter:drop-shadow(0 0 30px var(--c))}
+.hero-tile .ico{position:absolute;right:-6px;top:-6px;width:112px;height:112px;color:var(--c);opacity:.5;filter:drop-shadow(0 0 30px var(--c))}
 .hero-tile .ico svg{width:100%;height:100%}
 .hero-tile b{font-family:Cinzel,serif;font-size:26px;position:relative}
 .hero-tile span{color:#c9d4d0;font-size:14px;position:relative}
@@ -189,14 +189,14 @@ footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);
   .hero-grid,.spot,.mbox{grid-template-columns:1fr}
   .grid{grid-template-columns:repeat(2,1fr)}
   .trust,.why{grid-template-columns:repeat(2,1fr)}
-  .heroes{grid-template-columns:1fr}
+  .heroes{grid-template-columns:repeat(2,1fr)}
   .links{display:none}
   .fgrid{grid-template-columns:1fr}
 }
 @media (max-width:560px){
   .wrap{padding:0 16px}
   .grid{gap:12px}.card .body{padding:12px}.card .p{flex-direction:column;align-items:stretch}.add{width:100%}
-  .trust,.why{grid-template-columns:1fr}
+  .trust,.why,.heroes{grid-template-columns:1fr}
   .cd{min-width:0;flex:1}.cd b{font-size:24px}
   section{padding:56px 0}.hero{padding:48px 0}
   .spot{padding:16px}
@@ -299,7 +299,7 @@ footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);
 
 <section id="heroes" style="padding-top:24px">
   <div class="wrap">
-    <div class="sec-head"><div><h2 class="display">Shop by hero</h2><p class="sub">Figures, collectibles and sets for the founding Avengers.</p></div></div>
+    <div class="sec-head"><div><h2 class="display">Shop by hero</h2><p class="sub">Figures, collectibles and sets for the founding Avengers and their greatest villain.</p></div></div>
     <div class="heroes" id="heroTiles"></div>
   </div>
 </section>
@@ -386,21 +386,23 @@ const IMG = "img/";
    price  = AATAD price (3x+ market). */
 const CATS = {statue:"Statues", hottoys:"Hot Toys 1/6", figure:"Action figures", funko:"Funko Pop!", roleplay:"Roleplay", lego:"LEGO sets"};
 const ICONS = {
+  doom:'<svg viewBox="0 0 64 64"><path d="M32 4C18 4 10 16 10 30v28h44V30C54 16 46 4 32 4z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 25h24v19l-6 6H26l-6-6z" fill="currentColor" opacity=".9"/><path d="M24 33h6M34 33h6M32 40v6" stroke="#06090a" stroke-width="3" stroke-linecap="round"/></svg>',
   ironman:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".7"/><path d="M32 19 43.5 39h-23z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>',
   cap:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".6"/><path d="M32 17l4.4 9.6 10.4 1.1-7.8 7 2.2 10.3L32 39.8 22.8 45l2.2-10.3-7.8-7 10.4-1.1z" fill="currentColor"/></svg>',
   thor:'<svg viewBox="0 0 64 64"><path d="M37 5 15 36h14l-5 23 27-33H37z" fill="currentColor"/></svg>'
 };
 const HEROES = {
+  doom:{name:"Doctor Doom", c:"#3ee0a5", bg:["#0f3d2e","#03100b"], tag:"Statues, Hot Toys, Pop! figures & the Doom bust"},
   ironman:{name:"Iron Man", c:"#f5b33a", bg:["#7a1c12","#1a0705"], tag:"Armour, arc reactors & the Hulkbuster"},
   cap:{name:"Captain America", c:"#7fb2ff", bg:["#1b3a7a","#070d1c"], tag:"The shield, the suit & the First Avenger"},
   thor:{name:"Thor", c:"#9fd8ff", bg:["#2a3550","#080b14"], tag:"Mjolnir, Stormbreaker & the God of Thunder"}
 };
 const PRODUCTS = [
-  {id:"doom-110", cat:"statue", line:"McFarlane Toys · 1:10", name:"Victor Von Doom Posed Statue with Scene", market:131, price:429, badge:"Pre-order", ship:"Ships mid-December",
+  {id:"doom-110", cat:"statue", hero:"doom", line:"McFarlane Toys · 1:10", name:"Victor Von Doom Posed Statue with Scene", market:131, price:429, badge:"Pre-order", ship:"Ships mid-December",
    imgs:["doom-main","doom-figure","doom-box","doom-scene","doom-back"], desc:"1:10 scale posed figure of Victor Von Doom in his hooded cloak, with display backdrop scene, bio card and rock base."},
   {id:"thing-110", cat:"statue", line:"McFarlane Toys · Gold Label 1:10", name:"The Thing Posed Statue", market:131, price:429, badge:"New", mono:"T", tint:["#5a3418","#1a0f08"],
    desc:"Gold Label 1:10 scale posed statue of Ben Grimm, The Thing, from Avengers: Doomsday."},
-  {id:"ml-doom", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Doctor Doom Action Figure", market:105, price:349, badge:"New", mono:"D", tint:["#174d3a","#07130f"],
+  {id:"ml-doom", cat:"figure", hero:"doom", line:"Hasbro · Marvel Legends 6\"", name:"Doctor Doom Action Figure", market:105, price:349, badge:"New", tint:["#174d3a","#07130f"],
    desc:"6-inch articulated Marvel Legends figure of Doctor Doom from Avengers: Doomsday, with accessories."},
   {id:"ml-thor", cat:"figure", hero:"thor", line:"Hasbro · Marvel Legends 6\"", name:"Thor Action Figure (Doomsday)", market:113, price:369, mono:"T", tint:["#1c3466","#080e1c"],
    desc:"6-inch articulated Marvel Legends figure of Thor from Avengers: Doomsday."},
@@ -408,7 +410,7 @@ const PRODUCTS = [
    desc:"6-inch articulated Marvel Legends figure of Shang-Chi from Avengers: Doomsday."},
   {id:"ml-thing", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"The Thing Action Figure", market:105, price:349, mono:"T", tint:["#6a3b16","#1a0e05"],
    desc:"6-inch Marvel Legends figure of The Thing from Avengers: Doomsday."},
-  {id:"lego-bust", cat:"lego", line:"LEGO Marvel · 76345", name:"Doctor Doom Bust", market:188, price:609, badge:"New", mono:"76345", tint:["#2b3a36","#0b100f"],
+  {id:"lego-bust", cat:"lego", hero:"doom", line:"LEGO Marvel · 76345", name:"Doctor Doom Bust", market:188, price:609, badge:"New", mono:"76345", tint:["#2b3a36","#0b100f"],
    desc:"379-piece buildable display bust of Doctor Doom's iconic mask."},
   {id:"lego-brickheadz", cat:"lego", line:"LEGO BrickHeadz · 40880", name:"Avengers: Doomsday Heroes & Villain", market:150, price:489, mono:"40880", tint:["#3d2a5c","#0f0a18"],
    desc:"467-piece BrickHeadz set of heroes and a villain from Avengers: Doomsday."},
@@ -418,6 +420,13 @@ const PRODUCTS = [
    desc:"Large battle set with heroes, villains and play features from Avengers: Doomsday."},
   {id:"lego-tower", cat:"lego", line:"LEGO Marvel · 76352", name:"New Avengers Tower", market:413, price:1329, badge:"Best seller", mono:"76352", tint:["#21403a","#08110f"],
    desc:"954-piece New Avengers Tower from Avengers: Doomsday, the biggest set in the wave."},
+
+  /* ===== Doctor Doom collection ===== */
+  {id:"ht-vvd", cat:"hottoys", hero:"doom", line:"Hot Toys · 1/6 Exclusive", name:"Victor Von Doom Collectible Figure", market:1013, price:3249, badge:"Limited", desc:"Hot Toys 1/6th scale exclusive figure of Victor Von Doom from Avengers: Doomsday, limited to 3,000 pieces worldwide."},
+  {id:"cosbi-doomsday", cat:"hottoys", hero:"doom", line:"Hot Toys · Cosbi", name:"Avengers: Doomsday Cosbi Bobble-Head Collection", market:469, price:1509, badge:"New", desc:"Full set of Hot Toys Cosbi mini bobble-heads from Avengers: Doomsday, including Doctor Doom."},
+  {id:"pop-doom-1636", cat:"funko", hero:"doom", line:"Funko Pop! #1636 · Doomsday", name:"Doctor Doom Funko Pop! (Avengers: Doomsday)", market:56, price:179, badge:"New", desc:"Funko Pop! vinyl bobble-head of Doctor Doom from Avengers: Doomsday (#1636)."},
+  {id:"pop-doom-ff", cat:"funko", hero:"doom", line:"Funko Pop! · Fantastic Four", name:"Doctor Doom Funko Pop! (Fantastic Four)", market:79, price:259, desc:"Funko Pop! vinyl figure of the classic Fantastic Four Doctor Doom."},
+  {id:"pop-doom-mh", cat:"funko", hero:"doom", line:"Funko Pop! · Monster Hunters", name:"Dr. Doom Funko Pop! (Monster Hunters)", market:109, price:349, desc:"Funko Pop! vinyl figure of Dr. Doom from the Marvel Monster Hunters line."},
 
   /* ===== MCU heroes: Iron Man, Captain America, Thor ===== */
   {id:"ht-im42", cat:"hottoys", hero:"ironman", line:"Hot Toys · Movie Masterpiece 1/6", name:"Iron Man Mark XLII Collectible Figure", market:2070, price:6629, badge:"Collector", desc:"1/6th scale Hot Toys Movie Masterpiece figure of the Iron Man Mark XLII armour from Iron Man 3, with LED light-up features and interchangeable parts."},
