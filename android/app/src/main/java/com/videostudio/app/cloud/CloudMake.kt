@@ -173,7 +173,7 @@ object CloudSettings {
             }
         }
         // The cloud phone never asks questions, never sends to the cloud itself and renders on the processor.
-        e.putBoolean("asked_battery", true).putBoolean("cloud_on", false).putString("gpu_render", "false")
+        e.putBoolean("asked_battery", true).putBoolean("cloud_on", false).putBoolean("cloud_free_on", false).putString("gpu_render", "false")
         e.commit()
     }
 }
@@ -259,23 +259,8 @@ object CloudMake {
                     gh.download(repo, byName.getValue("video.mp4"), tmp)
                     val cloudProject = byName["project.json"]?.let { id -> File(dir, "project.cloud.json").also { gh.download(repo, id, it) } }
                     byName["credits.txt"]?.let { id -> gh.download(repo, id, File(dir, "credits.txt")) }
-                    // Stop the phone's own attempt first, so it cannot overwrite the finished video.
-                    if (app.jobs.isRunning(p.id)) {
-                        app.jobs.cancel(p.id)
-                        val until = System.currentTimeMillis() + 90_000
-                        while (app.jobs.isRunning(p.id) && System.currentTimeMillis() < until) Thread.sleep(500)
-                    }
-                    app.jobs.pending.remove(p.id)
-                    val video = p.video(app.store.root)
-                    video.delete(); if (!tmp.renameTo(video)) { tmp.copyTo(video, true); tmp.delete() }
-                    val merged = cloudProject?.let { f -> runCatching { Project.fromJson(JSONObject(f.readText())) }.getOrNull().also { f.delete() } } ?: p
-                    val now = app.store.get(p.id) ?: p
-                    merged.uploads = now.uploads
-                    merged.status = if (now.status == Status.POSTED) Status.POSTED else Status.RENDERED
-                    merged.error = ""
-                    app.store.save(merged)
+                    useCloudVideo(context, p, tmp, cloudProject)
                     home++
-                    com.videostudio.app.work.BackgroundJob.notify(context, p.id, "Video ready: ${merged.displayTitle()}", "Made in the cloud while the phone had stopped the app. Tap to open.")
                 }.onFailure { s.cloudLast = "Cloud: ${it.message?.take(160)}" }.isSuccess
                 if (!ok) continue // try again at the next check
             } else if (p != null && "error.txt" in byName && !phoneFinished(app, p, job.sentAt) && !app.jobs.isRunning(p.id)) {
@@ -291,7 +276,31 @@ object CloudMake {
         return home
     }
 
-    private fun phoneFinished(app: com.videostudio.app.App, p: Project, sentAt: Long): Boolean {
+    /**
+     * Puts a video made in the cloud in place of the phone's (3.32, shared with the 3.35 free cloud): the phone's own
+     * attempt is stopped first so it cannot overwrite it, the cloud's script/credits are kept, and the owner is told.
+     */
+    fun useCloudVideo(context: Context, p: Project, tmp: File, cloudProject: File?) {
+        val app = context.applicationContext as com.videostudio.app.App
+        if (app.jobs.isRunning(p.id)) {
+            app.jobs.cancel(p.id)
+            val until = System.currentTimeMillis() + 90_000
+            while (app.jobs.isRunning(p.id) && System.currentTimeMillis() < until) Thread.sleep(500)
+        }
+        app.jobs.pending.remove(p.id)
+        val video = p.video(app.store.root)
+        video.parentFile?.mkdirs()
+        video.delete(); if (!tmp.renameTo(video)) { tmp.copyTo(video, true); tmp.delete() }
+        val merged = cloudProject?.let { f -> runCatching { Project.fromJson(JSONObject(f.readText())) }.getOrNull().also { f.delete() } } ?: p
+        val now = app.store.get(p.id) ?: p
+        merged.uploads = now.uploads
+        merged.status = if (now.status == Status.POSTED) Status.POSTED else Status.RENDERED
+        merged.error = ""
+        app.store.save(merged)
+        com.videostudio.app.work.BackgroundJob.notify(context, p.id, "Video ready: ${merged.displayTitle()}", "Made in the free cloud while the phone was away. Tap to open.")
+    }
+
+    fun phoneFinished(app: com.videostudio.app.App, p: Project, sentAt: Long): Boolean {
         val v = p.video(app.store.root)
         return !app.jobs.isRunning(p.id) && app.jobs.pending.get(p.id) == null && v.exists() && v.lastModified() > sentAt &&
             (p.status == Status.RENDERED || p.status == Status.POSTED)

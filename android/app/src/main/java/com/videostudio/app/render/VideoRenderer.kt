@@ -51,6 +51,13 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         mode: RenderMode = RenderMode.GPU,
         /** More painters for [RenderMode.PARALLEL]: each draws every n-th frame on its own CPU core. */
         helpers: List<ScenePainter> = emptyList(),
+        /**
+         * 3.35 (owner: "it goes back and starts 30 minutes of rendering again"): with a folder, the video is made in
+         * pieces that are kept on disk ([cuts] = scene starts in seconds), so a render cut off by Android goes on
+         * from the last finished piece instead of from 0 %. Null = one piece, as before.
+         */
+        checkpoint: File? = null,
+        cuts: List<Double> = emptyList(),
         progress: (Float) -> Unit,
     ) {
         // The voice/music mix and its AAC encoding run alongside the video frames, not before them.
@@ -60,16 +67,129 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         out.parentFile?.mkdirs()
         val part = File(out.parentFile, out.name + ".part")
         part.delete()
+        val frames = (durationSec * fps).toInt().coerceAtLeast(1)
+        if (checkpoint == null) {
+            try {
+                encodeRange(painter, helpers, mode, 0, frames, frames, part, MuxState(audioFuture), cancelled, progress)
+            } finally { if (!audioFuture.isDone) audioFuture.cancel(true) }
+        } else {
+            try {
+                val pieces = pieces(frames, cuts)
+                checkpoint.mkdirs()
+                val cfg = File(checkpoint, "encoder.txt")
+                configStart = cfg.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
+                var done = pieces.filter { (a, b) -> pieceOk(checkpoint, a, b) }.sumOf { (a, b) -> b - a }
+                if (done > 0) progress(done.toFloat() / frames)
+                for ((a, b) in pieces) {
+                    if (pieceOk(checkpoint, a, b)) continue
+                    if (cancelled()) throw RenderError("cancelled")
+                    val f = File(checkpoint, "piece_%06d_%06d.mp4".format(a, b))
+                    val tmp = File(checkpoint, f.name + ".part")
+                    tmp.delete()
+                    val before = done
+                    encodeRange(painter, helpers, mode, a, b, frames, tmp, MuxState(null), cancelled) { x ->
+                        progress((before + x * (b - a)) / frames.toFloat())
+                    }
+                    f.delete()
+                    if (!tmp.renameTo(f)) throw RenderError("could not save a finished piece")
+                    cfg.writeText(configStart.toString())
+                    File(checkpoint, f.name + ".ok").writeText("ok")
+                    done += b - a
+                }
+                joinPieces(checkpoint, pieces, part, audioFuture.get())
+            } catch (e: java.util.concurrent.ExecutionException) {
+                throw e.cause ?: e
+            } finally { if (!audioFuture.isDone) audioFuture.cancel(true) }
+            progress(1f)
+        }
+        if (part.length() < 10_000) throw RenderError("the encoder produced no video")
+        out.delete()
+        if (!part.renameTo(out)) throw RenderError("could not save the video file")
+    }
 
+    /** Pieces of the video [first, last) in frames, cut at scene starts, each at least about 3 s (at most ~20). */
+    fun pieces(frames: Int, cuts: List<Double>): List<Pair<Int, Int>> {
+        val min = fps * 3
+        val max = fps * 20
+        val marks = (cuts.map { (it * fps).toInt() } + frames).filter { it in 1..frames }.distinct().sorted()
+        val out = ArrayList<Pair<Int, Int>>()
+        var a = 0
+        for (m in marks) {
+            while (m - a > max) { out += a to a + max; a += max }
+            if (m - a >= min || m == frames) { if (m > a) out += a to m; a = m }
+        }
+        if (a < frames) out += a to frames
+        // A tiny last piece joins the one before it.
+        if (out.size >= 2 && out.last().let { it.second - it.first } < fps) {
+            val l = out.removeAt(out.lastIndex); val p = out.removeAt(out.lastIndex); out += p.first to l.second
+        }
+        return out
+    }
+
+    private fun pieceOk(dir: File, a: Int, b: Int): Boolean {
+        val f = File(dir, "piece_%06d_%06d.mp4".format(a, b))
+        return File(dir, f.name + ".ok").exists() && f.length() > 1000
+    }
+
+    /** Joins the finished pieces (video only) and the voice/music track into one MP4, without encoding again. */
+    private fun joinPieces(dir: File, pieces: List<Pair<Int, Int>>, part: File, audio: EncodedAudio) {
+        val muxer = MediaMuxer(part.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var started = false
+        try {
+            var videoTrack = -1
+            val buf = ByteBuffer.allocate(4 * 1024 * 1024)
+            val info = MediaCodec.BufferInfo()
+            for ((a, b) in pieces) {
+                val ex = MediaExtractor()
+                try {
+                    ex.setDataSource(File(dir, "piece_%06d_%06d.mp4".format(a, b)).absolutePath)
+                    val t = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                    ex.selectTrack(t)
+                    if (!started) {
+                        videoTrack = muxer.addTrack(ex.getTrackFormat(t))
+                        val audioTrack = muxer.addTrack(audio.format)
+                        muxer.start(); started = true
+                        val ai = MediaCodec.BufferInfo()
+                        for (s in audio.samples) { ai.set(0, s.data.size, s.ptsUs, s.flags); muxer.writeSampleData(audioTrack, ByteBuffer.wrap(s.data), ai) }
+                    }
+                    val offset = a * 1_000_000L / fps
+                    while (true) {
+                        buf.clear()
+                        val n = ex.readSampleData(buf, 0)
+                        if (n < 0) break
+                        val key = ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                        info.set(0, n, ex.sampleTime + offset, if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                        muxer.writeSampleData(videoTrack, buf, info)
+                        ex.advance()
+                    }
+                } finally { ex.release() }
+            }
+        } finally {
+            runCatching { if (started) muxer.stop() }
+            muxer.release()
+        }
+        if (!started) throw RenderError("no finished pieces to join")
+    }
+
+    /** Draws and encodes frames [first, last) of [frames] into [part] (with the audio when [mux] has it). */
+    private fun encodeRange(
+        painter: ScenePainter, helpers: List<ScenePainter>, mode: RenderMode, first: Int, last: Int, frames: Int,
+        part: File, mux: MuxState, cancelled: () -> Boolean, progress: (Float) -> Unit,
+    ) {
+        val count = last - first
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         // Best settings first; phones whose encoder refuses some of them fall back step by step.
+        // 3.35: the setting that worked is kept, so every piece of one video has the same encoder settings.
         val attempts = listOf(Triple(true, true, true), Triple(true, true, false), Triple(false, true, false), Triple(false, false, false))
         var surface: Surface? = null
-        for ((high, extras, speed) in attempts) {
+        for ((n, cfg) in attempts.withIndex()) {
+            if (n < configStart) continue
+            val (high, extras, speed) = cfg
             try {
                 encoder.configure(videoFormat(high, extras, speed), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 surface = encoder.createInputSurface()
                 encoder.start()
+                configStart = n
                 break
             } catch (e: Exception) {
                 runCatching { encoder.reset() }
@@ -77,7 +197,6 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         }
         if (surface == null) {
             encoder.release()
-            audioFuture.cancel(true)
             throw RenderError("This phone's video encoder does not support ${width}x$height. Try 720p in Settings.")
         }
 
@@ -86,12 +205,10 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         val drawer = TextureDrawer()
         val scale = width / ScenePainter.W
         val info = MediaCodec.BufferInfo()
-        val mux = MuxState(audioFuture)
-        val frames = (durationSec * fps).toInt().coerceAtLeast(1)
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        // CPU modes: [workers] painters, each drawing frames i where i % workers == its number, in
-        // order, into its own two bitmaps. This (GL) thread takes frame i from worker i % workers.
+        // CPU modes: [workers] painters, each drawing frames i where (i - first) % workers == its number, in
+        // order, into its own two bitmaps. This (GL) thread takes frame i from worker (i - first) % workers.
         val painters = when (mode) { RenderMode.GPU -> emptyList(); RenderMode.PARALLEL -> listOf(painter) + helpers; RenderMode.ONE_THREAD -> listOf(painter) }
         val workers = painters.size
         val threaded = mode == RenderMode.PARALLEL
@@ -110,8 +227,8 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
             Thread({
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
                 try {
-                    var i = k
-                    while (i < frames) {
+                    var i = first + k
+                    while (i < last) {
                         if (stop.get()) return@Thread
                         val bmp = pools[k].poll(30, java.util.concurrent.TimeUnit.SECONDS) ?: throw RenderError("the encoder stalled")
                         paint(p, bmp, i)
@@ -128,7 +245,7 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         // texture that is then encoded with an exact 1/fps timestamp, so quality is unchanged.
         val gpu = if (mode == RenderMode.GPU) GpuFrames(painter, width, height, scale, fps) else null
         try {
-            for (i in 0 until frames) {
+            for (i in first until last) {
                 if (cancelled()) throw RenderError("cancelled")
                 if (gpu != null) {
                     gpu.frame(i)
@@ -137,7 +254,7 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
                     paint(painter, bmp, i)
                     drawer.draw(bmp)
                 } else {
-                    val k = i % workers
+                    val k = (i - first) % workers
                     // Generous: a scene's pictures load on its first frame. Only a real hang stops the render.
                     val item = readies[k].poll(FRAME_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
                         ?: throw RenderError("frame ${i + 1} of $frames did not finish drawing in $FRAME_TIMEOUT_S s")
@@ -146,9 +263,9 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
                     drawer.draw(bmp)
                     pools[k].put(bmp)
                 }
-                egl.present(i * 1_000_000_000L / fps)
+                egl.present((i - first) * 1_000_000_000L / fps)
                 drain(encoder, info, muxer, mux, end = false)
-                if (i % 15 == 0) progress(i.toFloat() / frames)
+                if ((i - first) % 15 == 0) progress((i - first).toFloat() / count)
             }
             drain(encoder, info, muxer, mux, end = true)
             progress(1f)
@@ -166,12 +283,12 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
             surface.release()
             runCatching { if (mux.started) muxer.stop() }
             muxer.release()
-            if (!audioFuture.isDone) audioFuture.cancel(true)
         }
-        if (!mux.started || part.length() < 10_000) throw RenderError("the encoder produced no video")
-        out.delete()
-        if (!part.renameTo(out)) throw RenderError("could not save the video file")
+        if (!mux.started || part.length() < 1000) throw RenderError("the encoder produced no video")
     }
+
+    /** The first encoder setting to try (3.35: the one that worked for the first piece of this video). */
+    @Volatile private var configStart = 0
 
     /**
      * [high]: H.264 High profile (better quality per bit than Baseline). [extras]: variable bitrate
@@ -201,7 +318,7 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
             }
         }
 
-    private class MuxState(val audio: java.util.concurrent.Future<EncodedAudio>) {
+    private class MuxState(val audio: java.util.concurrent.Future<EncodedAudio>?) {
         var videoTrack = -1
         var started = false
         var videoFormat: MediaFormat? = null
@@ -212,8 +329,20 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
     /** Starts the muxer once the video format is known and the audio is encoded ([wait]: block for the audio). */
     private fun startMuxer(muxer: MediaMuxer, mux: MuxState, wait: Boolean) {
         val vf = mux.videoFormat ?: return
-        if (mux.started || (!wait && !mux.audio.isDone)) return
-        val audio = try { mux.audio.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+        if (mux.started) return
+        val future = mux.audio
+        if (future == null) {
+            // 3.35: a piece of a longer video: picture only (the sound is added when the pieces are joined).
+            mux.videoTrack = muxer.addTrack(vf)
+            muxer.start()
+            mux.started = true
+            val vi = MediaCodec.BufferInfo()
+            for (s in mux.waiting) { vi.set(0, s.data.size, s.ptsUs, s.flags); muxer.writeSampleData(mux.videoTrack, ByteBuffer.wrap(s.data), vi) }
+            mux.waiting.clear()
+            return
+        }
+        if (!wait && !future.isDone) return
+        val audio = try { future.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
         mux.videoTrack = muxer.addTrack(vf)
         val audioTrack = muxer.addTrack(audio.format)
         muxer.start()

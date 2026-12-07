@@ -1,0 +1,60 @@
+# 3.35 Video Studio free cloud worker (owner: "if I go offline or minimise the app, the work must still get done").
+# Always one worker online: each run queues the next one the moment its virtual phone is up, then makes every video
+# job the phone sends (encrypted, through the free ntfy.sh relay) for about 5 hours. Public repository = free minutes.
+# To pause the cloud: add the file android/cloud/worker.off (or disable this workflow in the Actions tab).
+name: Cloud worker
+run-name: Video Studio free cloud worker
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/cloud-worker.yml
+      - android/cloud/worker/**
+permissions:
+  contents: write
+  actions: write
+  id-token: write
+concurrency:
+  group: videostudio-cloud-worker
+  cancel-in-progress: false
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build the app (same code as the phone)
+        run: cd android && ./gradlew -q :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../app.apk
+      - name: Tools
+        run: |
+          pip install --quiet cryptography
+          # For the worker inside the emulator step (never printed).
+          printf '%s' "$ACTIONS_ID_TOKEN_REQUEST_URL" > ~/.vs_oidc_url
+          printf '%s' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" > ~/.vs_oidc_tok
+          chmod 600 ~/.vs_oidc_url ~/.vs_oidc_tok
+      - name: Hardware acceleration for the virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Make videos on a virtual Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 android/cloud/worker/worker.py
+      - name: Tidy up
+        if: always()
+        run: rm -f ~/.vs_oidc_url ~/.vs_oidc_tok

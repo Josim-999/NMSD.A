@@ -39,11 +39,15 @@ class App : Application() {
         // off are started again right away, so every video finishes by itself.
         runCatching { jobs.resumePending() }
         runCatching { com.videostudio.app.cloud.CloudMake.collectInBackground(this) }
-        if (settings.cloudJobs.isNotEmpty()) runCatching { com.videostudio.app.work.BackgroundJob.scheduleWatch(this) }
+        runCatching { com.videostudio.app.cloud.FreeCloud.tickInBackground(this) }
+        if (settings.cloudJobs.isNotEmpty() || com.videostudio.app.cloud.FreeCloud.active(this)) runCatching { com.videostudio.app.work.BackgroundJob.scheduleWatch(this) }
         // 3.33: the moment the phone is online again (mobile data or Wi-Fi turned on), waiting jobs go on by themselves.
         runCatching {
             getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) { runCatching { jobs.resumePending(force = true) } }
+                override fun onAvailable(network: android.net.Network) {
+                    runCatching { jobs.resumePending(force = true) }
+                    runCatching { com.videostudio.app.cloud.FreeCloud.tickInBackground(this@App) }
+                }
             })
         }
     }

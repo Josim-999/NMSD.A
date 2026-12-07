@@ -1,0 +1,19 @@
+# 3.35: proves the free cloud end to end: sends one job like the phone does and waits for the encrypted video.
+name: Cloud worker test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/cloud-worker-test.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install --quiet cryptography
+      - run: python3 android/cloud/worker/send_test.py
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}

@@ -377,6 +377,17 @@ class Settings(context: Context) {
     @Synchronized fun addCloudJob(j: CloudJob) = put("cloud_jobs", (cloudJobs.filter { it.projectId != j.projectId } + j).joinToString("\n") { "${it.projectId}|${it.jobId}|${it.sentAt}" })
     @Synchronized fun removeCloudJob(jobId: String) = put("cloud_jobs", cloudJobs.filter { it.jobId != jobId }.joinToString("\n") { "${it.projectId}|${it.jobId}|${it.sentAt}" })
 
+    /**
+     * 3.35: the zero-setup free cloud (no token, nothing to set up): every new video is also sent, encrypted, to the
+     * always-on free cloud worker the moment it starts, and the finished video comes home by itself.
+     */
+    var freeCloudOn: Boolean
+        get() = p.getBoolean("cloud_free_on", true)
+        set(v) = p.edit().putBoolean("cloud_free_on", v).apply()
+    /** 3.35: free-cloud jobs in flight, as a JSON array (see FreeCloud.Job). Never sent anywhere. */
+    var freeCloudJobs: String get() = str("cloud_free_jobs", "[]"); set(v) = p.edit().putString("cloud_free_jobs", v).commit().let { }
+    var freeCloudLast: String get() = str("cloud_free_last"); set(v) = put("cloud_free_last", v)
+
     /** 3.32: the one-time "let Video Studio work in the background" question was shown. */
     var askedBattery: Boolean
         get() = p.getBoolean("asked_battery", false)

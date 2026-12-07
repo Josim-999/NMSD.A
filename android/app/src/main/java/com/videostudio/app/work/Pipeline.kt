@@ -667,7 +667,12 @@ class Pipeline(
         // Acronyms are spelled out for the voice (RLHF -> R-L-H-F); the captions keep the written words.
         val script = Speech.forVoice(p.scenes.joinToString(" ") { it.say.trim() })
         step("Recording the voice", null)
-        val expressive: VoiceResult? = if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
+        // 3.35: a job cut off by Android keeps its voice (same script, same voice settings), so the render can go on
+        // from its saved pieces instead of starting again.
+        val voiceKey = sha1("$script|${p.voice}|${settings.voiceRate}|${settings.expressiveVoice}|${settings.expressiveVoiceName}")
+        val reused = savedVoice(dir, voiceKey)
+        if (reused != null) log("Voice: using the one recorded before this job was cut off (${reused.voice}).")
+        val expressive: VoiceResult? = reused ?: if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
             log("Voice: expressive Gemini voice (${settings.expressiveVoiceName})…")
             GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
         }.onFailure { log("The expressive voice is not available right now (${it.message?.take(80)}); using the Microsoft voice.") }.getOrNull() else null
@@ -697,6 +702,7 @@ class Pipeline(
             throw NoNaturalVoice("No natural voice could be reached right now ($lastErr). Video Studio never uses a robotic voice, so it will record this video again by itself in a few minutes.")
         }
         p.voiceUsed = voice.voice
+        if (reused == null) saveVoice(dir, voiceKey, voice)
         File(dir, "words.json").writeText(
             JSONArray(voice.words.map { JSONObject().put("word", it.text).put("start", it.start).put("end", it.end) }).toString()
         )
@@ -855,6 +861,13 @@ class Pipeline(
             drops = drops,
             pulses = pulses,
         )
+        // 3.35: finished pieces of this exact video (same voice, timing, size and app version) are kept on disk, so a
+        // render cut off by Android goes on from where it stopped. Pieces of an older version of the video are removed.
+        val pieceKey = sha1("$voiceKey|${timeline.spans.joinToString(",") { "%.3f".format(it.start) }}|$w|$h|$fps|${com.videostudio.app.BuildConfig.VERSION_CODE}|${p.scenes.joinToString("|") { it.say + it.type + it.query }}").take(16)
+        val piecesRoot = File(dir, "render_pieces")
+        piecesRoot.listFiles()?.filter { it.name != pieceKey }?.forEach { it.deleteRecursively() }
+        val pieces = File(piecesRoot, pieceKey)
+        if ((pieces.list()?.count { it.endsWith(".ok") } ?: 0) > 0) log("Going on from the finished part of the render (kept when the job was cut off).")
         step("Getting ready to render", null)
         log(String.format("Rendering ${w}x$h at $fps fps, %.1f s…", timeline.duration))
         val started = System.currentTimeMillis()
@@ -881,7 +894,8 @@ class Pipeline(
                     val t0 = System.currentTimeMillis()
                     if (mode == RenderMode.GPU) settings.gpuAttempt = true
                     try {
-                        renderer.render(painter, timeline.duration, voice.audio, audioPlan, p.video(store.root), cancelled, mode, helpers) { f ->
+                        renderer.render(painter, timeline.duration, voice.audio, audioPlan, p.video(store.root), cancelled, mode, helpers,
+                            checkpoint = pieces, cuts = timeline.spans.map { it.start }) { f ->
                             // Live speed and time left, so a long render never looks stuck.
                             val secs = (System.currentTimeMillis() - t0) / 1000.0
                             val left = if (f > 0.03f) (secs / f * (1 - f)).toInt() else -1
@@ -909,12 +923,33 @@ class Pipeline(
         } finally {
             painter.release()
         }
+        piecesRoot.deleteRecursively() // the video is whole: its pieces are no longer needed
         p.durationSec = timeline.duration
         p.status = if (p.uploads.isNotEmpty()) Status.POSTED else Status.RENDERED
         p.error = ""
         store.save(p)
         val total = (System.currentTimeMillis() - makeStart) / 1000
         log(String.format("Video ready: rendering took %d s; whole video %d min %02d s.", (System.currentTimeMillis() - started) / 1000, total / 60, total % 60))
+    }
+
+    private fun sha1(s: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** 3.35: the voice recorded for this exact script and voice settings, if it is still on disk. */
+    private fun savedVoice(dir: File, key: String): VoiceResult? = runCatching {
+        val o = JSONObject(File(dir, "voice_saved.json").readText())
+        if (o.getString("key") != key) return null
+        val audio = File(dir, o.getString("file"))
+        if (!audio.exists() || audio.length() < 1000) return null
+        val a = o.getJSONArray("words")
+        val words = (0 until a.length()).map { a.getJSONObject(it) }.map { Word(it.getString("t"), it.getDouble("s"), it.getDouble("e")) }
+        VoiceResult(audio, words, o.getDouble("seconds"), o.getString("voice"))
+    }.getOrNull()
+
+    private fun saveVoice(dir: File, key: String, v: VoiceResult) = runCatching {
+        val a = JSONArray(v.words.map { JSONObject().put("t", it.text).put("s", it.start).put("e", it.end) })
+        File(dir, "voice_saved.json").writeText(JSONObject().put("key", key).put("file", v.audio.name).put("seconds", v.seconds)
+            .put("voice", v.voice).put("words", a).toString())
     }
 
     /** How many painters draw at once on the CPU: one per two cores, up to 4, limited by the memory Android gives the app. */

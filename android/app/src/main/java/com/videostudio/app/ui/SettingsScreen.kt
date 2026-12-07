@@ -109,6 +109,27 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 } else Hint("Background work: allowed.")
             }
 
+            // 3.35: the zero-setup free cloud (nothing to set up): videos finish even when the phone is offline or the app is closed.
+            Section("Free cloud: videos finish even when your phone is offline") {
+                var freeOn by remember { mutableStateOf(s.freeCloudOn) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = freeOn, onCheckedChange = { freeOn = it; s.freeCloudOn = it })
+                    Spacer(Modifier.width(8.dp)); Text("Also make every new video on the free cloud")
+                }
+                Hint("Nothing to set up. The moment a video starts, it is also sent (encrypted) to an always-on free cloud phone that writes, voices and renders it. Go offline, minimise or close the app: the finished video comes back by itself when the phone is online again. Whichever finishes first wins. Social sign-ins are never sent.")
+                if (s.freeCloudLast.isNotBlank()) Hint(s.freeCloudLast)
+                val freeScope = rememberCoroutineScope()
+                var freeStatus by remember { mutableStateOf("") }
+                val inFlight = com.videostudio.app.cloud.FreeCloud.jobs(ctx).size
+                if (inFlight > 0) TextButton(onClick = {
+                    freeScope.launch {
+                        val n = withContext(Dispatchers.IO) { runCatching { com.videostudio.app.cloud.FreeCloud.tick(ctx) }.getOrDefault(0) }
+                        freeStatus = if (n > 0) "$n video(s) came back from the free cloud." else "Still being made in the free cloud ($inFlight). ${s.freeCloudLast}"
+                    }
+                }) { Text("Check the free cloud now") }
+                if (freeStatus.isNotBlank()) Hint(freeStatus)
+            }
+
             Section("Cloud: a free virtual phone also makes every video") {
                 Hint("Even if this phone kills the app, the same video is made on a free virtual Android phone in your own GitHub (GitHub Actions: free and unlimited for public repositories) and comes back to this app by itself. Your AI keys go only as an encrypted GitHub secret; YouTube, Buffer and other sign-ins never leave this phone.")
                 var token by remember { mutableStateOf(s.cloudToken) }

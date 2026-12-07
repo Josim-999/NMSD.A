@@ -125,6 +125,8 @@ class Jobs(
         val p = store.get(projectId) ?: throw IllegalStateException("This video was deleted.")
         when (kind) {
             KIND_SCRIPT -> {
+                // 3.35: a one-tap video goes to the free cloud right away too, so it is made even if the phone goes offline.
+                if (extra == AUTO) com.videostudio.app.cloud.FreeCloud.submitInBackground(context, projectId)
                 pl.writeScript(p, extra.removePrefix(AUTO).removePrefix(FEEDBACK))
                 // "auto": the one-tap New video path goes straight on to the finished video.
                 if (extra == AUTO) {
@@ -142,6 +144,7 @@ class Jobs(
             KIND_RENDER -> {
                 // 3.32: the same video is also made on a free cloud phone; whichever finishes first wins.
                 com.videostudio.app.cloud.CloudMake.sendInBackground(context, settings, store, projectId)
+                com.videostudio.app.cloud.FreeCloud.submitInBackground(context, projectId) // 3.35: zero-setup free cloud
                 pl.render(p)
             }
             KIND_UPLOAD -> if (extra == SCHEDULED) pl.uploadScheduled(p) else pl.uploadYouTube(p, extra.ifBlank { "public" })
