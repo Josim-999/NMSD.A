@@ -149,6 +149,7 @@ class Jobs(
             }
             KIND_UPLOAD -> if (extra == SCHEDULED) pl.uploadScheduled(p) else pl.uploadYouTube(p, extra.ifBlank { "public" })
             KIND_AUTOPOST -> pl.autoPostAll(p)
+            KIND_DUBS -> pl.makeDubs(p) // 3.36: the voice in the 5 languages
             else -> throw IllegalStateException("Unknown job $kind")
         }
     }
@@ -302,6 +303,7 @@ class Jobs(
         const val KIND_RENDER = "render"
         const val KIND_UPLOAD = "upload"
         const val KIND_AUTOPOST = "autopost"
+        const val KIND_DUBS = "dubs"
         const val AUTO = "auto"
         const val FEEDBACK = "fb:"
         const val SCHEDULED = "scheduled"

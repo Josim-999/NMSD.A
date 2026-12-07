@@ -545,6 +545,9 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
         }
     }
 
+    // 3.36: the 5 languages on this video (Hindi, Bangla, Spanish, French, Portuguese).
+    if (s.multiLanguage) Section("🌍 Voice languages") { VoiceLanguages(app, freshProject()) }
+
     Section("Or post in each app yourself") {
         Hint("Uses the apps on this phone, where you are already signed in. Each app opens with the video, and its own caption and hashtags (made for that app) are copied: long-press the caption box → Paste, tap Post, come back, and the next app opens.")
         // 3.30: multi-language on Meta. Meta does the voice translation itself; apps cannot switch it on for you.
@@ -975,5 +978,45 @@ private fun AutoPostSetup(app: App) {
         for (pl in com.videostudio.app.upload.AutoPost.PLATFORMS) FilterChip(selected = pl in plats, onClick = {
             plats = if (pl in plats) plats - pl else plats + pl; s.autoPostPlatforms = com.videostudio.app.upload.AutoPost.PLATFORMS.filter { it in plats }
         }, label = { Text(com.videostudio.app.upload.AutoPost.name(pl), fontSize = 12.sp) })
+    }
+}
+
+
+/**
+ * 3.36: the video's voice in Hindi, Bangla, Spanish, French and Portuguese. YouTube lets only YouTube Studio add audio
+ * languages (no app may), so this makes them ready and opens the right page: Languages -> Add language -> Dub ->
+ * upload the file. Viewers then pick their audio language, and YouTube keeps it for their next videos.
+ */
+@Composable
+private fun VoiceLanguages(app: com.videostudio.app.App, p: com.videostudio.app.data.Project) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val dir = p.dir(app.store.root)
+    val names = com.videostudio.app.ai.Translate.FIVE.associateWith { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }
+    var dubs by remember { mutableStateOf(names.keys.filter { java.io.File(dir, "dub_$it.m4a").exists() }) }
+    val ytId = runCatching { java.io.File(dir, "yt_languages.txt").readText().trim() }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: p.uploads.lastOrNull { it.platform == "youtube" }?.url?.let { com.videostudio.app.upload.YouTube.idFromUrl(it) }
+    Hint(if (ytId != null && java.io.File(dir, "yt_languages.txt").exists()) "✅ YouTube: title, description and subtitles in Hindi, Bangla, Spanish, French, Portuguese and more."
+        else "YouTube gets the title, description and subtitles in the 5 languages when it is posted (through Buffer too, once you sign in to YouTube in Settings).")
+    Hint(if (dubs.isEmpty()) "Voice: not made yet. It is made by itself after posting, or tap below."
+        else "Voice ready in: ${dubs.joinToString { names[it] ?: it }}. On YouTube: open Languages → Add language → Add dub → pick the file for that language. Viewers then choose the audio language (⚙ → Audio track), and YouTube keeps their choice for the next videos.")
+    Button(enabled = !app.jobs.isRunning(p.id) && p.video(app.store.root).exists(), modifier = Modifier.fillMaxWidth(), onClick = {
+        app.jobs.run(p.id, com.videostudio.app.work.Jobs.KIND_DUBS) { pipeline -> pipeline.makeDubs(app.store.get(p.id) ?: p) }
+        toast(ctx, "Recording the voice in 5 languages…")
+    }) { Text(if (dubs.isEmpty()) "Make the voice in 5 languages" else "Make them again / missing ones") }
+    if (dubs.isNotEmpty()) {
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            dubs = names.keys.filter { java.io.File(dir, "dub_$it.m4a").exists() }
+            val uris = ArrayList(dubs.map { code ->
+                val named = java.io.File(dir, "voice_${names[code]}.m4a")
+                runCatching { java.io.File(dir, "dub_$code.m4a").copyTo(named, overwrite = true) }
+                com.videostudio.app.upload.Share.uri(ctx, named)
+            })
+            val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("audio/mp4").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            runCatching { ctx.startActivity(Intent.createChooser(send, "Save the 5 voice files (e.g. to Files or Drive)")) }
+        }) { Text("Save / share the ${dubs.size} voice files") }
+        if (ytId != null) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://studio.youtube.com/video/$ytId/translations"))) }
+        }) { Text("Open this video's languages in YouTube Studio") }
     }
 }

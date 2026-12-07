@@ -23,6 +23,8 @@
   the line's own words/numbers; never bring back wireframe/neon/tunnel looks for built-in 3D. Top half keeps pictures.
 - Free cloud (3.35): every video also goes, encrypted, to the always-on free worker (cloud-worker.yml + worker.py + Vercel
   key opener); keep it zero-setup, keep renders resumable (VideoRenderer pieces, voice reuse); never commit the opener's key.
+- Five languages (3.36): Translate.FIVE (hi, bn, es, fr, pt) always first on every video and every YouTube route (Buffer
+  too, via Languages.kt); dubs are natural voices only; no platform API takes extra audio tracks, so say so honestly.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

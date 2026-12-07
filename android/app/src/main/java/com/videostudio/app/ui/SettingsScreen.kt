@@ -461,18 +461,21 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 }
                 // 3.30: multi-language (viewers in other countries pick their language).
                 var ml by remember { mutableStateOf(s.multiLanguage) }
-                ToggleRow("Multi-language (other countries)", "YouTube shows each viewer the title and description in their own language and lets them pick subtitles in it (CC menu). One free AI call per upload. On Facebook and Instagram, also turn on Meta's \"Translate your voice with Meta AI\" when you post (viewers then hear the voice in their language).", ml) { ml = it; s.multiLanguage = it }
+                ToggleRow("Multi-language: Hindi, Bangla, Spanish, French, Portuguese", "Every video in 5 languages most people know: YouTube shows each viewer the title and description in their language, with subtitles in it (also for videos posted through Buffer, once you sign in to YouTube here), and keeps it for their next video. The voice is made in all 5 too (natural voices) to add as YouTube audio languages. On Facebook and Instagram, turn on Meta's \"Translate your voice with Meta AI\" once in the professional dashboard (viewers then hear the voice in their language).", ml) { ml = it; s.multiLanguage = it }
                 if (ml) {
+                    var dv by remember { mutableStateOf(s.dubVoices) }
+                    ToggleRow("Voice in the 5 languages", "After posting, the video's voice is recorded in Hindi, Bangla, Spanish, French and Portuguese with natural voices, with the same music. Add them on YouTube from the video's page (\"Voice languages\"): viewers then pick the audio language.", dv) { dv = it; s.dubVoices = it }
+                    Text("The 5 above are always on; tap more for titles and descriptions only.", fontSize = 12.sp)
                     var langs by remember { mutableStateOf(s.languages) }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((code, name) in com.videostudio.app.ai.Translate.LANGUAGES) FilterChip(selected = code in langs, onClick = {
-                            langs = if (code in langs) langs - code else langs + code; s.languages = langs
+                            langs = com.videostudio.app.ai.Translate.withFive(if (code in langs) langs - code else langs + code); s.languages = langs
                         }, label = { Text(name, fontSize = 12.sp) })
                     }
                     var tracks by remember { mutableStateOf(s.subtitleTracks) }
                     Text("Subtitle tracks (English + the first ones above): $tracks", fontSize = 12.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (n in listOf(0, 3, 5, 8)) FilterChip(selected = tracks == n, onClick = { tracks = n; s.subtitleTracks = n }, label = { Text(if (n == 0) "Titles only" else "$n", fontSize = 12.sp) })
+                        for (n in listOf(5, 8)) FilterChip(selected = tracks == n, onClick = { tracks = n; s.subtitleTracks = n }, label = { Text("$n", fontSize = 12.sp) })
                     }
                 }
                 var st by remember { mutableStateOf(s.stutter12) }

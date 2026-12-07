@@ -199,12 +199,23 @@ class Settings(context: Context) {
 
     /** 3.30: the languages (codes from Translate.LANGUAGES), most important first. */
     var languages: List<String>
-        get() = str("languages", com.videostudio.app.ai.Translate.DEFAULT.joinToString(",")).split(",").map { it.trim() }.filter { it in com.videostudio.app.ai.Translate.LANGUAGES }
+        // 3.36: Hindi, Bangla, Spanish, French and Portuguese are always there, first.
+        get() = com.videostudio.app.ai.Translate.withFive(str("languages", com.videostudio.app.ai.Translate.DEFAULT.joinToString(",")).split(",").map { it.trim() })
         set(v) = put("languages", v.filter { it in com.videostudio.app.ai.Translate.LANGUAGES }.distinct().joinToString(","))
+
+    /** 3.36: the video's voice in the five languages (natural voices, ready to add as YouTube audio tracks). On by default. */
+    var dubVoices: Boolean
+        get() = p.getBoolean("dub_voices", true)
+        set(v) = p.edit().putBoolean("dub_voices", v).apply()
+
+    /** 3.36: videos posted to YouTube through Buffer still waiting for their languages ("id:firstTryMs"). */
+    var languagesPending: List<String>
+        get() = str("languages_pending", "").split(",").filter { it.isNotBlank() }
+        set(v) = put("languages_pending", v.distinctBy { it.substringBefore(':') }.joinToString(","))
 
     /** 3.30: how many of them also get a subtitle track (each costs 400 of YouTube's 10,000 daily API units). */
     var subtitleTracks: Int
-        get() = p.getInt("subtitle_tracks", 5)
+        get() = p.getInt("subtitle_tracks", 5).coerceAtLeast(5) // 3.36: the five languages always get theirs
         set(v) = p.edit().putInt("subtitle_tracks", v.coerceIn(0, 15)).apply()
 
     /** Time zone of the audience for scheduled posts (IANA id). */

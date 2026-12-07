@@ -478,4 +478,15 @@ class FeatureGuardTest {
         assertTrue(pl.contains("checkpoint = pieces") && pl.contains("savedVoice(dir, voiceKey)"))
         assertTrue(File("src/main/java/com/videostudio/app/cloud/CloudMake.kt").readText().contains("putBoolean(\"cloud_free_on\", false)"))
     }
+
+    @Test fun fiveLanguagesOnEveryVideo() {
+        // 3.36, owner: "3-5 languages most people know (Bangla, Hindi, Spanish, French...) on all my videos, every platform".
+        val t = File("src/main/java/com/videostudio/app/ai/Translate.kt").readText()
+        assertTrue(t.contains("val FIVE = listOf(\"hi\", \"bn\", \"es\", \"fr\", \"pt\")") && t.contains("fun withFive("))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains("fun makeDubs(") && pl.contains("fun addLanguagesToYouTube(") && pl.contains("audioplan.json"))
+        val yt = File("src/main/java/com/videostudio/app/upload/YouTube.kt").readText()
+        assertTrue(yt.contains("fun findUpload(") && yt.contains("fun setLocalizations(") && yt.contains("put(\"defaultAudioLanguage\", \"en\")"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/Languages.kt").exists())
+    }
 }

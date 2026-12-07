@@ -861,6 +861,8 @@ class Pipeline(
             drops = drops,
             pulses = pulses,
         )
+        // 3.36: the same music and sound effects go under each language's dubbed voice later.
+        runCatching { File(dir, "audioplan.json").writeText(AudioMix.toJson(audioPlan)) }
         // 3.35: finished pieces of this exact video (same voice, timing, size and app version) are kept on disk, so a
         // render cut off by Android goes on from where it stopped. Pieces of an older version of the video are removed.
         val pieceKey = sha1("$voiceKey|${timeline.spans.joinToString(",") { "%.3f".format(it.start) }}|$w|$h|$fps|${com.videostudio.app.BuildConfig.VERSION_CODE}|${p.scenes.joinToString("|") { it.say + it.type + it.query }}").take(16)
@@ -989,6 +991,102 @@ class Pipeline(
         return out
     }
 
+    /**
+     * 3.36 (owner: "these videos should be available in 5 languages... in every social platform"): the video's voice in
+     * Hindi, Bangla, Spanish, French and Portuguese, each a finished soundtrack (natural voice + the same music and
+     * sound effects) the length of the video, saved as dub_<code>.m4a next to it. Natural voices only (Gemini's when
+     * the owner uses it, Microsoft's neural voices next, never the phone's); a language that fails is simply tried
+     * again next time. Never fails the job. Returns the languages that have a dub.
+     */
+    fun makeDubs(p: Project): List<String> {
+        if (!settings.multiLanguage || !settings.dubVoices) return emptyList()
+        val dir = p.dir(store.root)
+        val plan = runCatching { AudioMix.fromJson(File(dir, "audioplan.json").readText()) }.getOrNull()
+        if (plan == null || !p.video(store.root).exists()) { log("Voice languages: render the video again to add them."); return emptyList() }
+        val localized = translations(p)
+        val done = ArrayList<String>()
+        val female = Voices.find(p.voice).label.contains("female")
+        val renderer = VideoRenderer(16, 16)
+        for (code in com.videostudio.app.ai.Translate.FIVE) {
+            if (cancelled()) break
+            val out = File(dir, "dub_$code.m4a")
+            val lines = localized[code]?.lines.orEmpty()
+            val key = sha1(lines.joinToString("|") + "|" + p.voice + "|" + plan.durationSec)
+            val keyFile = File(dir, "dub_$code.key")
+            if (out.exists() && runCatching { keyFile.readText() }.getOrNull() == key) { done += code; continue }
+            if (lines.isEmpty()) continue
+            val name = com.videostudio.app.ai.Translate.LANGUAGES[code] ?: code
+            step("Voice in $name", null)
+            val text = Speech.forVoice(lines.joinToString(" ") { it.trim() })
+            val result = runCatching { dubVoice(code, text, female, plan.durationSec, File(dir, "dub_voice_$code")) }
+                .onFailure { log("Voice in $name: not available right now (${it.message?.take(70)}); tried again next time.") }.getOrNull() ?: continue
+            runCatching {
+                RenderGate.with(RenderGate.decode) { renderer.writeSoundtrack(result.audio, plan, out) }
+                keyFile.writeText(key)
+                done += code
+                log(String.format("Voice in %s: %.0f s (%s).", name, result.seconds, result.voice))
+            }.onFailure { log("Voice in $name: ${it.message?.take(80)}") }
+            result.audio.delete()
+        }
+        if (done.isNotEmpty()) log("Voice languages ready: ${done.joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }}.")
+        return done
+    }
+
+    /** One language's voice, fitted to the video: Gemini's natural voice first (free keys, then paid), Microsoft's next. */
+    private fun dubVoice(code: String, text: String, female: Boolean, videoSec: Double, base: File): VoiceResult {
+        if (settings.expressiveVoice) {
+            val keys = settings.geminiFreeKeys + listOfNotNull(settings.geminiKey.takeIf { it.isNotBlank() })
+            for (k in keys) {
+                val r = runCatching { GeminiTts.speak(k, text, settings.expressiveVoiceName, File(base.path + ".wav")) }.getOrNull() ?: continue
+                if (r.seconds <= videoSec + 0.5) return r
+                break // too long for the video: Microsoft's voice can speak faster
+            }
+        }
+        var last: Exception? = null
+        for (id in com.videostudio.app.ai.Translate.dubVoices(code, female)) {
+            try {
+                val f = File(base.path + ".mp3")
+                val first = EdgeTts.speak(text, id, settings.voiceRate, f, needWords = false)
+                val rate = com.videostudio.app.ai.Translate.dubRate(settings.voiceRate, first.seconds, videoSec) ?: return first
+                return runCatching { EdgeTts.speak(text, id, rate, f, needWords = false) }.getOrDefault(first)
+            } catch (e: Exception) { last = e }
+        }
+        throw last ?: IllegalStateException("no voice for $code")
+    }
+
+    /**
+     * 3.36: YouTube videos posted through Buffer (or anywhere but the direct upload) get the same languages: the
+     * video is found on the owner's channel by its title, then the translated titles, descriptions and the five
+     * subtitle tracks are added to it. Needs the direct YouTube sign-in (Settings); done once per video.
+     */
+    fun addLanguagesToYouTube(p: Project, waitMs: Long = 0): String? {
+        if (!settings.multiLanguage) return null
+        val dir = p.dir(store.root)
+        val mark = File(dir, "yt_languages.txt")
+        if (mark.exists()) return null
+        val yt = YouTube(settings)
+        if (yt.configProblem() != null || !yt.signedIn) return "YouTube languages: sign in to YouTube once (Settings) so videos posted through Buffer get the 5 languages too."
+        val title = p.ytTitle.ifBlank { p.displayTitle() }
+        val direct = p.uploads.lastOrNull { it.platform == "youtube" && ("watch?v=" in it.url || "youtu.be/" in it.url || "/shorts/" in it.url) }?.url
+        val until = System.currentTimeMillis() + waitMs
+        var id = direct?.let { YouTube.idFromUrl(it) }
+        while (id == null) {
+            id = runCatching { yt.findUpload(title) }.getOrNull()
+            if (id != null || System.currentTimeMillis() >= until || cancelled()) break
+            Thread.sleep(30_000)
+        }
+        if (id == null) return "YouTube languages: the video is not on the channel yet; added by itself later."
+        val localized = translations(p)
+        if (localized.isEmpty()) return "YouTube languages: translations not available right now; tried again later."
+        val err = yt.setLocalizations(id, localized.mapValues { it.value.title to it.value.description })
+        if (err != null) return "YouTube languages: $err"
+        addSubtitles(p, id, localized)
+        mark.writeText(id)
+        val line = "YouTube: title, description and subtitles in ${localized.size} more languages (${localized.keys.take(5).joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }}…)."
+        log(line)
+        return line
+    }
+
     /** 3.30: subtitle tracks viewers can pick (English + the first few languages). A failure never fails the upload. */
     private fun addSubtitles(p: Project, videoId: String, localized: Map<String, com.videostudio.app.ai.Translate.Version>) {
         if (!settings.multiLanguage || settings.subtitleTracks <= 0) return
@@ -1034,6 +1132,12 @@ class Pipeline(
             log(out.last())
         }
         if (out.any { it.endsWith("posted") }) { p.status = Status.POSTED; store.save(p) }
+        // 3.36: Buffer cannot send other languages; the direct YouTube sign-in adds them once the video is on the channel.
+        if (chosen.any { it.service == "youtube" } && p.uploads.any { it.platform == "youtube" }) {
+            step("Adding the 5 languages on YouTube", null)
+            runCatching { addLanguagesToYouTube(p, waitMs = 4 * 60_000L) }.getOrNull()?.let { out += it }
+            if (!File(p.dir(store.root), "yt_languages.txt").exists()) settings.languagesPending = settings.languagesPending + "${p.id}:${System.currentTimeMillis()}"
+        }
         return out
     }
 
@@ -1064,6 +1168,9 @@ class Pipeline(
             }.getOrElse { "Upload-Post: ${it.message?.take(160)}" }
         }
         if (results.isEmpty()) results += "Nothing to upload to: set up Buffer (or Upload-Post) first."
+        // 3.36: the voice in the 5 languages, after posting so it never holds the posts up (never fails the job).
+        runCatching { makeDubs(store.get(p.id) ?: p) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }
+            ?.let { results += "Voice in ${it.size} languages ready (tap \"Voice languages\" to add them on YouTube)" }
         val line = results.joinToString(" · ")
         settings.setLastAutoPost(p.id, line)
         log(line)
@@ -1083,6 +1190,7 @@ class Pipeline(
             localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Uploading to YouTube", it) }
         addSubtitles(p, result.id, localized)
+        if (localized.isNotEmpty()) runCatching { File(p.dir(store.root), "yt_languages.txt").writeText(result.id) }
         p.uploads.add(Upload("youtube", result.url, visibility, System.currentTimeMillis()))
         p.status = Status.POSTED
         store.save(p)
@@ -1107,6 +1215,7 @@ class Pipeline(
             localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Scheduling on YouTube", it) }
         addSubtitles(p, result.id, localized)
+        if (localized.isNotEmpty()) runCatching { File(p.dir(store.root), "yt_languages.txt").writeText(result.id) }
         p.uploads.add(Upload("youtube", result.url, "scheduled " + scheduleText(p.scheduledAt, p.scheduleZone), System.currentTimeMillis()))
         p.scheduleState = "uploaded"
         p.status = Status.POSTED

@@ -238,6 +238,17 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.36: every video in 5 languages (Hindi, Bangla, Spanish, French, Portuguese)
+- Why translations seemed broken: they were only added on the direct YouTube upload, so videos posted through Buffer
+  got none. Now, with the YouTube sign-in in Settings, the app finds the Buffer-posted video on your channel and adds
+  the title, description and subtitles in the 5 languages (and the rest you picked); it keeps trying for 2 days.
+- The 5 are always on and first. YouTube shows each viewer their language and remembers it for their next video.
+- The voice is labelled English (Original) on every upload, so YouTube's own automatic dubbing works on your videos.
+- The voice in all 5 languages: natural voices (Gemini, then Microsoft neural), same music and sound effects, fitted to
+  the video. On the video's page, "Voice languages" saves them and opens YouTube Studio → Languages → Add dub
+  (YouTube lets only Studio add audio tracks; no app can).
+- Facebook and Instagram: turn on "Translate your voice with Meta AI" once (Meta does the voices; apps cannot).
+
 ## 3.35: videos finish even when the phone is offline or the app is closed
 
 - **Zero-setup free cloud.** Nothing to set up and no token. The moment a video starts, it is also sent through the free ntfy.sh relay to an always-on free worker: GitHub Actions in the owner's public repository, running a virtual Android phone with this same app. Each job is encrypted with its own key. The worker writes, voices and renders the whole video. Each worker queues the next, so one is always online.

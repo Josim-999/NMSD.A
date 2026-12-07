@@ -69,13 +69,14 @@ object EdgeTts {
     private fun unescapeXml(s: String) =
         s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
-    fun speak(text: String, voice: String, rate: String, out: File): VoiceResult {
+    /** [needWords] false (3.36 dubs): audio is enough, some languages send no word timings. */
+    fun speak(text: String, voice: String, rate: String, out: File, needWords: Boolean = true): VoiceResult {
         var last = "no answer"
         for (wait in longArrayOf(0, 3000, 10000, 25000)) {
             if (wait > 0) Thread.sleep(wait)
             try {
                 val r = once(text, voice, rate, out)
-                if (out.length() >= 1000 && r.words.isNotEmpty()) return r
+                if (out.length() >= 1000 && (r.words.isNotEmpty() || !needWords)) return r
                 last = "the voice service returned no audio"
             } catch (e: Exception) {
                 last = e.message ?: e.toString()

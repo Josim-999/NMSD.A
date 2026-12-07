@@ -49,6 +49,21 @@ object AudioMix {
         val pulses: List<Double> = emptyList(),
     )
 
+    /** 3.36: the plan saved with the video, so each language's dub gets the same music and sound effects. */
+    fun toJson(p: Plan): String {
+        fun arr(l: List<Double>) = org.json.JSONArray(l)
+        return org.json.JSONObject().put("duration", p.durationSec).put("starts", arr(p.sceneStarts)).put("music", p.music).put("sfx", p.sfx)
+            .put("seed", p.seed).put("mood", p.mood).put("pops", arr(p.pops)).put("hits", arr(p.hits)).put("risers", arr(p.risers))
+            .put("clicks", arr(p.clicks)).put("papers", arr(p.papers)).put("drops", arr(p.drops)).put("pulses", arr(p.pulses)).toString()
+    }
+
+    fun fromJson(text: String): Plan? = runCatching {
+        val o = org.json.JSONObject(text)
+        fun l(k: String): List<Double> = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getDouble(it) } } ?: emptyList()
+        Plan(o.getDouble("duration"), l("starts"), o.optBoolean("music", true), o.optBoolean("sfx", true), o.optInt("seed"), o.optString("mood"),
+            l("pops"), l("hits"), l("risers"), l("clicks"), l("papers"), l("drops"), l("pulses"))
+    }.getOrNull()
+
     /** Mono 48 kHz 16-bit PCM of the finished soundtrack. */
     fun mix(voice: ShortArray, voiceRate: Int, voiceChannels: Int, plan: Plan): ShortArray {
         val n = (plan.durationSec * RATE).toInt().coerceAtLeast(1)

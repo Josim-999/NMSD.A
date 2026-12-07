@@ -17,7 +17,48 @@ object Translate {
         "id" to "Indonesian", "bn" to "Bengali", "de" to "German", "ru" to "Russian", "ja" to "Japanese",
         "tr" to "Turkish", "vi" to "Vietnamese", "ur" to "Urdu", "ko" to "Korean", "it" to "Italian",
     )
-    val DEFAULT = listOf("es", "hi", "pt", "ar", "fr", "id", "bn", "de")
+    /**
+     * 3.36 (owner: "5 popular languages, most people know one of them... Bangla, Hindi, Spanish, French"): every video
+     * gets these five, always first: translated title and description, a subtitle track each, and a natural-voice dub.
+     */
+    val FIVE = listOf("hi", "bn", "es", "fr", "pt")
+    val DEFAULT = FIVE + listOf("ar", "id", "de")
+
+    /** The five always come first, then the owner's other picks (titles and descriptions only). */
+    fun withFive(picked: List<String>): List<String> = (FIVE + picked).distinct().filter { it in LANGUAGES }
+
+    /**
+     * 3.36: natural Microsoft voices for the dubs (never the phone's robotic voice), male first. Gemini's voice, when
+     * the owner uses it, speaks every one of these languages itself and goes first.
+     */
+    val DUB_VOICES = mapOf(
+        "hi" to listOf("hi-IN-MadhurNeural", "hi-IN-SwaraNeural"),
+        "bn" to listOf("bn-BD-PradeepNeural", "bn-IN-BashkarNeural", "bn-BD-NabanitaNeural"),
+        "es" to listOf("es-MX-JorgeNeural", "es-ES-AlvaroNeural", "es-US-AlonsoNeural"),
+        "fr" to listOf("fr-FR-RemyMultilingualNeural", "fr-FR-HenriNeural"),
+        "pt" to listOf("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"),
+        "ar" to listOf("ar-SA-HamedNeural"), "id" to listOf("id-ID-ArdiNeural"), "de" to listOf("de-DE-FlorianMultilingualNeural", "de-DE-ConradNeural"),
+    )
+
+    /** Female voices first when the video's own voice is a woman's, so the dub sounds like the same speaker. */
+    fun dubVoices(code: String, female: Boolean): List<String> {
+        val all = DUB_VOICES[code].orEmpty()
+        val women = setOf("Swara", "Nabanita", "Thalita", "Vivienne", "Seraphina", "Tanishaa", "Dalia", "Elvira")
+        return if (female) all.sortedBy { v -> if (women.any { it in v }) 0 else 1 } else all.sortedBy { v -> if (women.any { it in v }) 1 else 0 }
+    }
+
+    /**
+     * 3.36: the speaking rate that makes a dub fit the video. Other languages run longer than English; the voice
+     * speeds up just enough (never more than +35%), and a dub that already fits keeps the normal rate.
+     */
+    fun dubRate(baseRate: String, seconds: Double, videoSeconds: Double): String? {
+        val target = videoSeconds - 0.3
+        if (target <= 0 || seconds <= target) return null
+        val base = baseRate.trim().removeSuffix("%").toIntOrNull() ?: 0
+        val wanted = kotlin.math.ceil(((1 + base / 100.0) * seconds / target - 1) * 100).toInt() + 2
+        val r = wanted.coerceAtMost(35)
+        return if (r <= base) null else (if (r >= 0) "+" else "") + r + "%"
+    }
 
     fun prompt(title: String, description: String, lines: List<String>, langs: List<String>): String = """
 Translate this short video's title, description and narration lines into: ${langs.joinToString { "${LANGUAGES[it] ?: it} ($it)" }}.

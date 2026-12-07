@@ -489,6 +489,28 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         Pcm(shorts, rate, channels.toInt())
     }
 
+    /**
+     * 3.36: a finished soundtrack alone (voice, music, sound effects, loudness) as an .m4a, the length of the video:
+     * the dubbed audio for another language. Audio only, so it is quick and never touches the picture.
+     */
+    fun writeSoundtrack(voice: File, plan: AudioMix.Plan, out: File) {
+        val audio = encodeAudio(voice, plan)
+        val tmp = File(out.parentFile, out.name + ".part")
+        tmp.delete()
+        val mux = android.media.MediaMuxer(tmp.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            val track = mux.addTrack(audio.format)
+            mux.start()
+            val info = MediaCodec.BufferInfo()
+            for (s in audio.samples) {
+                info.set(0, s.data.size, s.ptsUs, s.flags)
+                mux.writeSampleData(track, ByteBuffer.wrap(s.data), info)
+            }
+            mux.stop()
+        } finally { runCatching { mux.release() } }
+        if (!tmp.renameTo(out)) { tmp.copyTo(out, overwrite = true); tmp.delete() }
+    }
+
     private fun encodeAudio(file: File, plan: AudioMix.Plan): EncodedAudio {
         val voice = decode(file)
         // Voice cleanup, music bed, whooshes and loudness, as one 48 kHz mono track.

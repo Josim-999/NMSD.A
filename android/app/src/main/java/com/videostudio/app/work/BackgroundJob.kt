@@ -95,7 +95,8 @@ class BackgroundJob : android.app.job.JobService() {
         // The connection is back (or a planned retry time came): go on with everything that waits.
         app.jobs.resumePending(force = online)
         val cloud = app.settings.cloudJobs.isNotEmpty() || com.videostudio.app.cloud.FreeCloud.active(app)
-        if (app.jobs.pending.all().isEmpty() && !app.jobs.anyRunning && !cloud) return false
+        val langs = app.settings.languagesPending.isNotEmpty() // 3.36
+        if (app.jobs.pending.all().isEmpty() && !app.jobs.anyRunning && !cloud && !langs) return false
         // The next check is booked first, in case this process dies (at the earliest waiting job, and on the connection).
         if (app.jobs.pending.all().isNotEmpty()) app.jobs.wakeLater() else scheduleWatch(this, WATCH_EVERY_MS)
         thread(name = "watchdog") {
@@ -103,6 +104,8 @@ class BackgroundJob : android.app.job.JobService() {
             if (cloud) runCatching { com.videostudio.app.cloud.CloudMake.collect(this) }
             // 3.35: the zero-setup free cloud: send what waited for the connection, bring finished videos home.
             if (cloud) runCatching { com.videostudio.app.cloud.FreeCloud.tick(this) }
+            // 3.36: YouTube videos posted through Buffer get their 5 languages once they are on the channel.
+            if (langs) runCatching { Languages.tick(this) }
             val until = System.currentTimeMillis() + 9 * 60_000L // regular jobs get about 10 minutes
             while (app.jobs.anyRunning && System.currentTimeMillis() < until) Thread.sleep(5_000)
             jobFinished(params, false)

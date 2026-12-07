@@ -32,7 +32,7 @@ data class UploadResult(val id: String, val url: String)
  * This is the advanced path; "Post everywhere" (SocialPost) needs no Google Cloud setup at all.
  */
 class YouTube(private val settings: Settings, private val tokenUrl: String = TOKEN_URL, private val uploadUrl: String = UPLOAD_URL,
-              private val captionsUrl: String = CAPTIONS_URL) {
+              private val captionsUrl: String = CAPTIONS_URL, private val apiUrl: String = API_URL) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.MINUTES)
@@ -227,7 +227,8 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
                     .put("description", description.take(5000))
                     .put("tags", JSONArray(tags.take(30)))
                     .put("categoryId", "27")
-                    .apply { if (localizations.isNotEmpty()) { put("defaultLanguage", "en"); put("defaultAudioLanguage", "en") } }
+                    // 3.36: always say the voice is English, so YouTube labels it "Original" and its own dubbing works.
+                    .put("defaultLanguage", "en").put("defaultAudioLanguage", "en")
             )
             .apply {
                 if (localizations.isNotEmpty()) put("localizations", JSONObject().apply {
@@ -323,6 +324,63 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         }
     }.getOrElse { it.message ?: it.toString() }
 
+    /**
+     * 3.36: finds a video on the owner's channel by its title (newest 25 uploads), e.g. one Buffer just posted.
+     * Two cheap calls (2 of YouTube's 10,000 daily units). Null when it is not there (yet).
+     */
+    fun findUpload(title: String): String? {
+        val token = accessToken()
+        fun get(url: String): JSONObject = http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").get().build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw UploadError("YouTube said ${r.code}: ${explainApiError(text).take(120)}")
+            JSONObject(text)
+        }
+        val uploads = get("$apiUrl/channels?part=contentDetails&mine=true").optJSONArray("items")?.optJSONObject(0)
+            ?.optJSONObject("contentDetails")?.optJSONObject("relatedPlaylists")?.optString("uploads").orEmpty()
+        if (uploads.isBlank()) return null
+        val items = get("$apiUrl/playlistItems?part=snippet&maxResults=25&playlistId=$uploads").optJSONArray("items") ?: return null
+        fun norm(t: String) = t.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val want = norm(title)
+        for (i in 0 until items.length()) {
+            val sn = items.optJSONObject(i)?.optJSONObject("snippet") ?: continue
+            val t = norm(sn.optString("title"))
+            if (t.isNotBlank() && (t == want || (want.length >= 12 && (t.startsWith(want.take(40)) || want.startsWith(t.take(40))))))
+                return sn.optJSONObject("resourceId")?.optString("videoId")?.takeIf { it.isNotBlank() }
+        }
+        return null
+    }
+
+    /**
+     * 3.36: adds translated titles and descriptions to a video that is already up (one read + one update, 51 units).
+     * The rest of the video's details are sent back unchanged. Null when it worked, else the reason.
+     */
+    fun setLocalizations(videoId: String, localizations: Map<String, Pair<String, String>>): String? = runCatching {
+        val token = accessToken()
+        val current = http.newCall(Request.Builder().url("$apiUrl/videos?part=snippet,localizations&id=$videoId").header("Authorization", "Bearer $token").get().build())
+            .execute().use { r ->
+                val text = r.body?.string().orEmpty()
+                if (!r.isSuccessful) return@runCatching "YouTube said ${r.code}: ${explainApiError(text).take(120)}"
+                JSONObject(text).optJSONArray("items")?.optJSONObject(0) ?: return@runCatching "the video was not found on your channel"
+            }
+        val sn = current.getJSONObject("snippet")
+        val snippet = JSONObject().put("title", sn.optString("title")).put("description", sn.optString("description"))
+            .put("categoryId", sn.optString("categoryId", "27").ifBlank { "27" })
+            .put("defaultLanguage", "en").put("defaultAudioLanguage", "en")
+        sn.optJSONArray("tags")?.let { snippet.put("tags", it) }
+        val locs = current.optJSONObject("localizations") ?: JSONObject()
+        localizations.forEach { (code, td) -> locs.put(code, JSONObject().put("title", td.first.take(100)).put("description", td.second.take(5000))) }
+        val body = JSONObject().put("id", videoId).put("snippet", snippet).put("localizations", locs)
+        http.newCall(Request.Builder().url("$apiUrl/videos?part=snippet,localizations").header("Authorization", "Bearer $token")
+            .put(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()).execute().use { r ->
+            if (r.isSuccessful) null
+            else {
+                val text = r.body?.string().orEmpty()
+                if (r.code == 403 && ("insufficient" in text.lowercase() || "scope" in text.lowercase())) NEEDS_SIGN_IN
+                else "YouTube said ${r.code}: ${explainApiError(text).take(120)}"
+            }
+        }
+    }.getOrElse { it.message ?: it.toString() }
+
     /** After an error: how many bytes YouTube already has. Null means the upload is complete. */
     private fun askOffset(session: String, token: String, length: Long): Long? = runCatching {
         http.newCall(
@@ -360,6 +418,11 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         /** 3.30: upload + manage captions (translated subtitle tracks). */
         const val SCOPE = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl"
         const val CAPTIONS_URL = "https://www.googleapis.com/upload/youtube/v3/captions"
+        /** 3.36: reading the channel's uploads and adding languages to a video already up. */
+        const val API_URL = "https://www.googleapis.com/youtube/v3"
+
+        /** 3.36: the video id in a YouTube link (shorts, watch or youtu.be). */
+        fun idFromUrl(url: String): String? = Regex("(?:shorts/|watch\\?v=|youtu\\.be/)([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
         const val NEEDS_SIGN_IN = "Sign in to YouTube once more (Settings) so Video Studio may add subtitle tracks."
         const val CHUNK = 8 * 1024 * 1024
 
