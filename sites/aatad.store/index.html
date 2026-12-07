@@ -2,145 +2,218 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AATAD — Everyday essentials, delivered</title>
-<meta name="description" content="AATAD Store: curated home, tech, beauty and fitness essentials at fair prices, with fast shipping and easy returns.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='%23f97316' font-family='Arial' font-weight='700'>A</text></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AATAD — Marvel & Avengers: Doomsday Collectibles in Saudi Arabia</title>
+<meta name="description" content="AATAD is a collectibles store in Saudi Arabia for Marvel statues, action figures and LEGO sets, including the new Avengers: Doomsday collection. Order on WhatsApp, delivery across the Kingdom.">
+<meta name="theme-color" content="#06090a">
+<meta property="og:title" content="AATAD — The Doomsday Collection">
+<meta property="og:description" content="Marvel statues, figures and LEGO sets. Delivery across Saudi Arabia.">
+<meta property="og:image" content="img/doom-scene.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2306090a'/><path d='M8 25 16 6l8 19M11 18h10' stroke='%2334d399' stroke-width='3' fill='none' stroke-linejoin='round'/></svg>">
 <style>
-  :root{--ink:#111111;--muted:#6b6b6b;--line:#e8e6e1;--bg:#faf8f5;--card:#ffffff;--accent:#f97316;--accent-d:#ea580c;--max:1200px;--r:16px}
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
-  a{color:inherit;text-decoration:none}
-  button{font:inherit;cursor:pointer}
-  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-  .promo{background:var(--ink);color:#fff;text-align:center;font-size:13.5px;padding:9px 16px}
-  .promo b{color:var(--accent)}
-  header{position:sticky;top:0;z-index:30;background:rgba(250,248,245,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  nav{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
-  .logo{font-weight:800;font-size:24px;letter-spacing:.06em}
-  .logo span{color:var(--accent)}
-  .links{display:flex;gap:26px;font-size:15px;color:var(--muted)}
-  .links a:hover{color:var(--ink)}
-  .cart-btn{position:relative;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:10px 18px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px}
-  .cart-btn svg{width:18px;height:18px}
-  .count{background:var(--accent);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:12px;display:grid;place-items:center;padding:0 6px}
-  .hero{padding:72px 0 56px}
-  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
-  .tag{display:inline-block;background:#fff1e6;color:var(--accent-d);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:18px}
-  h1{font-size:clamp(40px,5.6vw,68px);line-height:1.02;letter-spacing:-.035em;font-weight:800}
-  h1 em{font-style:normal;color:var(--accent)}
-  .lead{font-size:18px;color:var(--muted);max-width:520px;margin:20px 0 30px}
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:600;font-size:15px;border:1px solid transparent;transition:.15s}
-  .btn-dark{background:var(--ink);color:#fff}.btn-dark:hover{background:#333}
-  .btn-line{border-color:var(--ink)}.btn-line:hover{background:var(--ink);color:#fff}
-  .row{display:flex;gap:12px;flex-wrap:wrap}
-  .hero-art{aspect-ratio:1/1;border-radius:28px;background:linear-gradient(135deg,#ffedd5,#fed7aa 45%,#fdba74);position:relative;overflow:hidden;display:grid;place-items:center}
-  .hero-art .blob{position:absolute;border-radius:50%;filter:blur(2px)}
-  .hero-art .b1{width:58%;height:58%;background:#fff;opacity:.55;top:12%;left:10%}
-  .hero-art .b2{width:36%;height:36%;background:var(--accent);opacity:.85;bottom:10%;right:12%}
-  .hero-art .stamp{position:relative;background:#fff;border-radius:20px;padding:22px 26px;box-shadow:0 20px 40px -18px rgba(0,0,0,.25);text-align:center}
-  .stamp b{display:block;font-size:42px;letter-spacing:-.03em}
-  .stamp small{color:var(--muted)}
-  .perks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:28px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .perk{display:flex;gap:12px;align-items:center;font-size:14.5px}
-  .perk svg{width:26px;height:26px;color:var(--accent);flex:none}
-  .perk b{display:block}
-  .perk span{color:var(--muted);font-size:13.5px}
-  section{padding:72px 0}
-  .head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:28px;flex-wrap:wrap}
-  h2{font-size:clamp(28px,3.2vw,40px);letter-spacing:-.025em;line-height:1.1}
-  .sub{color:var(--muted);margin-top:8px}
-  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-  .cat{border-radius:var(--r);padding:24px;min-height:170px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--line);transition:.2s;cursor:pointer;text-align:left;background:var(--card)}
-  .cat:hover{transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(0,0,0,.3)}
-  .cat .em{font-size:34px}
-  .cat b{font-size:18px}
-  .cat span{color:var(--muted);font-size:14px}
-  .filters{display:flex;gap:8px;flex-wrap:wrap}
-  .filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;font-size:14px;color:var(--muted)}
-  .filters button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .products{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
-  .p{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:.2s}
-  .p:hover{box-shadow:0 18px 36px -22px rgba(0,0,0,.35)}
-  .p .img{aspect-ratio:1/1;display:grid;place-items:center;font-size:64px;position:relative}
-  .p .badge{position:absolute;top:12px;left:12px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;letter-spacing:.02em}
-  .p .badge.sale{background:var(--accent)}
-  .p .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
-  .p .cat-l{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-  .p h3{font-size:16px;font-weight:600}
-  .p .price{display:flex;gap:8px;align-items:baseline;margin-top:auto;padding-top:8px}
-  .p .price b{font-size:18px}
-  .p .price s{color:var(--muted);font-size:14px}
-  .add{margin-top:12px;width:100%;border:1px solid var(--ink);background:#fff;border-radius:999px;padding:10px;font-weight:600;font-size:14px;transition:.15s}
-  .add:hover{background:var(--ink);color:#fff}
-  .add.done{background:var(--accent);border-color:var(--accent);color:#fff}
-  .banner{background:var(--ink);color:#fff;border-radius:28px;padding:56px;display:grid;grid-template-columns:1.2fr .8fr;gap:32px;align-items:center}
-  .banner h2{color:#fff}
-  .banner p{color:#bdbdbd;margin-top:10px}
-  .news{display:flex;gap:10px;background:#1f1f1f;border-radius:999px;padding:6px}
-  .news input{flex:1;background:transparent;border:0;color:#fff;padding:10px 16px;font:inherit;outline:none;min-width:0}
-  .news button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:10px 20px;font-weight:600}
-  .news-msg{font-size:13.5px;color:#bdbdbd;margin-top:10px;min-height:20px}
-  .faq{max-width:820px}
-  details{border-bottom:1px solid var(--line);padding:18px 0}
-  summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
-  summary::after{content:"+";color:var(--accent);font-size:20px;line-height:1}
-  details[open] summary::after{content:"–"}
-  details p{color:var(--muted);margin-top:8px}
-  footer{border-top:1px solid var(--line);padding:48px 0 32px;font-size:14px;color:var(--muted)}
-  .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px;margin-bottom:28px}
-  .fgrid h4{color:var(--ink);margin-bottom:10px;font-size:14px}
-  .fgrid a{display:block;padding:3px 0}.fgrid a:hover{color:var(--ink)}
-  /* cart drawer */
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s;z-index:40}
-  .overlay.show{opacity:1;pointer-events:auto}
-  .drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#fff;z-index:50;transform:translateX(100%);transition:.25s;display:flex;flex-direction:column}
-  .drawer.show{transform:none}
-  .drawer header{position:static;display:flex;justify-content:space-between;align-items:center;padding:20px 22px;background:#fff}
-  .drawer header button{background:none;border:0;font-size:24px;line-height:1}
-  .items{flex:1;overflow:auto;padding:8px 22px}
-  .item{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-  .item .thumb{width:64px;height:64px;border-radius:12px;display:grid;place-items:center;font-size:30px}
-  .item h4{font-size:14.5px;font-weight:600}
-  .qty{display:flex;align-items:center;gap:8px;margin-top:6px}
-  .qty button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff}
-  .empty{text-align:center;color:var(--muted);padding:60px 0}
-  .drawer footer{border-top:1px solid var(--line);padding:20px 22px;color:var(--ink)}
-  .sumrow{display:flex;justify-content:space-between;margin-bottom:6px}
-  .ship-note{font-size:13px;color:var(--muted);margin-bottom:14px}
-  .checkout{width:100%;justify-content:center}
-  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
-  .toast.show{opacity:1;transform:translateX(-50%)}
-  @media (max-width:960px){
-    .hero-grid,.banner{grid-template-columns:1fr}
-    .products,.cats{grid-template-columns:repeat(2,1fr)}
-    .perks{grid-template-columns:repeat(2,1fr)}
-    .fgrid{grid-template-columns:1fr 1fr}
-    .links{display:none}
-    .hero-art{max-width:460px}
-    .banner{padding:36px 28px}
-  }
-  @media (max-width:520px){ .products{gap:12px} .p .body{padding:12px} .p .img{font-size:48px} section{padding:52px 0} }
-  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+:root{
+  --bg:#06090a; --bg2:#0b1110; --panel:#0f1716; --line:#1d2b28; --line2:#2a3d39;
+  --text:#e9efec; --muted:#93a39e; --green:#1f7a57; --glow:#34d399; --steel1:#f4f7f6; --steel2:#8a9a96;
+  --gold:#d7c48a; --r:16px; --max:1240px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;color:inherit}
+img{max-width:100%;display:block}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
+.display{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
+.steel{background:linear-gradient(180deg,var(--steel1) 0%,#c9d3d0 45%,var(--steel2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* announcement */
+.bar{background:linear-gradient(90deg,#0b2a20,#0f3d2e,#0b2a20);font-size:13.5px;text-align:center;padding:9px 14px;border-bottom:1px solid #1f4d3d}
+.bar b{color:var(--glow)}
+/* header */
+header.top{position:sticky;top:0;z-index:40;background:rgba(6,9,10,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:28px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-family:Cinzel,serif;font-weight:800;font-size:22px;letter-spacing:.14em}
+.logo i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#0f3d2e;border:1px solid #1f6b4f;font-style:normal;color:var(--glow);font-size:15px}
+.links{display:flex;gap:24px;font-size:14.5px;color:var(--muted);margin-left:8px}
+.links a:hover{color:var(--text)}
+.spacer{flex:1}
+.icon-btn{background:none;border:1px solid var(--line2);border-radius:999px;height:40px;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.icon-btn:hover{border-color:var(--glow)}
+.icon-btn svg{width:18px;height:18px}
+.count{background:var(--glow);color:#03130c;border-radius:999px;min-width:20px;height:20px;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 6px}
+/* hero */
+.hero{position:relative;overflow:hidden;padding:72px 0 64px;border-bottom:1px solid var(--line)}
+.hero::before{content:"";position:absolute;inset:auto -10% -40% -10%;height:80%;background:radial-gradient(ellipse at 70% 0%,rgba(52,211,153,.18),transparent 60%);pointer-events:none}
+.hero::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 118px,rgba(255,255,255,.025) 118px 119px);pointer-events:none}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--glow);border:1px solid #1f5a45;background:rgba(15,61,46,.4);padding:7px 12px;border-radius:999px}
+.kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--glow);box-shadow:0 0 12px var(--glow);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+h1{font-size:clamp(42px,6.2vw,84px);line-height:.98;font-weight:800;margin:20px 0 18px}
+.lead{color:var(--muted);font-size:clamp(16px,1.5vw,19px);max-width:540px}
+.ar{font-size:15px;color:#b7c6c1;margin-top:10px;direction:rtl;text-align:left}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 34px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 24px;border-radius:12px;font-weight:700;font-size:15px;border:1px solid transparent;transition:.15s}
+.btn-glow{background:linear-gradient(180deg,#3ee0a5,#20b67f);color:#02140c;box-shadow:0 10px 30px -10px rgba(52,211,153,.6)}
+.btn-glow:hover{filter:brightness(1.08)}
+.btn-ghost{border-color:var(--line2);background:rgba(255,255,255,.02)}
+.btn-ghost:hover{border-color:var(--steel2)}
+.countdown{display:flex;gap:10px}
+.cd{min-width:74px;text-align:center;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 8px}
+.cd b{display:block;font-family:Cinzel,serif;font-size:30px;line-height:1.1}
+.cd span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.cd-label{font-size:13px;color:var(--muted);margin-bottom:10px}
+.hero-card{position:relative;border-radius:24px;padding:14px;background:linear-gradient(160deg,#1a2a27,#0a1110 60%);border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06)}
+.hero-card .frame{border-radius:16px;overflow:hidden;background:#f2f3f2;aspect-ratio:4/4.4;display:grid;place-items:center}
+.hero-card .frame img{width:100%;height:100%;object-fit:contain}
+.hero-tag{position:absolute;left:28px;right:28px;bottom:28px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(6,9,10,.86);backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:14px;padding:14px 16px}
+.hero-tag small{display:block;color:var(--muted);font-size:12px}
+.hero-tag b{font-size:15px}
+.hero-tag .price{font-size:20px;color:var(--glow);font-weight:800;white-space:nowrap}
+/* trust */
+.trust{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:26px 0}
+.t{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.t svg{width:24px;height:24px;color:var(--glow);flex:none}
+.t b{display:block;font-size:14.5px}.t span{font-size:13px;color:var(--muted)}
+/* section */
+section{padding:72px 0}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+h2{font-size:clamp(28px,3.4vw,44px);line-height:1.08;font-weight:800}
+.sub{color:var(--muted);margin-top:8px;max-width:620px}
+/* spotlight */
+.spot{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start;background:linear-gradient(180deg,var(--bg2),var(--bg));border:1px solid var(--line);border-radius:24px;padding:28px}
+.gal-main{border-radius:18px;overflow:hidden;background:#f2f3f2;aspect-ratio:1/1;display:grid;place-items:center}
+.gal-main img{width:100%;height:100%;object-fit:contain}
+.thumbs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+.thumbs button{border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f2f3f2;aspect-ratio:1/1;padding:0}
+.thumbs button.on{border-color:var(--glow)}
+.thumbs img{width:100%;height:100%;object-fit:contain}
+.badge{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:#0f3d2e;color:var(--glow);border:1px solid #1f6b4f}
+.badge.pre{background:#2b2410;color:var(--gold);border-color:#5a4a1d}
+.spot h3{font-size:clamp(26px,2.6vw,36px);line-height:1.1;margin:14px 0 8px}
+.brand{color:var(--muted);font-size:14px}
+.big-price{font-size:34px;font-weight:800;margin:18px 0 4px}
+.big-price small{font-size:14px;color:var(--muted);font-weight:500}
+.ship-line{font-size:13.5px;color:var(--muted)}
+.ul{list-style:none;margin:18px 0 22px;display:grid;gap:8px}
+.ul li{padding-left:26px;position:relative;color:#c9d4d0;font-size:15px}
+.ul li::before{content:"";position:absolute;left:4px;top:7px;width:11px;height:7px;border-left:2px solid var(--glow);border-bottom:2px solid var(--glow);transform:rotate(-45deg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1;min-width:180px}
+.btn-wa{background:#128c4a;color:#fff}
+.btn-wa:hover{background:#15a356}
+/* filters + grid */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--bg2);font-size:14px;font-weight:600;color:var(--muted)}
+.chip.on{background:var(--text);color:#06090a;border-color:var(--text)}
+select{height:38px;border-radius:999px;border:1px solid var(--line2);background:var(--bg2);color:var(--text);padding:0 14px;font:inherit;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:.2s}
+.card:hover{border-color:var(--line2);transform:translateY(-3px);box-shadow:0 24px 40px -24px rgba(0,0,0,.8)}
+.card .media{position:relative;aspect-ratio:1/1;display:grid;place-items:center;cursor:pointer;overflow:hidden}
+.card .media.photo{background:#f2f3f2}
+.card .media img{width:100%;height:100%;object-fit:contain}
+.ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px}
+.ph .mono{font-family:Cinzel,serif;font-size:44px;font-weight:800}
+.ph small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.card .badge{position:absolute;top:12px;left:12px}
+.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card .line{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card h4{font-size:15.5px;font-weight:600;line-height:1.3;cursor:pointer}
+.card .p{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:12px;gap:8px}
+.card .p b{font-size:18px}
+.add{height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;font-weight:700;font-size:13.5px;white-space:nowrap}
+.add:hover{border-color:var(--glow);color:var(--glow)}
+.add.done{background:var(--glow);border-color:var(--glow);color:#03130c}
+/* why + faq */
+.why{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.why .c{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.why h4{font-size:17px;margin:12px 0 6px}
+.why p{color:var(--muted);font-size:14.5px}
+.num{font-family:Cinzel,serif;color:var(--glow);font-size:15px}
+.faq{max-width:860px}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+summary{cursor:pointer;list-style:none;font-weight:600;font-size:16.5px;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--glow);font-size:22px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);margin-top:10px}
+/* footer */
+footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);font-size:14px;background:var(--bg2)}
+.fgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:32px;margin-bottom:28px}
+.fgrid h5{color:var(--text);font-size:14px;margin-bottom:10px}
+.fgrid a{display:block;padding:3px 0}.fgrid a:hover{color:var(--text)}
+.legal{font-size:12.5px;line-height:1.6;border-top:1px solid var(--line);padding-top:18px}
+/* drawer, modal, toast */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.2s;z-index:60}
+.overlay.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(440px,100%);background:var(--bg2);border-left:1px solid var(--line2);z-index:70;transform:translateX(100%);transition:.25s;display:flex;flex-direction:column}
+.drawer.show{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+.x{background:none;border:0;font-size:26px;line-height:1}
+.items{flex:1;overflow:auto;padding:6px 20px}
+.it{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.it .th{width:64px;height:64px;border-radius:12px;overflow:hidden;display:grid;place-items:center;font-family:Cinzel,serif;font-weight:800}
+.it .th img{width:100%;height:100%;object-fit:contain;background:#f2f3f2}
+.it h6{font-size:14px;font-weight:600;line-height:1.3}
+.qty{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}
+.qty button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);background:none}
+.empty{text-align:center;color:var(--muted);padding:60px 10px}
+.df{border-top:1px solid var(--line);padding:18px 20px}
+.sum{display:flex;justify-content:space-between;margin-bottom:6px}
+.note{font-size:13px;color:var(--muted);margin-bottom:14px}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 14px}
+.prog i{display:block;height:100%;background:var(--glow);width:0;transition:.3s}
+.modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:18px}
+.modal.show{display:grid}
+.mbox{position:relative;width:min(900px,100%);max-height:92vh;overflow:auto;background:var(--bg2);border:1px solid var(--line2);border-radius:22px;display:grid;grid-template-columns:1fr 1fr}
+.mbox .mm{background:#f2f3f2;display:grid;place-items:center;min-height:320px}
+.mbox .mm img{width:100%;height:100%;object-fit:contain}
+.mbox .mb{padding:28px}
+.mbox .x{position:absolute;top:10px;right:14px;z-index:2;color:#fff;text-shadow:0 1px 6px #000}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#06090a;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:90;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.mbar{display:none}
+@media (max-width:1000px){
+  .hero-grid,.spot,.mbox{grid-template-columns:1fr}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .trust,.why{grid-template-columns:repeat(2,1fr)}
+  .links{display:none}
+  .fgrid{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .wrap{padding:0 16px}
+  .grid{gap:12px}.card .body{padding:12px}.card .p{flex-direction:column;align-items:stretch}.add{width:100%}
+  .trust,.why{grid-template-columns:1fr}
+  .cd{min-width:0;flex:1}.cd b{font-size:24px}
+  section{padding:56px 0}.hero{padding:48px 0}
+  .spot{padding:16px}
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(6,9,10,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line2)}
+  .mbar .btn{flex:1;height:46px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 
-<div class="promo">Free shipping on orders over <b>$50</b> · 30-day easy returns</div>
+<div class="bar">⚡ <b>Avengers: Doomsday</b> opens in Saudi cinemas <b>16 December</b> · Free delivery across KSA on orders over <b>SAR 750</b></div>
 
-<header>
-  <nav class="wrap">
-    <a href="#" class="logo">AATAD<span>.</span></a>
+<header class="top">
+  <nav class="wrap nav">
+    <a href="#" class="logo" aria-label="AATAD home"><i>A</i>AATAD</a>
     <div class="links">
-      <a href="#shop">Shop</a>
-      <a href="#categories">Categories</a>
-      <a href="#about">Why AATAD</a>
+      <a href="#spotlight">Doomsday Collection</a>
+      <a href="#shop" data-jump="statue">Statues</a>
+      <a href="#shop" data-jump="figure">Action Figures</a>
+      <a href="#shop" data-jump="lego">LEGO</a>
       <a href="#faq">Help</a>
     </div>
-    <button class="cart-btn" id="openCart" aria-label="Open cart">
+    <div class="spacer"></div>
+    <button class="icon-btn" id="openCart" aria-label="Open cart">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>
-      Cart <span class="count" id="count">0</span>
+      <span class="count" id="count">0</span>
     </button>
   </nav>
 </header>
@@ -149,73 +222,105 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <span class="tag">New season drop is live</span>
-      <h1>Everyday essentials, <em>made better.</em></h1>
-      <p class="lead">AATAD brings together useful, good-looking products for your home, desk, routine and workouts, at fair prices with fast delivery.</p>
-      <div class="row">
-        <a href="#shop" class="btn btn-dark">Shop best sellers →</a>
-        <a href="#categories" class="btn btn-line">Browse categories</a>
+      <span class="kicker"><span class="dot"></span>Now taking orders · Doomsday collection</span>
+      <h1 class="display steel">Doom<br>has arrived.</h1>
+      <p class="lead">Statues, action figures and LEGO sets from Marvel's biggest event of the year, delivered to your door anywhere in Saudi Arabia.</p>
+      <p class="ar">مجسمات وشخصيات مارفل الأصلية — توصيل لجميع مناطق المملكة</p>
+      <div class="cta">
+        <a href="#spotlight" class="btn btn-glow">Shop Victor Von Doom →</a>
+        <a href="#shop" class="btn btn-ghost">Browse all collectibles</a>
+      </div>
+      <p class="cd-label">In Saudi cinemas in</p>
+      <div class="countdown" id="countdown" aria-live="polite">
+        <div class="cd"><b id="cd-d">--</b><span>Days</span></div>
+        <div class="cd"><b id="cd-h">--</b><span>Hours</span></div>
+        <div class="cd"><b id="cd-m">--</b><span>Mins</span></div>
+        <div class="cd"><b id="cd-s">--</b><span>Secs</span></div>
       </div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="blob b1"></div><div class="blob b2"></div>
-      <div class="stamp"><b>Up to 30% off</b><small>on launch collection</small></div>
+    <div class="hero-card">
+      <div class="frame"><img src="img/doom-figure.webp" alt="Victor Von Doom 1:10 scale statue in a green hooded cloak" width="527" height="640" fetchpriority="high"></div>
+      <a href="#spotlight" class="hero-tag">
+        <div><small>McFarlane Toys · 1:10 scale</small><b>Victor Von Doom statue</b></div>
+        <span class="price" id="heroPrice"></span>
+      </a>
     </div>
   </div>
 </section>
 
 <div class="wrap">
-  <div class="perks" id="about">
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><div><b>Fast shipping</b><span>Free over $50</span></div></div>
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><div><b>Easy returns</b><span>30 days, no hassle</span></div></div>
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div><b>Secure checkout</b><span>Cards, Apple Pay, PayPal</span></div></div>
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><b>Real support</b><span>Replies within 24h</span></div></div>
+  <div class="trust">
+    <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Authentic & boxed</b><span>Factory-sealed collectibles</span></div></div>
+    <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><div><b>Delivery across KSA</b><span>Riyadh, Jeddah, Dammam & more</span></div></div>
+    <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg><div><b>Order on WhatsApp</b><span>Real people, quick replies</span></div></div>
+    <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg><div><b>Collector packaging</b><span>Double-boxed so corners arrive mint</span></div></div>
   </div>
 </div>
 
-<section id="categories">
+<section id="spotlight" style="padding-top:40px">
   <div class="wrap">
-    <div class="head"><div><h2>Shop by category</h2><p class="sub">Find what you need, fast.</p></div></div>
-    <div class="cats" id="cats"></div>
-  </div>
-</section>
-
-<section id="shop" style="padding-top:0">
-  <div class="wrap">
-    <div class="head">
-      <div><h2>Best sellers</h2><p class="sub">The products our customers keep coming back for.</p></div>
-      <div class="filters" id="filters"></div>
-    </div>
-    <div class="products" id="products"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="banner">
+    <div class="sec-head"><div><h2 class="display">The Doomsday spotlight</h2><p class="sub">The hooded ruler of Latveria, captured mid-stride with his cloak in full sweep.</p></div></div>
+    <div class="spot">
       <div>
-        <h2>Get 10% off your first order</h2>
-        <p>Join the AATAD list for new drops, restocks and members-only deals. No spam, unsubscribe anytime.</p>
+        <div class="gal-main"><img id="galMain" src="img/doom-main.webp" alt="Victor Von Doom statue next to its box" width="579" height="640"></div>
+        <div class="thumbs" id="thumbs"></div>
       </div>
       <div>
-        <form class="news" id="newsForm">
-          <input type="email" required placeholder="Your email address" aria-label="Email address">
-          <button type="submit">Subscribe</button>
-        </form>
-        <div class="news-msg" id="newsMsg"></div>
+        <span class="badge pre">Pre-order · ships mid-December</span>
+        <h3 class="display">Victor Von Doom<br>1:10 Scale Posed Statue</h3>
+        <p class="brand">McFarlane Toys · Marvel Studios · Avengers: Doomsday</p>
+        <div class="big-price"><span id="spotPrice"></span> <small>incl. VAT</small></div>
+        <p class="ship-line" id="spotShip"></p>
+        <ul class="ul">
+          <li>Detailed 1:10 scale posed figure with sculpted, flowing cloak</li>
+          <li>Comes with a printed display backdrop scene and a collectible bio card</li>
+          <li>Rock-effect base, window-box packaging, ages 14+</li>
+          <li>Reserve now and it ships as soon as stock lands</li>
+        </ul>
+        <div class="row">
+          <button class="btn btn-glow" data-add="doom-110">Add to cart</button>
+          <button class="btn btn-wa" data-wa="doom-110">Order on WhatsApp</button>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="faq" style="padding-top:0">
+<section id="shop" style="padding-top:24px">
   <div class="wrap">
-    <h2 style="margin-bottom:20px">Help and FAQ</h2>
+    <div class="sec-head">
+      <div><h2 class="display">Shop the collection</h2><p class="sub">Statues, Marvel Legends figures and LEGO sets from Avengers: Doomsday.</p></div>
+      <div class="filters">
+        <div id="chips" class="filters"></div>
+        <select id="sort" aria-label="Sort products">
+          <option value="feat">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-head"><div><h2 class="display">How ordering works</h2></div></div>
+    <div class="why">
+      <div class="c"><span class="num">01</span><h4>Pick your pieces</h4><p>Add statues, figures or sets to your cart. Pre-orders are clearly marked with their expected ship window.</p></div>
+      <div class="c"><span class="num">02</span><h4>Send the order on WhatsApp</h4><p>Your cart is sent to us in one tap. We confirm stock, delivery fee and payment options with you directly.</p></div>
+      <div class="c"><span class="num">03</span><h4>Delivered to your door</h4><p>Double-boxed and shipped anywhere in the Kingdom, with tracking shared on WhatsApp.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:24px">
+  <div class="wrap">
+    <h2 class="display" style="margin-bottom:12px">Questions</h2>
     <div class="faq">
-      <details><summary>How long does shipping take?</summary><p>Orders are processed within 1–2 business days. Delivery times depend on your location and are shown at checkout.</p></details>
-      <details><summary>What is your return policy?</summary><p>If you're not happy, return unused items within 30 days of delivery for a full refund.</p></details>
-      <details><summary>Which payment methods do you accept?</summary><p>All major credit and debit cards, Apple Pay, Google Pay and PayPal, processed through a secure checkout.</p></details>
-      <details><summary>How can I contact you?</summary><p>Email <a href="mailto:support@aatad.store" style="color:var(--accent-d)">support@aatad.store</a> and we'll get back to you within 24 hours.</p></details>
+      <details><summary>Do you deliver across Saudi Arabia?</summary><p>Yes. We deliver to Riyadh, Jeddah, Makkah, Madinah, Dammam, Khobar and other cities. Delivery is free on orders over SAR 750; below that we confirm the fee on WhatsApp before you pay.</p></details>
+      <details><summary>How do I pay?</summary><p>After you send your order on WhatsApp we confirm availability and share the payment options for your city before anything is charged.</p></details>
+      <details><summary>Are the products authentic?</summary><p>We sell genuine, factory-sealed products from licensed manufacturers such as McFarlane Toys, Hasbro and LEGO. AATAD is an independent retailer.</p></details>
+      <details><summary>What does "Pre-order" mean?</summary><p>The item has been announced but hasn't arrived yet. Reserve it now and it ships as soon as stock lands; the expected window is shown on the product.</p></details>
+      <details><summary>Can I return an item?</summary><p>Unopened items can be returned within 7 days of delivery. Contact us on WhatsApp to arrange it.</p></details>
     </div>
   </div>
 </section>
@@ -224,115 +329,180 @@
 <footer>
   <div class="wrap">
     <div class="fgrid">
-      <div><a href="#" class="logo" style="color:var(--ink)">AATAD<span>.</span></a><p style="margin-top:10px;max-width:280px">Everyday essentials, made better. Shipping worldwide from aatad.store.</p></div>
-      <div><h4>Shop</h4><a href="#shop">Best sellers</a><a href="#categories">Categories</a><a href="#shop">New arrivals</a></div>
-      <div><h4>Help</h4><a href="#faq">Shipping</a><a href="#faq">Returns</a><a href="mailto:support@aatad.store">Contact</a></div>
-      <div><h4>Company</h4><a href="#about">About</a><a href="#">Privacy policy</a><a href="#">Terms of service</a></div>
+      <div><a href="#" class="logo" style="color:var(--text)"><i>A</i>AATAD</a><p style="margin-top:12px;max-width:340px">Collectibles for Marvel fans in Saudi Arabia. Statues, action figures and LEGO sets, delivered across the Kingdom.</p></div>
+      <div><h5>Shop</h5><a href="#spotlight">Doomsday spotlight</a><a href="#shop" data-jump="statue">Statues</a><a href="#shop" data-jump="figure">Action figures</a><a href="#shop" data-jump="lego">LEGO</a></div>
+      <div><h5>Help</h5><a href="#faq">Delivery & payment</a><a href="#faq">Returns</a><a href="#" data-wa-help>WhatsApp us</a></div>
     </div>
-    <p>© <span id="yr"></span> AATAD Store. All rights reserved.</p>
+    <p class="legal">© <span id="yr"></span> AATAD Store, Saudi Arabia. AATAD is an independent retailer and is not affiliated with, sponsored or endorsed by Marvel, Disney, Hasbro, McFarlane Toys or the LEGO Group. Marvel, Avengers and all related characters and names are trademarks of their respective owners and are used here only to describe the genuine products we sell. Prices are in Saudi riyals and include VAT.</p>
   </div>
 </footer>
 
-<!-- Cart drawer -->
+<div class="mbar"><button class="btn btn-ghost" id="mCart">Cart (<span id="mCount">0</span>)</button><a href="#shop" class="btn btn-glow">Shop now</a></div>
+
 <div class="overlay" id="overlay"></div>
-<aside class="drawer" id="drawer" aria-label="Shopping cart">
-  <header><b style="font-size:18px">Your cart</b><button id="closeCart" aria-label="Close cart">×</button></header>
+<aside class="drawer" id="drawer" aria-label="Cart">
+  <div class="dh"><b style="font-size:18px">Your cart</b><button class="x" id="closeCart" aria-label="Close cart">×</button></div>
   <div class="items" id="items"></div>
-  <footer>
-    <div class="sumrow"><span>Subtotal</span><b id="subtotal">$0.00</b></div>
-    <p class="ship-note" id="shipNote"></p>
-    <button class="btn btn-dark checkout" id="checkout">Checkout →</button>
-  </footer>
+  <div class="df">
+    <div class="sum"><span>Subtotal</span><b id="subtotal">SAR 0</b></div>
+    <div class="prog"><i id="progBar"></i></div>
+    <p class="note" id="shipNote"></p>
+    <button class="btn btn-wa" style="width:100%" id="checkout">Send order on WhatsApp →</button>
+  </div>
 </aside>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Product details">
+  <div class="mbox" id="mbox"></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
-/* ===== Catalogue =====
-   Placeholder products: replace with your real catalogue (or connect Shopify).
-   For Shopify: set CHECKOUT_URL to your store, and give each product its Shopify variant id. */
-const CHECKOUT_URL = ""; // e.g. "https://aatad.myshopify.com/cart/"
-const CATEGORIES = [
-  {id:"home",   name:"Home & Living",    em:"🏠", desc:"Decor, kitchen and comfort", bg:"#fef3c7"},
-  {id:"tech",   name:"Tech Accessories", em:"🎧", desc:"Chargers, audio, desk gear", bg:"#e0f2fe"},
-  {id:"beauty", name:"Beauty & Care",    em:"🧴", desc:"Skincare and self-care",     bg:"#fce7f3"},
-  {id:"fit",    name:"Fitness",          em:"🏋️", desc:"Train at home or on the go", bg:"#dcfce7"},
-];
-const PRODUCTS = [
-  {id:1, name:"Wireless Earbuds Pro",      cat:"tech",   price:39.99, was:59.99, em:"🎧", badge:"Sale"},
-  {id:2, name:"Aroma Diffuser & Night Light", cat:"home", price:29.99, em:"🕯️", badge:"Best seller"},
-  {id:3, name:"Vitamin C Glow Serum",      cat:"beauty", price:19.99, em:"🧴"},
-  {id:4, name:"Resistance Band Set (5)",   cat:"fit",    price:24.99, was:34.99, em:"💪", badge:"Sale"},
-  {id:5, name:"3-in-1 Fast Charging Stand", cat:"tech",  price:44.99, em:"🔌", badge:"New"},
-  {id:6, name:"Ceramic Pour-Over Coffee Set", cat:"home", price:34.99, em:"☕"},
-  {id:7, name:"Jade Facial Roller",        cat:"beauty", price:14.99, em:"💆"},
-  {id:8, name:"Insulated Steel Bottle 1L", cat:"fit",    price:22.99, em:"🥤", badge:"Best seller"},
-];
-const FREE_SHIP = 50;
-const $ = s => document.querySelector(s);
-const money = n => "$" + n.toFixed(2);
-const catOf = id => CATEGORIES.find(c => c.id === id);
-let filter = "all";
-let cart = JSON.parse(localStorage.getItem("aatad_cart") || "{}");
+/* ===== Store settings ===== */
+const WHATSAPP = "966552190206";      // order number (country code, no +)
+const FREE_SHIP = 750;                // SAR
+const RELEASE = new Date("2026-12-16T00:00:00+03:00"); // KSA release
+const IMG = "img/";
 
-function renderCats(){
-  $("#cats").innerHTML = CATEGORIES.map(c =>
-    `<button class="cat" style="background:${c.bg}" data-cat="${c.id}"><span class="em">${c.em}</span><div><b>${c.name}</b><br><span>${c.desc}</span></div></button>`).join("");
-  document.querySelectorAll(".cat").forEach(b => b.onclick = () => { filter = b.dataset.cat; render(); $("#shop").scrollIntoView(); });
+/* ===== Catalogue (prices in SAR) =====
+   market = typical market price in SAR (US list price x 3.75), for reference only.
+   price  = AATAD price (3x+ market). */
+const CATS = {statue:"Statues", figure:"Action figures", lego:"LEGO sets"};
+const PRODUCTS = [
+  {id:"doom-110", cat:"statue", line:"McFarlane Toys · 1:10", name:"Victor Von Doom Posed Statue with Scene", market:131, price:429, badge:"Pre-order", ship:"Ships mid-December",
+   imgs:["doom-main","doom-figure","doom-box","doom-scene","doom-back"], desc:"1:10 scale posed figure of Victor Von Doom in his hooded cloak, with display backdrop scene, bio card and rock base."},
+  {id:"thing-110", cat:"statue", line:"McFarlane Toys · Gold Label 1:10", name:"The Thing Posed Statue", market:131, price:429, badge:"New", mono:"T", tint:["#5a3418","#1a0f08"],
+   desc:"Gold Label 1:10 scale posed statue of Ben Grimm, The Thing, from Avengers: Doomsday."},
+  {id:"ml-doom", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Doctor Doom Action Figure", market:105, price:349, badge:"New", mono:"D", tint:["#174d3a","#07130f"],
+   desc:"6-inch articulated Marvel Legends figure of Doctor Doom from Avengers: Doomsday, with accessories."},
+  {id:"ml-thor", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Thor Action Figure", market:113, price:369, mono:"T", tint:["#1c3466","#080e1c"],
+   desc:"6-inch articulated Marvel Legends figure of Thor from Avengers: Doomsday."},
+  {id:"ml-shang", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Shang-Chi Action Figure", market:105, price:349, mono:"S", tint:["#6b1d1d","#1a0707"],
+   desc:"6-inch articulated Marvel Legends figure of Shang-Chi from Avengers: Doomsday."},
+  {id:"ml-thing", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"The Thing Action Figure", market:105, price:349, mono:"T", tint:["#6a3b16","#1a0e05"],
+   desc:"6-inch Marvel Legends figure of The Thing from Avengers: Doomsday."},
+  {id:"lego-bust", cat:"lego", line:"LEGO Marvel · 76345", name:"Doctor Doom Bust", market:188, price:609, badge:"New", mono:"76345", tint:["#2b3a36","#0b100f"],
+   desc:"379-piece buildable display bust of Doctor Doom's iconic mask."},
+  {id:"lego-brickheadz", cat:"lego", line:"LEGO BrickHeadz · 40880", name:"Avengers: Doomsday Heroes & Villain", market:150, price:489, mono:"40880", tint:["#3d2a5c","#0f0a18"],
+   desc:"467-piece BrickHeadz set of heroes and a villain from Avengers: Doomsday."},
+  {id:"lego-quinjet", cat:"lego", line:"LEGO Marvel · 76347", name:"Avengers: Doomsday Quinjet", market:225, price:729, mono:"76347", tint:["#253a52","#090f17"],
+   desc:"Buildable Avengers Quinjet with minifigures from Avengers: Doomsday."},
+  {id:"lego-battle", cat:"lego", line:"LEGO Marvel · 76348", name:"Epic Battle: Avengers: Doomsday", market:375, price:1209, mono:"76348", tint:["#4a1f1f","#120707"],
+   desc:"Large battle set with heroes, villains and play features from Avengers: Doomsday."},
+  {id:"lego-tower", cat:"lego", line:"LEGO Marvel · 76352", name:"New Avengers Tower", market:413, price:1329, badge:"Best seller", mono:"76352", tint:["#21403a","#08110f"],
+   desc:"954-piece New Avengers Tower from Avengers: Doomsday, the biggest set in the wave."},
+];
+
+const $ = s => document.querySelector(s);
+const sar = n => "SAR " + n.toLocaleString("en-US");
+const byId = id => PRODUCTS.find(p => p.id === id);
+let filter = "all", sort = "feat";
+let cart = JSON.parse(localStorage.getItem("aatad_cart_v2") || "{}");
+
+function media(p, cls="", big=false){
+  if (p.imgs) return `<img src="${IMG+p.imgs[0]}.webp" alt="${p.name}" loading="lazy">`;
+  return `<div class="ph ${cls}" style="background:radial-gradient(circle at 50% 30%,${p.tint[0]},${p.tint[1]} 75%)"><span class="mono">${p.mono}</span><small>${CATS[p.cat]}</small>${big?'<small>Photo coming soon</small>':''}</div>`;
 }
-function renderFilters(){
-  const opts = [{id:"all",name:"All"}, ...CATEGORIES];
-  $("#filters").innerHTML = opts.map(o => `<button data-f="${o.id}" class="${filter===o.id?'on':''}">${o.name}</button>`).join("");
-  document.querySelectorAll("#filters button").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
+function badge(p){ return p.badge ? `<span class="badge ${p.badge==='Pre-order'?'pre':''}">${p.badge}</span>` : ""; }
+
+function renderChips(){
+  const opts = [["all","All"], ...Object.entries(CATS)];
+  $("#chips").innerHTML = opts.map(([k,v]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${v}</button>`).join("");
+  document.querySelectorAll("#chips .chip").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
 }
-function renderProducts(){
-  const list = PRODUCTS.filter(p => filter === "all" || p.cat === filter);
-  $("#products").innerHTML = list.map(p => {
-    const c = catOf(p.cat);
-    return `<article class="p">
-      <div class="img" style="background:${c.bg}">${p.badge?`<span class="badge ${p.badge==='Sale'?'sale':''}">${p.badge}</span>`:""}${p.em}</div>
-      <div class="body"><span class="cat-l">${c.name}</span><h3>${p.name}</h3>
-        <div class="price"><b>${money(p.price)}</b>${p.was?`<s>${money(p.was)}</s>`:""}</div>
-        <button class="add" data-id="${p.id}">Add to cart</button></div></article>`;
-  }).join("");
-  document.querySelectorAll(".add").forEach(b => b.onclick = () => {
-    add(+b.dataset.id); b.textContent = "Added ✓"; b.classList.add("done");
-    setTimeout(() => { b.textContent = "Add to cart"; b.classList.remove("done"); }, 1200);
+function render(){
+  renderChips();
+  let list = PRODUCTS.filter(p => filter === "all" || p.cat === filter);
+  if (sort === "low") list = [...list].sort((a,b) => a.price - b.price);
+  if (sort === "high") list = [...list].sort((a,b) => b.price - a.price);
+  $("#grid").innerHTML = list.map(p => `
+    <article class="card">
+      <div class="media ${p.imgs?'photo':''}" data-view="${p.id}">${badge(p)}${media(p)}</div>
+      <div class="body"><span class="line">${p.line}</span><h4 data-view="${p.id}">${p.name}</h4>
+        <div class="p"><b>${sar(p.price)}</b><button class="add" data-add="${p.id}">Add to cart</button></div></div>
+    </article>`).join("");
+  bind();
+}
+function bind(){
+  document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+    add(b.dataset.add);
+    if (b.classList.contains("add")) { b.textContent = "Added ✓"; b.classList.add("done"); setTimeout(() => { b.textContent = "Add to cart"; b.classList.remove("done"); }, 1300); }
   });
+  document.querySelectorAll("[data-view]").forEach(el => el.onclick = () => openModal(el.dataset.view));
+  document.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => waOne(b.dataset.wa));
 }
-function save(){ localStorage.setItem("aatad_cart", JSON.stringify(cart)); renderCart(); }
-function add(id){ cart[id] = (cart[id] || 0) + 1; save(); toast("Added to cart"); }
-function setQty(id, q){ if(q <= 0) delete cart[id]; else cart[id] = q; save(); }
+
+/* cart */
+function save(){ localStorage.setItem("aatad_cart_v2", JSON.stringify(cart)); renderCart(); }
+function add(id){ cart[id] = (cart[id]||0) + 1; save(); toast("Added to cart · " + byId(id).name); }
+function setQty(id,q){ if (q<=0) delete cart[id]; else cart[id] = q; save(); }
+function totals(){
+  const ids = Object.keys(cart).filter(byId);
+  return { ids, count: ids.reduce((s,i)=>s+cart[i],0), sub: ids.reduce((s,i)=>s+byId(i).price*cart[i],0) };
+}
 function renderCart(){
-  const ids = Object.keys(cart);
-  const count = ids.reduce((s,id) => s + cart[id], 0);
-  const sub = ids.reduce((s,id) => s + PRODUCTS.find(p => p.id == id).price * cart[id], 0);
-  $("#count").textContent = count;
-  $("#subtotal").textContent = money(sub);
-  $("#shipNote").textContent = sub === 0 ? "" : sub >= FREE_SHIP ? "🎉 You've unlocked free shipping." : `Add ${money(FREE_SHIP - sub)} more for free shipping.`;
-  $("#items").innerHTML = ids.length ? ids.map(id => {
-    const p = PRODUCTS.find(x => x.id == id);
-    return `<div class="item"><div class="thumb" style="background:${catOf(p.cat).bg}">${p.em}</div>
-      <div><h4>${p.name}</h4><div class="qty"><button data-d="${id}" aria-label="Decrease">−</button>${cart[id]}<button data-i="${id}" aria-label="Increase">+</button></div></div>
-      <b>${money(p.price*cart[id])}</b></div>`;
-  }).join("") : `<div class="empty">Your cart is empty.<br><br><a class="btn btn-line" href="#shop" onclick="closeCart()">Start shopping</a></div>`;
-  document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => setQty(b.dataset.d, cart[b.dataset.d]-1));
-  document.querySelectorAll("[data-i]").forEach(b => b.onclick = () => setQty(b.dataset.i, cart[b.dataset.i]+1));
+  const {ids,count,sub} = totals();
+  $("#count").textContent = count; $("#mCount").textContent = count;
+  $("#subtotal").textContent = sar(sub);
+  $("#progBar").style.width = Math.min(100, sub/FREE_SHIP*100) + "%";
+  $("#shipNote").textContent = sub === 0 ? "Free delivery across KSA on orders over " + sar(FREE_SHIP) + "."
+    : sub >= FREE_SHIP ? "🎉 Free delivery unlocked." : "Add " + sar(FREE_SHIP - sub) + " more for free delivery.";
+  $("#items").innerHTML = ids.length ? ids.map(id => { const p = byId(id); return `
+    <div class="it"><div class="th">${p.imgs?`<img src="${IMG+p.imgs[0]}.webp" alt="">`:`<div class="ph" style="background:${p.tint[0]};padding:0"><span style="font-size:13px">${p.mono}</span></div>`}</div>
+      <div><h6>${p.name}</h6><div class="qty"><button data-dec="${id}" aria-label="Decrease">−</button>${cart[id]}<button data-inc="${id}" aria-label="Increase">+</button></div></div>
+      <b>${sar(p.price*cart[id])}</b></div>`; }).join("")
+    : `<div class="empty">Your cart is empty.<br><br><a href="#shop" class="btn btn-ghost" onclick="closeCart()">Browse collectibles</a></div>`;
+  document.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => setQty(b.dataset.dec, cart[b.dataset.dec]-1));
+  document.querySelectorAll("[data-inc]").forEach(b => b.onclick = () => setQty(b.dataset.inc, cart[b.dataset.inc]+1));
   $("#checkout").disabled = !ids.length; $("#checkout").style.opacity = ids.length ? 1 : .5;
 }
-function render(){ renderFilters(); renderProducts(); }
-function openCart(){ $("#drawer").classList.add("show"); $("#overlay").classList.add("show"); }
-function closeCart(){ $("#drawer").classList.remove("show"); $("#overlay").classList.remove("show"); }
-function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1600); }
-
-$("#openCart").onclick = openCart; $("#closeCart").onclick = closeCart; $("#overlay").onclick = closeCart;
-document.addEventListener("keydown", e => { if(e.key === "Escape") closeCart(); });
+function wa(text){ window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text), "_blank"); }
+function waOne(id){ const p = byId(id); wa(`Hi AATAD! I'd like to order:\n• ${p.name} (${p.line}) — ${sar(p.price)}\n\nMy city: `); }
 $("#checkout").onclick = () => {
-  if (CHECKOUT_URL) { location.href = CHECKOUT_URL; return; }
-  toast("Checkout is coming soon. Email support@aatad.store to order.");
+  const {ids,sub} = totals(); if (!ids.length) return;
+  const lines = ids.map(id => `• ${cart[id]} × ${byId(id).name} — ${sar(byId(id).price*cart[id])}`).join("\n");
+  wa(`Hi AATAD! I'd like to order:\n${lines}\n\nSubtotal: ${sar(sub)}${sub>=FREE_SHIP?" (free delivery)":""}\nName: \nCity: `);
 };
-$("#newsForm").onsubmit = e => { e.preventDefault(); $("#newsMsg").textContent = "Thanks! You're on the list."; e.target.reset(); };
+document.querySelector("[data-wa-help]").onclick = e => { e.preventDefault(); wa("Hi AATAD! I have a question: "); };
+
+/* drawer + modal */
+function openCart(){ $("#drawer").classList.add("show"); $("#overlay").classList.add("show"); document.body.classList.add("lock"); }
+function closeCart(){ $("#drawer").classList.remove("show"); $("#overlay").classList.remove("show"); closeModal(); document.body.classList.remove("lock"); }
+function openModal(id){
+  const p = byId(id);
+  $("#mbox").innerHTML = `<button class="x" onclick="closeCart()" aria-label="Close">×</button>
+    <div class="mm">${p.imgs?`<img src="${IMG+p.imgs[0]}.webp" alt="${p.name}">`:media(p,"",true)}</div>
+    <div class="mb">${badge(p)}<p class="brand" style="margin-top:12px">${p.line}</p><h3 class="display" style="font-size:28px;line-height:1.15;margin:6px 0 10px">${p.name}</h3>
+      <p style="color:var(--muted)">${p.desc}</p><div class="big-price">${sar(p.price)} <small>incl. VAT</small></div>
+      <p class="ship-line">${p.ship ? p.ship + " · " : ""}${p.price>=FREE_SHIP?"Free delivery across KSA":"Free delivery over " + sar(FREE_SHIP)}</p>
+      <div class="row" style="margin-top:20px"><button class="btn btn-glow" data-add="${p.id}">Add to cart</button><button class="btn btn-wa" data-wa="${p.id}">Order on WhatsApp</button></div></div>`;
+  $("#modal").classList.add("show"); $("#overlay").classList.add("show"); document.body.classList.add("lock"); bind();
+}
+function closeModal(){ $("#modal").classList.remove("show"); }
+$("#modal").onclick = e => { if (e.target.id === "modal") closeCart(); };
+$("#openCart").onclick = openCart; $("#mCart").onclick = openCart; $("#closeCart").onclick = closeCart; $("#overlay").onclick = closeCart;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCart(); });
+function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1800); }
+
+/* spotlight gallery */
+const doom = byId("doom-110");
+$("#thumbs").innerHTML = doom.imgs.map((n,i) => `<button class="${i?'':'on'}" data-img="${n}" aria-label="Photo ${i+1}"><img src="${IMG+n}.webp" alt="" loading="lazy"></button>`).join("");
+document.querySelectorAll("[data-img]").forEach(b => b.onclick = () => { $("#galMain").src = IMG + b.dataset.img + ".webp"; document.querySelectorAll("[data-img]").forEach(x => x.classList.remove("on")); b.classList.add("on"); });
+$("#spotPrice").textContent = sar(doom.price); $("#heroPrice").textContent = sar(doom.price);
+$("#spotShip").textContent = doom.ship + " · Free delivery over " + sar(FREE_SHIP);
+
+/* nav jumps, sort, countdown */
+document.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", () => { filter = a.dataset.jump; render(); }));
+$("#sort").onchange = e => { sort = e.target.value; render(); };
+function tick(){
+  let d = Math.max(0, RELEASE - Date.now());
+  if (d === 0) { $("#countdown").innerHTML = '<div class="cd" style="flex:1"><b>Now showing</b><span>In Saudi cinemas</span></div>'; document.querySelector(".cd-label").style.display="none"; return; }
+  const f = n => String(n).padStart(2,"0");
+  $("#cd-d").textContent = Math.floor(d/864e5); $("#cd-h").textContent = f(Math.floor(d/36e5)%24);
+  $("#cd-m").textContent = f(Math.floor(d/6e4)%60); $("#cd-s").textContent = f(Math.floor(d/1e3)%60);
+}
+tick(); setInterval(tick, 1000);
 $("#yr").textContent = new Date().getFullYear();
-renderCats(); render(); renderCart();
+render(); renderCart();
 </script>
 </body>
 </html>
