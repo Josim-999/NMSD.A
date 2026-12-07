@@ -283,3 +283,13 @@ article.guide th{background:var(--steel2)}
   .trust{grid-template-columns:1fr}
   .guide-teaser{padding:24px}
 }
+
+/* seo-patch: internal link chips */
+.xlinks{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 40px}
+.xlinks a{border:1px solid var(--line);border-radius:999px;padding:8px 16px;background:var(--plate);font-weight:600;text-decoration:none}
+.xlinks a:hover{border-color:var(--brass)}
+.glinks{padding-inline-start:22px;margin:10px 0}.glinks li{margin:6px 0}.glinks a{font-weight:600}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:10px 0 30px}
+.gtiles a{display:block;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--plate);font-weight:600;text-decoration:none}
+.gtiles a:hover{border-color:var(--brass)}
+/* /seo-patch */
