@@ -117,6 +117,15 @@ select{height:38px;border-radius:999px;border:1px solid var(--line2);background:
 .card .media.photo{background:#f2f3f2}
 .card .media img{width:100%;height:100%;object-fit:contain}
 .ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px}
+.ph .ico{width:64px;height:64px;color:var(--c,#fff);filter:drop-shadow(0 0 14px var(--c,#fff))}
+.ph .ico svg{width:100%;height:100%}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.hero-tile{position:relative;overflow:hidden;border-radius:20px;border:1px solid var(--line2);padding:26px;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;cursor:pointer;transition:.2s}
+.hero-tile:hover{transform:translateY(-3px);border-color:var(--c)}
+.hero-tile .ico{position:absolute;right:-10px;top:-10px;width:150px;height:150px;color:var(--c);opacity:.9;filter:drop-shadow(0 0 30px var(--c))}
+.hero-tile .ico svg{width:100%;height:100%}
+.hero-tile b{font-family:Cinzel,serif;font-size:26px;position:relative}
+.hero-tile span{color:#c9d4d0;font-size:14px;position:relative}
 .ph .mono{font-family:Cinzel,serif;font-size:44px;font-weight:800}
 .ph small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .card .badge{position:absolute;top:12px;left:12px}
@@ -180,6 +189,7 @@ footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);
   .hero-grid,.spot,.mbox{grid-template-columns:1fr}
   .grid{grid-template-columns:repeat(2,1fr)}
   .trust,.why{grid-template-columns:repeat(2,1fr)}
+  .heroes{grid-template-columns:1fr}
   .links{display:none}
   .fgrid{grid-template-columns:1fr}
 }
@@ -207,6 +217,7 @@ footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);
       <a href="#spotlight">Doomsday Collection</a>
       <a href="#shop" data-jump="statue">Statues</a>
       <a href="#shop" data-jump="figure">Action Figures</a>
+      <a href="#heroes">Heroes</a>
       <a href="#shop" data-jump="lego">LEGO</a>
       <a href="#faq">Help</a>
     </div>
@@ -286,10 +297,17 @@ footer{border-top:1px solid var(--line);padding:48px 0 110px;color:var(--muted);
   </div>
 </section>
 
+<section id="heroes" style="padding-top:24px">
+  <div class="wrap">
+    <div class="sec-head"><div><h2 class="display">Shop by hero</h2><p class="sub">Figures, collectibles and sets for the founding Avengers.</p></div></div>
+    <div class="heroes" id="heroTiles"></div>
+  </div>
+</section>
+
 <section id="shop" style="padding-top:24px">
   <div class="wrap">
     <div class="sec-head">
-      <div><h2 class="display">Shop the collection</h2><p class="sub">Statues, Marvel Legends figures and LEGO sets from Avengers: Doomsday.</p></div>
+      <div><h2 class="display">Shop the collection</h2><p class="sub">Statues, Hot Toys, Marvel Legends, Funko Pop!, roleplay gear and LEGO sets from across the Marvel Cinematic Universe.</p></div>
       <div class="filters">
         <div id="chips" class="filters"></div>
         <select id="sort" aria-label="Sort products">
@@ -366,7 +384,17 @@ const IMG = "img/";
 /* ===== Catalogue (prices in SAR) =====
    market = typical market price in SAR (US list price x 3.75), for reference only.
    price  = AATAD price (3x+ market). */
-const CATS = {statue:"Statues", figure:"Action figures", lego:"LEGO sets"};
+const CATS = {statue:"Statues", hottoys:"Hot Toys 1/6", figure:"Action figures", funko:"Funko Pop!", roleplay:"Roleplay", lego:"LEGO sets"};
+const ICONS = {
+  ironman:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".7"/><path d="M32 19 43.5 39h-23z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>',
+  cap:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".6"/><path d="M32 17l4.4 9.6 10.4 1.1-7.8 7 2.2 10.3L32 39.8 22.8 45l2.2-10.3-7.8-7 10.4-1.1z" fill="currentColor"/></svg>',
+  thor:'<svg viewBox="0 0 64 64"><path d="M37 5 15 36h14l-5 23 27-33H37z" fill="currentColor"/></svg>'
+};
+const HEROES = {
+  ironman:{name:"Iron Man", c:"#f5b33a", bg:["#7a1c12","#1a0705"], tag:"Armour, arc reactors & the Hulkbuster"},
+  cap:{name:"Captain America", c:"#7fb2ff", bg:["#1b3a7a","#070d1c"], tag:"The shield, the suit & the First Avenger"},
+  thor:{name:"Thor", c:"#9fd8ff", bg:["#2a3550","#080b14"], tag:"Mjolnir, Stormbreaker & the God of Thunder"}
+};
 const PRODUCTS = [
   {id:"doom-110", cat:"statue", line:"McFarlane Toys · 1:10", name:"Victor Von Doom Posed Statue with Scene", market:131, price:429, badge:"Pre-order", ship:"Ships mid-December",
    imgs:["doom-main","doom-figure","doom-box","doom-scene","doom-back"], desc:"1:10 scale posed figure of Victor Von Doom in his hooded cloak, with display backdrop scene, bio card and rock base."},
@@ -374,7 +402,7 @@ const PRODUCTS = [
    desc:"Gold Label 1:10 scale posed statue of Ben Grimm, The Thing, from Avengers: Doomsday."},
   {id:"ml-doom", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Doctor Doom Action Figure", market:105, price:349, badge:"New", mono:"D", tint:["#174d3a","#07130f"],
    desc:"6-inch articulated Marvel Legends figure of Doctor Doom from Avengers: Doomsday, with accessories."},
-  {id:"ml-thor", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Thor Action Figure", market:113, price:369, mono:"T", tint:["#1c3466","#080e1c"],
+  {id:"ml-thor", cat:"figure", hero:"thor", line:"Hasbro · Marvel Legends 6\"", name:"Thor Action Figure (Doomsday)", market:113, price:369, mono:"T", tint:["#1c3466","#080e1c"],
    desc:"6-inch articulated Marvel Legends figure of Thor from Avengers: Doomsday."},
   {id:"ml-shang", cat:"figure", line:"Hasbro · Marvel Legends 6\"", name:"Shang-Chi Action Figure", market:105, price:349, mono:"S", tint:["#6b1d1d","#1a0707"],
    desc:"6-inch articulated Marvel Legends figure of Shang-Chi from Avengers: Doomsday."},
@@ -390,7 +418,30 @@ const PRODUCTS = [
    desc:"Large battle set with heroes, villains and play features from Avengers: Doomsday."},
   {id:"lego-tower", cat:"lego", line:"LEGO Marvel · 76352", name:"New Avengers Tower", market:413, price:1329, badge:"Best seller", mono:"76352", tint:["#21403a","#08110f"],
    desc:"954-piece New Avengers Tower from Avengers: Doomsday, the biggest set in the wave."},
+
+  /* ===== MCU heroes: Iron Man, Captain America, Thor ===== */
+  {id:"ht-im42", cat:"hottoys", hero:"ironman", line:"Hot Toys · Movie Masterpiece 1/6", name:"Iron Man Mark XLII Collectible Figure", market:2070, price:6629, badge:"Collector", desc:"1/6th scale Hot Toys Movie Masterpiece figure of the Iron Man Mark XLII armour from Iron Man 3, with LED light-up features and interchangeable parts."},
+  {id:"ht-im2", cat:"hottoys", hero:"ironman", line:"Hot Toys · Diecast 1/6", name:"Iron Man Mark II Collectible Figure", market:2372, price:7599, desc:"1/6th scale diecast Hot Toys figure of Tony Stark's silver Mark II armour, with LED lighting."},
+  {id:"ht-cap", cat:"hottoys", hero:"cap", line:"Hot Toys · Movie Masterpiece 1/6", name:"Captain America (Civil War) Collectible Figure", market:1768, price:5659, badge:"Collector", desc:"1/6th scale Hot Toys figure of Captain America from Captain America: Civil War, with shield, fabric suit and interchangeable hands."},
+  {id:"ht-thor", cat:"hottoys", hero:"thor", line:"Hot Toys · Movie Masterpiece 1/6", name:"Thor Collectible Figure", market:2458, price:7869, desc:"1/6th scale Hot Toys Movie Masterpiece figure of Thor with Mjolnir, fabric cape and detailed armour."},
+  {id:"tz-mk85", cat:"figure", hero:"ironman", line:"threezero · DLX 1/12", name:"Iron Man Mark 85 DLX Figure (Infinity Saga)", market:409, price:1319, badge:"New", desc:"1/12 scale die-cast DLX figure of the Mark 85 armour from Avengers: Endgame, with LED features."},
+  {id:"ml-mk85", cat:"figure", hero:"ironman", line:"Hasbro · Marvel Legends 6\"", name:"Iron Man Mark 85 Action Figure (Endgame)", market:107, price:349, desc:"6-inch Marvel Legends figure of the Iron Man Mark LXXXV armour from Avengers: Endgame."},
+  {id:"ml-mk85-thanos", cat:"figure", hero:"ironman", line:"Hasbro · Marvel Legends Infinity Saga", name:"Iron Man Mark 85 vs. Thanos 2-Pack", market:244, price:789, desc:"The Infinity Saga two-pack recreating the final battle of Avengers: Endgame, with accessories and effects."},
+  {id:"ml-cap", cat:"figure", hero:"cap", line:"Hasbro · Marvel Legends 6\"", name:"Captain America Action Figure (Endgame)", market:112, price:369, desc:"6-inch Marvel Legends figure of Captain America from Avengers: Endgame, with shield."},
+  {id:"titan-cap", cat:"figure", hero:"cap", line:"Hasbro · Titan Hero Series 12\"", name:"Captain America 12-inch Figure", market:58, price:189, desc:"Big 12-inch Titan Hero Series Captain America figure, great for younger fans."},
+  {id:"ml-thor-lt", cat:"figure", hero:"thor", line:"Hasbro · Marvel Legends 6\"", name:"Thor Action Figure (Love and Thunder)", market:158, price:509, desc:"6-inch Marvel Legends figure of Thor from Thor: Love and Thunder, with Stormbreaker."},
+  {id:"pop-im", cat:"funko", hero:"ironman", line:"Funko Pop! · Infinity War", name:"Iron Man Funko Pop!", market:96, price:309, desc:"Funko Pop! vinyl figure of Iron Man from Avengers: Infinity War."},
+  {id:"pop-cap", cat:"funko", hero:"cap", line:"Funko Pop! · Civil War", name:"Captain America Funko Pop!", market:45, price:149, desc:"Funko Pop! vinyl figure of Captain America from Captain America: Civil War."},
+  {id:"pop-thor", cat:"funko", hero:"thor", line:"Funko Pop! · Infinity War", name:"Thor Funko Pop!", market:68, price:219, desc:"Funko Pop! vinyl figure of Thor with Stormbreaker from Avengers: Infinity War."},
+  {id:"pop-thor-lt", cat:"funko", hero:"thor", line:"Funko Pop! · Love and Thunder", name:"Thor (Love and Thunder) Funko Pop!", market:107, price:349, desc:"Funko Pop! vinyl figure of Thor from Thor: Love and Thunder."},
+  {id:"rp-mjolnir", cat:"roleplay", hero:"thor", line:"Hasbro · Marvel Legends Roleplay", name:"Mjolnir Premium Electronic Hammer", market:495, price:1589, badge:"Best seller", desc:"Full-size Marvel Legends replica of Thor's hammer with lights and sound effects (3 x AAA batteries)."},
+  {id:"rp-hammer", cat:"roleplay", hero:"thor", line:"Hasbro · Avengers Roleplay", name:"Thor Battle Hammer (soft foam)", market:144, price:469, desc:"Soft foam Thor hammer for safe play, for kids ages 5 and up."},
+  {id:"lego-hulkbuster", cat:"lego", hero:"ironman", line:"LEGO Marvel · 76210", name:"Hulkbuster", market:2699, price:8639, badge:"Collector", desc:"4,049-piece buildable Hulkbuster armour from Avengers: Age of Ultron, with display stand and Tony Stark minifigure."},
+  {id:"lego-avtower", cat:"lego", hero:"ironman", line:"LEGO Marvel · 76269", name:"Avengers Tower", market:1949, price:6239, desc:"5,201-piece Avengers Tower with 31 minifigures, including Iron Man, Captain America and Thor."},
+  {id:"lego-capshield", cat:"lego", hero:"cap", line:"LEGO Marvel · 76262", name:"Captain America's Shield", market:750, price:2399, desc:"3,128-piece life-size buildable Captain America shield with display stand and minifigure."},
+  {id:"lego-quinjet-76248", cat:"lego", hero:"thor", line:"LEGO Marvel · 76248", name:"The Avengers Quinjet", market:356, price:1149, desc:"Avengers Quinjet with Thor, Iron Man, Captain America, Black Widow and Loki minifigures."},
 ];
+PRODUCTS.forEach(p => { if (!p.imgs && !p.tint && p.hero) { p.tint = HEROES[p.hero].bg; } });
 
 const $ = s => document.querySelector(s);
 const sar = n => "SAR " + n.toLocaleString("en-US");
@@ -400,18 +451,20 @@ let cart = JSON.parse(localStorage.getItem("aatad_cart_v2") || "{}");
 
 function media(p, cls="", big=false){
   if (p.imgs) return `<img src="${IMG+p.imgs[0]}.webp" alt="${p.name}" loading="lazy">`;
-  return `<div class="ph ${cls}" style="background:radial-gradient(circle at 50% 30%,${p.tint[0]},${p.tint[1]} 75%)"><span class="mono">${p.mono}</span><small>${CATS[p.cat]}</small>${big?'<small>Photo coming soon</small>':''}</div>`;
+  const h = p.hero && !p.mono ? HEROES[p.hero] : null;
+  const mark = h ? `<span class="ico" style="--c:${h.c}">${ICONS[p.hero]}</span>` : `<span class="mono">${p.mono}</span>`;
+  return `<div class="ph ${cls}" style="background:radial-gradient(circle at 50% 30%,${p.tint[0]},${p.tint[1]} 75%)">${mark}<small>${h ? h.name + " · " : ""}${CATS[p.cat]}</small>${big?'<small>Photo coming soon</small>':''}</div>`;
 }
 function badge(p){ return p.badge ? `<span class="badge ${p.badge==='Pre-order'?'pre':''}">${p.badge}</span>` : ""; }
 
 function renderChips(){
-  const opts = [["all","All"], ...Object.entries(CATS)];
+  const opts = [["all","All"], ...Object.entries(HEROES).map(([k,h]) => ["hero:"+k, h.name]), ...Object.entries(CATS)];
   $("#chips").innerHTML = opts.map(([k,v]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${v}</button>`).join("");
   document.querySelectorAll("#chips .chip").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
 }
 function render(){
   renderChips();
-  let list = PRODUCTS.filter(p => filter === "all" || p.cat === filter);
+  let list = PRODUCTS.filter(p => filter === "all" || p.cat === filter || filter === "hero:" + p.hero);
   if (sort === "low") list = [...list].sort((a,b) => a.price - b.price);
   if (sort === "high") list = [...list].sort((a,b) => b.price - a.price);
   $("#grid").innerHTML = list.map(p => `
@@ -447,7 +500,7 @@ function renderCart(){
   $("#shipNote").textContent = sub === 0 ? "Free delivery across KSA on orders over " + sar(FREE_SHIP) + "."
     : sub >= FREE_SHIP ? "🎉 Free delivery unlocked." : "Add " + sar(FREE_SHIP - sub) + " more for free delivery.";
   $("#items").innerHTML = ids.length ? ids.map(id => { const p = byId(id); return `
-    <div class="it"><div class="th">${p.imgs?`<img src="${IMG+p.imgs[0]}.webp" alt="">`:`<div class="ph" style="background:${p.tint[0]};padding:0"><span style="font-size:13px">${p.mono}</span></div>`}</div>
+    <div class="it"><div class="th">${p.imgs?`<img src="${IMG+p.imgs[0]}.webp" alt="">`:`<div class="ph" style="background:${p.tint[0]};padding:0">${p.mono?`<span style="font-size:13px">${p.mono}</span>`:`<span class="ico" style="--c:${HEROES[p.hero].c};width:32px;height:32px">${ICONS[p.hero]}</span>`}</div>`}</div>
       <div><h6>${p.name}</h6><div class="qty"><button data-dec="${id}" aria-label="Decrease">−</button>${cart[id]}<button data-inc="${id}" aria-label="Increase">+</button></div></div>
       <b>${sar(p.price*cart[id])}</b></div>`; }).join("")
     : `<div class="empty">Your cart is empty.<br><br><a href="#shop" class="btn btn-ghost" onclick="closeCart()">Browse collectibles</a></div>`;
@@ -489,6 +542,11 @@ $("#thumbs").innerHTML = doom.imgs.map((n,i) => `<button class="${i?'':'on'}" da
 document.querySelectorAll("[data-img]").forEach(b => b.onclick = () => { $("#galMain").src = IMG + b.dataset.img + ".webp"; document.querySelectorAll("[data-img]").forEach(x => x.classList.remove("on")); b.classList.add("on"); });
 $("#spotPrice").textContent = sar(doom.price); $("#heroPrice").textContent = sar(doom.price);
 $("#spotShip").textContent = doom.ship + " · Free delivery over " + sar(FREE_SHIP);
+
+/* shop by hero */
+$("#heroTiles").innerHTML = Object.entries(HEROES).map(([k,h]) => `<button class="hero-tile" data-hero="${k}" style="--c:${h.c};background:radial-gradient(circle at 85% 15%,${h.bg[0]},${h.bg[1]} 70%)">
+  <span class="ico">${ICONS[k]}</span><b>${h.name}</b><span>${h.tag} · ${PRODUCTS.filter(p=>p.hero===k).length} items</span></button>`).join("");
+document.querySelectorAll("[data-hero]").forEach(b => b.onclick = () => { filter = "hero:" + b.dataset.hero; render(); document.getElementById("shop").scrollIntoView({behavior:"smooth"}); });
 
 /* nav jumps, sort, countdown */
 document.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", () => { filter = a.dataset.jump; render(); }));
