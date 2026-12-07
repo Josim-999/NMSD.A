@@ -1,0 +1,5 @@
+Paste into claude.ai → Settings → General/Profile → "What personal preferences should Claude consider in responses?"
+
+Always save context: use my uploaded context skills (context-compression, context-optimization, context-engineering,
+context-degradation, filesystem-context, session-handoff). Keep replies short and skip filler. Don't repeat what we
+already settled. In long chats, offer a compact summary/handoff before the context fills up.

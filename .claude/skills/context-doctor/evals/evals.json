@@ -1,0 +1,47 @@
+{
+  "skill_name": "context-doctor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "My CLAUDE.md is getting really long — it's like 120 lines now with all the project setup instructions, coding conventions, git workflow, and environment variables. Can you check if my docs are set up right?",
+      "expected_output": "A Context Doctor Report identifying CLAUDE.md as bloated (120 lines vs <50 target), suggesting what content should move to AGENTS.md, .claude/rules/, or be removed entirely. Should provide specific before/after suggestions.",
+      "files": [],
+      "expectations": [
+        "Runs the audit script or performs manual checks",
+        "Identifies CLAUDE.md as over the 50-line threshold",
+        "Categorizes content that should move to AGENTS.md (commands, env vars)",
+        "Suggests workspace-specific content move to .claude/rules/ with paths: frontmatter",
+        "Produces a structured report with Critical/Recommended/Optional sections",
+        "Offers to apply the recommended changes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I have a monorepo with 4 packages. I noticed the same 'this package uses tRPC with Prisma' explanation appears in the root AGENTS.md and in packages/api/AGENTS.md and packages/trpc/AGENTS.md. Can you audit my docs for duplication?",
+      "expected_output": "Report identifying the duplicated tRPC/Prisma explanation across 3 files, recommending a single source of truth (likely packages/trpc/AGENTS.md) with other files referencing it. Should also check for other duplications using the systematic audit process.",
+      "files": [],
+      "expectations": [
+        "Identifies the specific duplication across root and 2 workspace AGENTS.md files",
+        "Recommends which file should be the single source of truth",
+        "Suggests the other files reference it instead of repeating",
+        "Checks for additional duplications beyond the one reported",
+        "Reports AGENTS.md file count and CLAUDE.md line count",
+        "Provides actionable fix suggestions with specific file references"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I'm starting a new Next.js project. How should I set up my agent documentation so Claude works efficiently from the start?",
+      "expected_output": "Guidance on creating a lean CLAUDE.md (~20-50 lines), root AGENTS.md with project topology, and .claude/rules/ for path-scoped rules. Should reference the What Good Looks Like section and provide concrete file templates.",
+      "files": [],
+      "expectations": [
+        "Recommends a concise CLAUDE.md structure (20-50 lines)",
+        "Suggests root AGENTS.md with workspace map, commands, env vars",
+        "Recommends .claude/rules/ for framework-specific patterns (Next.js in this case)",
+        "Provides concrete examples, not just abstract guidance",
+        "Mentions @import for lazy-loaded context",
+        "Does NOT produce a bloated template that would itself be a context problem"
+      ]
+    }
+  ]
+}

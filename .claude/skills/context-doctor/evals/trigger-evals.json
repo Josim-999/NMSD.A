@@ -1,0 +1,82 @@
+[
+  {
+    "query": "My CLAUDE.md is getting huge, can you audit it?",
+    "should_trigger": true
+  },
+  {
+    "query": "Check my AGENTS.md files for duplication",
+    "should_trigger": true
+  },
+  {
+    "query": "My agent keeps reading too many files at the start of every session — what's wrong with my docs?",
+    "should_trigger": true
+  },
+  {
+    "query": "How should I structure CLAUDE.md for a monorepo?",
+    "should_trigger": true
+  },
+  {
+    "query": "Context is getting wasted on docs, can you optimize my setup?",
+    "should_trigger": true
+  },
+  {
+    "query": "Audit my project docs for context engineering best practices",
+    "should_trigger": true
+  },
+  {
+    "query": "I feel like my agent is slow because it loads too much documentation at startup",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up agent documentation for this new project",
+    "should_trigger": true
+  },
+  {
+    "query": "My .claude/rules files seem redundant with AGENTS.md, can you check?",
+    "should_trigger": true
+  },
+  {
+    "query": "The context window fills up too fast in this repo — is my documentation too verbose?",
+    "should_trigger": true
+  },
+  {
+    "query": "Fix the React context provider in my app, it's not passing state correctly",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a Python context manager for database connections",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me refactor this function to be more readable",
+    "should_trigger": false
+  },
+  {
+    "query": "Add unit tests for the authentication module",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a README.md for this open source project",
+    "should_trigger": false
+  },
+  {
+    "query": "Generate API documentation from my TypeScript types",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a new React component for the settings page",
+    "should_trigger": false
+  },
+  {
+    "query": "Debug why my Docker build is failing",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me understand the execution context of this JavaScript callback",
+    "should_trigger": false
+  },
+  {
+    "query": "Review this pull request for potential issues",
+    "should_trigger": false
+  }
+]
