@@ -227,11 +227,11 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
             Thread({
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
                 try {
-                    var i = first + k
-                    while (i < last) {
+                    var i = k // frame first + i of this piece
+                    while (i < count) {
                         if (stop.get()) return@Thread
                         val bmp = pools[k].poll(30, java.util.concurrent.TimeUnit.SECONDS) ?: throw RenderError("the encoder stalled")
-                        paint(p, bmp, i)
+                        paint(p, bmp, first + i)
                         readies[k].put(bmp)
                         i += workers
                     }
@@ -245,27 +245,28 @@ class VideoRenderer(private val width: Int, private val height: Int, private val
         // texture that is then encoded with an exact 1/fps timestamp, so quality is unchanged.
         val gpu = if (mode == RenderMode.GPU) GpuFrames(painter, width, height, scale, fps) else null
         try {
-            for (i in first until last) {
+            // i counts the frames of this piece; the frame drawn is first + i (its time in the whole video).
+            for (i in 0 until count) {
                 if (cancelled()) throw RenderError("cancelled")
                 if (gpu != null) {
-                    gpu.frame(i)
+                    gpu.frame(first + i)
                 } else if (!threaded) {
                     val bmp = pools[0].peek()!!
-                    paint(painter, bmp, i)
+                    paint(painter, bmp, first + i)
                     drawer.draw(bmp)
                 } else {
-                    val k = (i - first) % workers
+                    val k = i % workers
                     // Generous: a scene's pictures load on its first frame. Only a real hang stops the render.
                     val item = readies[k].poll(FRAME_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
-                        ?: throw RenderError("frame ${i + 1} of $frames did not finish drawing in $FRAME_TIMEOUT_S s")
+                        ?: throw RenderError("frame ${first + i + 1} of $frames did not finish drawing in $FRAME_TIMEOUT_S s")
                     if (item is Throwable) throw item
                     val bmp = item as Bitmap
                     drawer.draw(bmp)
                     pools[k].put(bmp)
                 }
-                egl.present((i - first) * 1_000_000_000L / fps)
+                egl.present(i * 1_000_000_000L / fps)
                 drain(encoder, info, muxer, mux, end = false)
-                if ((i - first) % 15 == 0) progress((i - first).toFloat() / count)
+                if (i % 15 == 0) progress(i.toFloat() / count)
             }
             drain(encoder, info, muxer, mux, end = true)
             progress(1f)

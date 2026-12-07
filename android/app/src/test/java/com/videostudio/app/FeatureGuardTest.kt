@@ -467,9 +467,9 @@ class FeatureGuardTest {
         // 3.35, owner: "offline or minimised, the work must still get done; it must never go back to 30 minutes of rendering".
         val fc = File("src/main/java/com/videostudio/app/cloud/FreeCloud.kt").readText()
         assertTrue(fc.contains("fun submitInBackground(") && fc.contains("fun tick(") && fc.contains("OAEPParameterSpec(\"SHA-256\""))
-        assertTrue(File("../.github/workflows/cloud-worker.yml").readText().contains("id-token: write"))
-        assertTrue(File("cloud/worker/worker.py").readText().contains("def next_worker"))
-        assertTrue(File("cloud/keyserver/api/open.js").readText().contains("job_workflow_ref"))
+        assertTrue(File("../../.github/workflows/cloud-worker.yml").readText().contains("id-token: write"))
+        assertTrue(File("../cloud/worker/worker.py").readText().contains("def next_worker"))
+        assertTrue(File("../cloud/keyserver/api/open.js").readText().contains("job_workflow_ref"))
         val jobs = File("src/main/java/com/videostudio/app/work/Jobs.kt").readText()
         assertTrue(jobs.contains("FreeCloud.submitInBackground(context, projectId)"))
         val r = File("src/main/java/com/videostudio/app/render/VideoRenderer.kt").readText()
