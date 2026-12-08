@@ -29,6 +29,8 @@ class V338Test {
             "pollinations" to "pollinations_key")
         val have = KeysFile.FIELDS.map { it.pref }.toSet()
         for (id in provIds) {
+            // 3.42: AI Horde is keyless (public anonymous token), so there is nothing for the owner to store in the keys file.
+            if (id == "aihorde") continue
             val pref = id2pref[id] ?: error("no file field mapped for provider $id")
             assertTrue("keys file is missing $id ($pref)", pref in have)
         }

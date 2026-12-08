@@ -238,6 +238,16 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.42: more no-key writers + fixed the one that went quiet
+- Your Pollinations (a main no-key writer) likely went quiet because it was pointed at gen.pollinations.ai, which now
+  wants a key. 3.42 points the no-key tier back at the route that still answers anonymously (text.pollinations.ai/openai).
+- Added AI Horde, a no-account free writer (public anonymous token, no signup), tried last so its slower queue never
+  holds up the faster free AIs.
+- I deep-researched the current keyless landscape. Honest results: Hack Club AI and LLM7 now need a free key, and the
+  "no-key ChatGPT" projects on GitHub are reverse-engineered scrapers that get banned fast — I did NOT use those.
+- When every free AI is briefly down, the job now says so clearly and finishes itself when one frees up (it is not a
+  dead failure). There is still no unlimited free AI without your own keys; this gets the most from the keyless ones.
+
 ## 3.41: four free AIs run with no key at all
 - You told me you only ever set the premium Gemini key — everything else was my setup. The truth: what was writing
   your scripts for free was your Gemini key on its FREE tier (your cap stops any paid spend), plus two keyless helpers

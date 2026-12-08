@@ -158,7 +158,8 @@ class Pipeline(
             if (cancelled()) throw e
             // Owner's rule (3.9): no video is ever made from the built-in (non-AI) writer. It only saves a draft
             // to look at; the AI writes the real script again by itself.
-            log("No AI could write the script right now (${e.message?.take(80)}). Saving a draft only; it will not be made into a video.")
+            // 3.42: clearer "waiting" — the job is not dead, it resumes by itself when a free AI frees up (3.33/3.40).
+            log("Every free AI is busy or used up right now (${e.message?.take(80)}). Saving a draft to look at and waiting — Video Studio tries the free AIs again by itself shortly and finishes the video then; nothing for you to do.")
             runCatching {
                 applyScript(p, BuiltInWriter().write(p, settings.defaultHashtags))
                 p.writer = BUILT_IN

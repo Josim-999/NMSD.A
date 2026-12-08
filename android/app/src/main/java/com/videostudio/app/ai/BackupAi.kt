@@ -29,6 +29,8 @@ data class BackupProvider(
     val needsKey: Boolean = true,
     /** How many of its models to try before moving on (each model has its own quota on some services). 3.26: 6. */
     val maxModels: Int = 6,
+    /** 3.42: path after the base for a chat call. Most are "/chat/completions"; Pollinations' keyless route is "/openai". */
+    val chatPath: String = "/chat/completions",
 ) {
     val usable: Boolean get() = !needsKey || key.isNotBlank()
 }
@@ -135,7 +137,7 @@ class BackupAi(
             .put("max_tokens", 6000)
         // 3.39: Pollinations' free keyless tier is friendlier with a referrer; harmless to the others.
         if (p.id == "pollinations") body.put("referrer", "videostudio")
-        val req = Request.Builder().url(p.base.trimEnd('/') + "/chat/completions")
+        val req = Request.Builder().url(p.base.trimEnd('/') + p.chatPath)
             .header("User-Agent", "VideoStudioApp/2.0 (Android)")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
         if (p.key.isNotBlank()) req.header("Authorization", "Bearer ${p.key}")
@@ -347,10 +349,23 @@ class BackupAi(
                 listOf("@cf/zai-org/glm-5.3", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3-30b-a3b-fp8"), listFilter = { false },
                 keyPage = "https://dash.cloudflare.com/profile/api-tokens",
             ),
+            // 3.42: Pollinations' keyless route is the legacy text host + "/openai" (gen.pollinations.ai now wants a key),
+            // so point the no-key tier back at the route that still answers anonymously.
             BackupProvider(
-                "pollinations", "Pollinations", "https://gen.pollinations.ai/v1", k.pollinations,
+                "pollinations", "Pollinations",
+                if (k.keyless && k.pollinations.isBlank()) "https://text.pollinations.ai" else "https://gen.pollinations.ai/v1",
+                k.pollinations,
                 listOf("openai", "openai-fast"), listFilter = { false },
                 keyPage = "https://enter.pollinations.ai", needsKey = !k.keyless,
+                chatPath = if (k.keyless && k.pollinations.isBlank()) "/openai" else "/chat/completions",
+            ),
+            // 3.42: AI Horde — a community, no-account OpenAI-compatible endpoint. "0000000000" is its public anonymous
+            // placeholder (not anyone's private key); anonymous runs are lowest priority, so it is tried last and its
+            // slowness never holds up the faster free writers. Always usable, needs nothing from the owner.
+            BackupProvider(
+                "aihorde", "AI Horde", "https://oai.aihorde.net/v1", if (k.keyless) "0000000000" else "",
+                listOf("koboldcpp/gemma-4-E4B-it", "aphrodite/deepseek-ai/DeepSeek-V3.1"),
+                keyPage = "https://aihorde.net/register", maxModels = 2,
             ),
         )
 

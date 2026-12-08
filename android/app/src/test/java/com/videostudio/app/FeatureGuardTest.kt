@@ -530,4 +530,14 @@ class FeatureGuardTest {
         for (id in listOf("ovh", "pollinations", "openrouter", "kilo"))
             assertTrue("$id must run keyless", on.getValue(id).usable)
     }
+
+    @Test fun moreKeylessWritersAndRefreshedPollinations() {
+        // 3.42, owner: "find more free AIs without keys and use them all for script generation".
+        val on = com.videostudio.app.ai.BackupAi.all(com.videostudio.app.ai.BackupAi.Keys(keyless = true)).associateBy { it.id }
+        // Pollinations' keyless route is the legacy text host + /openai (gen.pollinations.ai now needs a key).
+        assertEquals("https://text.pollinations.ai", on.getValue("pollinations").base)
+        assertEquals("/openai", on.getValue("pollinations").chatPath)
+        // AI Horde: a no-account keyless writer, always usable, tried last.
+        assertTrue("ai horde runs with no key", on.getValue("aihorde").usable)
+    }
 }
