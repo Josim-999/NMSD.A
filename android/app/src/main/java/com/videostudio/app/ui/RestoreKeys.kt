@@ -3,6 +3,11 @@ package com.videostudio.app.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.unit.dp
+import com.videostudio.app.data.KeysFile
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -47,5 +52,35 @@ fun RestoreKeysCard(alwaysShow: Boolean = false, onRestored: () -> Unit = {}) {
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             runCatching { pick.launch(arrayOf("*/*")) }
         }) { Text("Restore my keys and settings", fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(14.dp))
+        KeysFileButtons(onImported = { missing = !SettingsBackup.hasFreeKeys(ctx); onRestored() })
+    }
+}
+
+/**
+ * 3.38: a plain keys file you fill in once with your own free keys and import (Download/VideoStudio/VideoStudio-keys.txt).
+ * "Make/refresh" writes the template (with any keys already on this phone); "Import" reads a filled-in file.
+ */
+@Composable
+fun KeysFileButtons(onImported: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) } }.getOrNull()
+        val n = text?.let { KeysFile.import(ctx, it) }
+        if (n == null || n == 0) Toast.makeText(ctx, "No keys found in that file. Paste a key after the equals sign and save it first.", Toast.LENGTH_LONG).show()
+        else { Toast.makeText(ctx, "Imported $n key(s).", Toast.LENGTH_LONG).show(); SettingsBackup.save(ctx); onImported() }
+    }
+    Hint("Prefer a file? Make the keys file, open each link inside it, paste your own free keys, then import it here.")
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+        val uri = com.videostudio.app.data.KeysFileWriter.write(ctx)
+        if (uri == null) Toast.makeText(ctx, "Could not write the file.", Toast.LENGTH_LONG).show()
+        else runCatching {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(uri, "text/plain").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.onFailure { Toast.makeText(ctx, "Saved to Download/VideoStudio/${com.videostudio.app.data.KeysFileWriter.FILE}", Toast.LENGTH_LONG).show() }
+    }) { Text("Make / refresh the keys file") }
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { runCatching { importFile.launch(arrayOf("*/*")) } }) {
+        Text("Import keys from a file")
     }
 }

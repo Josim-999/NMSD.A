@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.37)
+# Video Studio: master prompt (state at version 3.38)
 
-The full app (every feature up to 3.37) lives in this repository:
+The full app (every feature up to 3.38) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.37). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.38). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.37. If it was merged into main, continue from the newest commit that contains
-  "3.37" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.38. If it was merged into main, continue from the newest commit that contains
+  "3.38" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -122,17 +122,23 @@ MY STANDING RULES (never break them)
     ID) to Download/VideoStudio/VideoStudio-settings.vsbak a few seconds after any change, never when no key is set;
     RestoreKeysCard (home + Settings) brings them back with one file pick; Android's own encrypted backup keeps
     settings.xml too. Never weaken this or let an empty install overwrite the backup.
+33. Since 3.38 one file holds every free AI key the app supports: KeysFile.FIELDS lists each provider (free Gemini,
+    Z.ai, NVIDIA, Groq, LLM7, Cerebras, SambaNova, Hugging Face, GitHub Models, Scaleway, ModelScope, OpenCode, Gonka,
+    Ollama, Kilo, Cohere, Agnes, Grok, Chutes, Glhf, OVH, Alibaba, Mistral, OpenRouter, SiliconFlow, Cloudflare
+    account+token, Pollinations, Pexels, Pixabay, paid Gemini) with its free-signup page; KeysFileWriter writes
+    Download/VideoStudio/VideoStudio-keys.txt; RestoreKeysCard has "Make / refresh the keys file" and "Import keys from
+    a file". Keys are only ever created by the signed-in owner, never scraped. Keep KeysFile.FIELDS in step with BackupAi.all.
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.37 -> 3.38).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.38 -> 3.39).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.37)
+WHAT THE APP IS (3.38)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s

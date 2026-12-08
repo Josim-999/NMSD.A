@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,12 +78,11 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                 Modifier
                     .fillMaxSize()
                     .padding(pad)
+                    .verticalScroll(rememberScrollState())
                     .padding(28.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                RestoreKeysCard() // 3.37
-                Spacer(Modifier.height(12.dp))
                 Text("🎬", fontSize = 64.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("Make your first Short", fontSize = 22.sp, fontWeight = FontWeight.Black)
@@ -92,6 +93,8 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                     else
                         "Tap New video, type a topic, and the app researches, writes, voices and renders it. Then Post to all opens TikTok, Instagram, YouTube and Facebook one after another with the video ready."
                 )
+                Spacer(Modifier.height(16.dp))
+                RestoreKeysCard() // 3.37/3.38: bring keys back / import a keys file after a reinstall
             }
         } else {
             LazyColumn(

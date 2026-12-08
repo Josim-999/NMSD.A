@@ -27,6 +27,8 @@
   too, via Languages.kt); dubs are natural voices only; no platform API takes extra audio tracks, so say so honestly.
 - Keys survive reinstall (3.37): SettingsBackup (encrypted file in Download/VideoStudio + Android encrypted backup) and
   RestoreKeysCard; never let a keyless fresh install overwrite the backup.
+- One keys file (3.38): KeysFile/KeysFileWriter + RestoreKeysCard import/export every free AI key the app supports;
+  keep KeysFile.FIELDS in step with BackupAi.all; never scrape keys, each is created by the signed-in owner.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

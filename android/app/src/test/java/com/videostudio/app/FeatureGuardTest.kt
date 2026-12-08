@@ -498,4 +498,12 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("retryMarked: Boolean = false"))
         assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("fun RestoreKeysCard("))
     }
+
+    @Test fun oneFileForAllFreeKeys() {
+        // 3.38, owner: "collect every free AI key the app supports into one file I can import".
+        val kf = File("src/main/java/com/videostudio/app/data/KeysFile.kt").readText()
+        assertTrue(kf.contains("fun template(") && kf.contains("fun import(") && kf.contains("aistudio.google.com/apikey"))
+        assertTrue(File("src/main/java/com/videostudio/app/data/KeysFileWriter.kt").readText().contains("VideoStudio-keys.txt"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("Import keys from a file"))
+    }
 }

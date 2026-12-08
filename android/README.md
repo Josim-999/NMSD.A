@@ -238,6 +238,15 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.38: one file for all your free AI keys
+- "Make / refresh the keys file" (home and Settings) writes Download/VideoStudio/VideoStudio-keys.txt. It lists every
+  free AI the app can use — free Gemini, Z.ai, NVIDIA, Groq, LLM7, Cerebras, SambaNova, Hugging Face, GitHub Models,
+  Scaleway, ModelScope, OpenCode, Gonka, Ollama, Kilo, Cohere, Agnes, Grok, Chutes, Glhf, OVH, Alibaba, Mistral,
+  OpenRouter, SiliconFlow, Cloudflare, Pollinations, plus Pexels and Pixabay for pictures — each with the page where you
+  make your own free key and an empty slot to paste it into.
+- Fill in the keys you want (you do not need all of them), then "Import keys from a file" loads them all in one tap.
+- Keys are always created by you, signed in to each service. The app never collects keys from the internet.
+
 ## 3.37: your AI keys survive a reinstall (the "no AI could write" error)
 - Why it happened: uninstalling an Android app deletes all its settings. After the reinstall only the Gemini key you
   typed in again was there; every free key (free Gemini keys, Z.ai, NVIDIA, Groq...) was gone, so each script fell
