@@ -506,4 +506,10 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/data/KeysFileWriter.kt").readText().contains("VideoStudio-keys.txt"))
         assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("Import keys from a file"))
     }
+
+    @Test fun restoreAcceptsTheKeysFileToo() {
+        // 3.39, owner: the Restore button rejected a good keys file; it must accept any key-bearing file.
+        assertTrue(File("src/main/java/com/videostudio/app/data/SettingsBackup.kt").readText().contains("KeysFile.import(context, text)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText().contains("\"referrer\", \"videostudio\""))
+    }
 }

@@ -238,6 +238,13 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.39: Restore accepts the keys file; keyless engine
+- The "Restore my keys and settings" button used to accept only the encrypted .vsbak backup, so picking the keys file
+  (or having no backup from the old install) showed "not a backup from this phone". It now accepts the .vsbak, the
+  filled-in VideoStudio-keys.txt, or a plain settings JSON — whichever you pick.
+- Pollinations' free keyless tier is now called with a referrer, so the engine can still write scripts with no keys at
+  all (best-effort and rate-limited). For reliable free use, one free Gemini key (one link) is still the real answer.
+
 ## 3.38: one file for all your free AI keys
 - "Make / refresh the keys file" (home and Settings) writes Download/VideoStudio/VideoStudio-keys.txt. It lists every
   free AI the app can use — free Gemini, Z.ai, NVIDIA, Groq, LLM7, Cerebras, SambaNova, Hugging Face, GitHub Models,

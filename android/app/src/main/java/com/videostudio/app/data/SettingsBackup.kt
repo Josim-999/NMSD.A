@@ -138,11 +138,23 @@ object SettingsBackup {
         return ok
     }
 
-    /** Reads a backup the owner picked (the file of an earlier install). Returns how many settings came back, or null. */
+    /**
+     * Reads any Video Studio file the owner picked and brings the settings/keys back. Tries, in order: the encrypted
+     * .vsbak backup, then the plain keys file (VideoStudio-keys.txt), then a plain settings JSON. Returns how many
+     * settings/keys were set, or null when the file is none of these. So "Restore" and "Import" both accept any of them.
+     */
     fun restore(context: Context, uri: Uri): Int? {
         val data = runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull() ?: return null
-        val o = open(secret(context), data) ?: return null
-        val n = import(context, o)
+        var n: Int? = null
+        // 1) the encrypted backup made by this app on this phone.
+        open(secret(context), data)?.let { n = import(context, it) }
+        if (n == null) {
+            val text = runCatching { String(data, Charsets.UTF_8) }.getOrDefault("")
+            // 2) the fill-in keys file (pref = value lines). 3) a plain settings JSON export.
+            if (text.contains("=") && KeysFile.FIELDS.any { text.contains(it.pref) }) n = KeysFile.import(context, text).takeIf { it > 0 }
+            if (n == null && text.trimStart().startsWith("{")) runCatching { import(context, org.json.JSONObject(text)) }.getOrNull()?.takeIf { it > 0 }?.let { n = it }
+        }
+        if (n == null) return null
         // This install writes its own file from now on (the old one belongs to the removed install).
         prefs(context).edit().remove("backup_uri").apply()
         save(context)

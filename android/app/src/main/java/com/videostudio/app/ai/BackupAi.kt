@@ -133,6 +133,8 @@ class BackupAi(
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
             .put("temperature", 0.8)
             .put("max_tokens", 6000)
+        // 3.39: Pollinations' free keyless tier is friendlier with a referrer; harmless to the others.
+        if (p.id == "pollinations") body.put("referrer", "videostudio")
         val req = Request.Builder().url(p.base.trimEnd('/') + "/chat/completions")
             .header("User-Agent", "VideoStudioApp/2.0 (Android)")
             .post(body.toString().toRequestBody("application/json".toMediaType()))

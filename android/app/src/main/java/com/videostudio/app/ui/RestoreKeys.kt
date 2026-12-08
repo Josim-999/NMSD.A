@@ -32,9 +32,9 @@ fun RestoreKeysCard(alwaysShow: Boolean = false, onRestored: () -> Unit = {}) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val n = SettingsBackup.restore(ctx, uri)
-        if (n == null) Toast.makeText(ctx, "That file is not a Video Studio settings backup from this phone.", Toast.LENGTH_LONG).show()
+        if (n == null) Toast.makeText(ctx, "No keys found in that file. Pick the keys file you filled in, or your .vsbak backup. If the keys file is still empty, open the links inside it and paste a key first.", Toast.LENGTH_LONG).show()
         else {
-            Toast.makeText(ctx, "Restored $n settings: your AI keys are back.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Restored $n key(s)/setting(s): you are set.", Toast.LENGTH_LONG).show()
             missing = !SettingsBackup.hasFreeKeys(ctx)
             onRestored()
         }
@@ -43,9 +43,9 @@ fun RestoreKeysCard(alwaysShow: Boolean = false, onRestored: () -> Unit = {}) {
     Section(if (missing) "🔑 Your free AI keys are missing" else "🔑 Settings backup") {
         Hint(
             if (missing) "Installing the app again deletes its settings, so scripts can fail with \"no AI could write\". " +
-                "Since 3.37 your keys and settings are saved by themselves (encrypted, only this app on this phone can open it) in " +
-                "Download/VideoStudio/${SettingsBackup.FILE}. Tap below and pick that file to get everything back. " +
-                "No backup yet? Add your free keys once in Settings → Backup AI; from then on they are kept."
+                "This button accepts either your saved backup (Download/VideoStudio/${SettingsBackup.FILE}) OR the keys file you filled in " +
+                "(VideoStudio-keys.txt). No backup and no keys yet? Tap \"Make / refresh the keys file\" below, open the links in it, paste " +
+                "your own free keys, then Import it. One free Gemini key is enough to start."
             else "Your keys and settings are saved by themselves (encrypted) in Download/VideoStudio/${SettingsBackup.FILE}, " +
                 "so they come back after a reinstall: open this and pick that file."
         )
