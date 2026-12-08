@@ -489,4 +489,13 @@ class FeatureGuardTest {
         assertTrue(yt.contains("fun findUpload(") && yt.contains("fun setLocalizations(") && yt.contains("put(\"defaultAudioLanguage\", \"en\")"))
         assertTrue(File("src/main/java/com/videostudio/app/work/Languages.kt").exists())
     }
+
+    @Test fun keysSurviveAReinstall() {
+        // 3.37, owner: "I reinstalled and the script error came back; solve it permanently".
+        val b = File("src/main/java/com/videostudio/app/data/SettingsBackup.kt").readText()
+        assertTrue(b.contains("fun save(") && b.contains("fun restore(") && b.contains("if (!hasKeys(context)"))
+        assertTrue(File("src/main/java/com/videostudio/app/App.kt").readText().contains("SettingsBackup.watch(this)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("retryMarked: Boolean = false"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("fun RestoreKeysCard("))
+    }
 }

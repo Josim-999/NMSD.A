@@ -238,6 +238,16 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.37: your AI keys survive a reinstall (the "no AI could write" error)
+- Why it happened: uninstalling an Android app deletes all its settings. After the reinstall only the Gemini key you
+  typed in again was there; every free key (free Gemini keys, Z.ai, NVIDIA, Groq...) was gone, so each script fell
+  through to that one key, which was used up, and only a draft was saved.
+- Now the settings are saved by themselves, encrypted, in Download/VideoStudio/VideoStudio-settings.vsbak (Android keeps
+  that folder after an uninstall). After a reinstall the home screen shows "Restore my keys and settings": tap it and
+  pick that file. Android's own backup keeps them too (only when encrypted).
+- The paid key's last try always asks at least once (before, earlier "used up" marks made it give up with "0 tried"),
+  and a short "busy" limit no longer counts as used up for the whole day.
+
 ## 3.36: every video in 5 languages (Hindi, Bangla, Spanish, French, Portuguese)
 - Why translations seemed broken: they were only added on the direct YouTube upload, so videos posted through Buffer
   got none. Now, with the YouTube sign-in in Settings, the app finds the Buffer-posted video on your channel and adds

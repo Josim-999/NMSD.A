@@ -1,0 +1,51 @@
+package com.videostudio.app.ui
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import com.videostudio.app.data.SettingsBackup
+
+/**
+ * 3.37: shown when the app has no AI keys (a fresh install or a reinstall). One tap opens the phone's file picker in
+ * Download/VideoStudio; picking VideoStudio-settings.vsbak brings every key and setting back.
+ */
+@Composable
+fun RestoreKeysCard(alwaysShow: Boolean = false, onRestored: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    var missing by remember { mutableStateOf(!SettingsBackup.hasFreeKeys(ctx)) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val n = SettingsBackup.restore(ctx, uri)
+        if (n == null) Toast.makeText(ctx, "That file is not a Video Studio settings backup from this phone.", Toast.LENGTH_LONG).show()
+        else {
+            Toast.makeText(ctx, "Restored $n settings: your AI keys are back.", Toast.LENGTH_LONG).show()
+            missing = !SettingsBackup.hasFreeKeys(ctx)
+            onRestored()
+        }
+    }
+    if (!missing && !alwaysShow) return
+    Section(if (missing) "🔑 Your free AI keys are missing" else "🔑 Settings backup") {
+        Hint(
+            if (missing) "Installing the app again deletes its settings, so scripts can fail with \"no AI could write\". " +
+                "Since 3.37 your keys and settings are saved by themselves (encrypted, only this app on this phone can open it) in " +
+                "Download/VideoStudio/${SettingsBackup.FILE}. Tap below and pick that file to get everything back. " +
+                "No backup yet? Add your free keys once in Settings → Backup AI; from then on they are kept."
+            else "Your keys and settings are saved by themselves (encrypted) in Download/VideoStudio/${SettingsBackup.FILE}, " +
+                "so they come back after a reinstall: open this and pick that file."
+        )
+        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+            runCatching { pick.launch(arrayOf("*/*")) }
+        }) { Text("Restore my keys and settings", fontWeight = FontWeight.Bold) }
+    }
+}

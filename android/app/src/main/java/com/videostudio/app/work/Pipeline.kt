@@ -381,7 +381,7 @@ class Pipeline(
                 log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
                 try {
                     return Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels, maxWaitMs = 30_000)
-                        .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low")
+                        .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low", retryMarked = true)
                 } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Paid Gemini could not write it (${e.message?.take(60)}).") }
             }
         } else if (settings.geminiKey.isNotBlank() && System.currentTimeMillis() < scriptDeadline - 20_000) {
@@ -397,6 +397,11 @@ class Pipeline(
             rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
         }
         val missing = all.filter { !it.usable }.map { it.name }
+        // 3.37: a fresh install (or a reinstall) has no free keys: say so plainly, with the one-tap fix.
+        if (!com.videostudio.app.data.SettingsBackup.hasFreeKeys(context)) throw GeminiQuotaError(
+            (quota?.message ?: "No AI could write the script right now.") + " Your free AI keys are missing (the app was installed again, " +
+                "which deletes its settings). Tap \"Restore my keys\" on the home screen (saved by itself since 3.37), or add free keys in Settings → Backup AI."
+        )
         throw GeminiQuotaError(
             (quota?.message ?: "No AI could write the script right now.") + " The free backup AI services could not answer either." +
                 if (missing.isNotEmpty()) " Add a free key for ${missing.take(3).joinToString()} in Settings → Backup AI (Z.ai GLM is free and has the most room)." else ""

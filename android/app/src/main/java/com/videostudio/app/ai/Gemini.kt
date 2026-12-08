@@ -62,6 +62,8 @@ class Gemini(
         json: Boolean = false,
         search: Boolean = false,
         fallbacks: List<String> = emptyList(),
+        /** 3.37: the paid key's last try asks once even when every model was marked used up earlier (marks can be stale). */
+        retryMarked: Boolean = false,
         /** A JPEG to look at (picture checks). */
         image: ByteArray? = null,
         /** Lower for research and fact-checking (precise), higher for the writer (lively). */
@@ -90,6 +92,16 @@ class Gemini(
             } catch (e: ModelMissing) {
                 lastProblem = "$m is not available"
             }
+        }
+        if (tried.isEmpty() && retryMarked && chain.isNotEmpty()) {
+            val m = chain.first()
+            notice("Asking $m once more (it was marked as used up earlier).")
+            tried.add(m)
+            try {
+                return call(prompt, m, json, search, image, temperature, thinking).copy(model = m)
+            } catch (e: OutOfQuota) {
+                if (e.daily) markExhausted(mark(m)) else markResting(mark(m))
+            } catch (e: ModelMissing) { }
         }
         throw GeminiQuotaError(
             "Every free AI model on your key is used up for today (${tried.size} tried: ${tried.ifEmpty { chain }.joinToString()}). " +
@@ -399,7 +411,9 @@ class Gemini(
                     retry = ((s.removeSuffix("s").toDoubleOrNull() ?: 0.0) * 1000).toLong() + 1000
                 }
             }
-            if (details.length() == 0 && err.optString("message").contains("quota", true)) daily = true
+            // 3.37: a bare "quota" 429 is usually a per-minute limit; only "per day"/"daily" wording means the whole day.
+            val msg = err.optString("message")
+            if (details.length() == 0 && (msg.contains("per day", true) || msg.contains("daily", true))) daily = true
             return Quota(daily, retry, free)
         }
 

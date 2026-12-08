@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.37: only the settings (keys, voice, style) are backed up by Android, never videos or projects. -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" requireFlags="clientSideEncryption" />
+</full-backup-content>

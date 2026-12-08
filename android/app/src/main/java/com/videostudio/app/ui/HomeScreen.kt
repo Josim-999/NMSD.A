@@ -80,6 +80,8 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                RestoreKeysCard() // 3.37
+                Spacer(Modifier.height(12.dp))
                 Text("🎬", fontSize = 64.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("Make your first Short", fontSize = 22.sp, fontWeight = FontWeight.Black)
@@ -99,6 +101,7 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "restore-keys") { RestoreKeysCard() } // 3.37: keys missing after a reinstall
                 items(projects, key = { it.id }) { p -> ProjectRow(app, p, jobs[p.id]) { onOpen(p.id) } }
             }
         }

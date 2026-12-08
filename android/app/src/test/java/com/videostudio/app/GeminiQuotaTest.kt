@@ -8,6 +8,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -171,5 +172,19 @@ class GeminiQuotaTest {
         assertTrue(d.daily)
         val m = Gemini.quotaInfo(perMinute)
         assertTrue(!m.daily && m.retryMs in 1000..2000)
+    }
+
+    @Test
+    fun paidLastTryAsksOnceEvenWhenEveryModelWasMarked() {
+        // 3.37: the owner's log said "0 tried": every model had been marked used up earlier, so the paid key never asked.
+        serve(mapOf("gemini-3.8-flash" to ArrayDeque(listOf(MockResponse().setBody(ok("written"))))))
+        Gemini.markExhausted("gemini-3.8-flash")
+        val g = Gemini("key", server.url("/models/%s:generateContent").toString().replace("%25s", "%s"), notice = {}, maxWaitMs = 0,
+            listUrl = server.url("/list").toString(), strict = true)
+        try { g.generate("p", "gemini-3.8-flash"); fail("marked model is skipped normally") } catch (_: GeminiQuotaError) {}
+        assertEquals("written", g.generate("p", "gemini-3.8-flash", retryMarked = true).text)
+        // A bare "quota" 429 without details is a per-minute limit, not the whole day.
+        assertFalse(Gemini.quotaInfo("""{"error":{"code":429,"message":"Resource exhausted. Please check quota."}}""").daily)
+        assertTrue(Gemini.quotaInfo("""{"error":{"code":429,"message":"Quota exceeded: requests per day"}}""").daily)
     }
 }
