@@ -187,4 +187,22 @@ class GeminiQuotaTest {
         assertFalse(Gemini.quotaInfo("""{"error":{"code":429,"message":"Resource exhausted. Please check quota."}}""").daily)
         assertTrue(Gemini.quotaInfo("""{"error":{"code":429,"message":"Quota exceeded: requests per day"}}""").daily)
     }
+
+    @Test
+    fun perMinuteOnAllModelsIsNotCountedAsUsedUpForTheDay() {
+        // 3.40: the screenshot case — every model only "busy for a minute". It must be flagged perMinute, not daily.
+        serve(mapOf(
+            "gemini-3.8-flash" to ArrayDeque(listOf(MockResponse().setResponseCode(429).setBody(perMinute))),
+            "gemini-3.1-flash-lite" to ArrayDeque(listOf(MockResponse().setResponseCode(429).setBody(perMinute))),
+        ))
+        val g = Gemini("key", server.url("/models/%s:generateContent").toString().replace("%25s", "%s"), notice = {}, maxWaitMs = 0,
+            listUrl = server.url("/list").toString())
+        try {
+            g.generate("p", "gemini-3.8-flash", fallbacks = listOf("gemini-3.1-flash-lite"))
+            fail("expected a quota error")
+        } catch (e: GeminiQuotaError) {
+            assertTrue("busy this minute, not used up for the day", e.perMinute)
+            assertFalse(e.message!!.contains("used up for today"))
+        }
+    }
 }

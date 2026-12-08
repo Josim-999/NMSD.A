@@ -287,6 +287,8 @@ class Jobs(
         if (t.message?.contains("was deleted") == true) return null
         return when {
             !runCatching { online() }.getOrDefault(true) || Net.isNetworkError(t) -> "net" to now + 30_000L
+            // 3.40: only busy for a minute -> try again in ~2-3 min, not the long daily-quota wait.
+            t is GeminiQuotaError && t.perMinute -> "busy" to now + (2 + n.coerceAtMost(2)) * 60_000L
             t is GeminiQuotaError -> "quota" to now + QUOTA_WAIT_MIN[n.coerceAtMost(QUOTA_WAIT_MIN.lastIndex)] * 60_000L
             t is com.videostudio.app.voice.NoNaturalVoice -> "voice" to now + 5 * 60_000L * (1L shl n.coerceAtMost(4))
             n >= MAX_ATTEMPTS -> null

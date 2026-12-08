@@ -512,4 +512,13 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/data/SettingsBackup.kt").readText().contains("KeysFile.import(context, text)"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText().contains("\"referrer\", \"videostudio\""))
     }
+
+    @Test fun perMinuteBusyWaitsAndRetriesFreeInsteadOfFailing() {
+        // 3.40, owner: "make it run on free" — a per-minute limit must wait-and-retry the free AI, not give up.
+        val g = File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText()
+        assertTrue(g.contains("perMinute: Boolean = false") && g.contains("perMinute = true"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains("fun attemptFree()") && pl.contains("quota?.perMinute == true") && pl.contains("trying the free AI again"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/Jobs.kt").readText().contains("t.perMinute"))
+    }
 }

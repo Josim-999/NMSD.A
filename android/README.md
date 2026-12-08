@@ -238,6 +238,14 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.40: runs on free — waits out per-minute limits instead of failing
+- The "Failed … every free AI used up for today" you saw was usually wrong: the log showed every model "busy for a
+  minute", which is a per-minute rate limit, not the daily quota. The app gave up too early and asked you to wait hours.
+- Now, when everything is only busy-for-a-minute, the engine waits out the short cooldown (within its 150 s budget) and
+  tries the FREE AI again — so one free-tier Gemini key really writes the script, with no paid AI. If it still can't, it
+  retries itself in ~2-3 minutes (not 20), and the message says "busy for a minute", not "used up".
+- This only waits when everything is throttled, so normal (working) scripts stay as fast as before.
+
 ## 3.39: Restore accepts the keys file; keyless engine
 - The "Restore my keys and settings" button used to accept only the encrypted .vsbak backup, so picking the keys file
   (or having no backup from the old install) showed "not a backup from this phone". It now accepts the .vsbak, the

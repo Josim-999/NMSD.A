@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 open class GeminiError(message: String) : Exception(message)
 
 /** Every model we tried has used up its quota (usually the free daily limit). */
-class GeminiQuotaError(message: String) : GeminiError(message)
+class GeminiQuotaError(message: String, val perMinute: Boolean = false) : GeminiError(message)
 
 data class GeminiReply(val text: String, val sources: List<Pair<String, String>>, val model: String = "")
 
@@ -80,6 +80,7 @@ class Gemini(
             .take(MAX_TRIES)
         val tried = ArrayList<String>()
         var lastProblem = ""
+        var anyDaily = false  // 3.40: tell "used up for today" apart from "busy for a minute" (a per-minute limit).
         for (m in chain) {
             if (exhaustedToday(mark(m))) continue
             if (tried.isNotEmpty()) notice("Switching to $m (${lastProblem}).")
@@ -87,7 +88,7 @@ class Gemini(
             try {
                 return call(prompt, m, json, search, image, temperature, thinking).copy(model = m)
             } catch (e: OutOfQuota) {
-                if (e.daily) markExhausted(mark(m)) else markResting(mark(m))
+                if (e.daily) { markExhausted(mark(m)); anyDaily = true } else markResting(mark(m))
                 lastProblem = if (e.daily) "$m: ${if (keyOnFreeTier == true) "free-tier daily quota used up" else "daily limit reached"}" else "$m: busy for a minute"
             } catch (e: ModelMissing) {
                 lastProblem = "$m is not available"
@@ -103,6 +104,11 @@ class Gemini(
                 if (e.daily) markExhausted(mark(m)) else markResting(mark(m))
             } catch (e: ModelMissing) { }
         }
+        // 3.40: if nothing was actually used up for the day, the models are only busy this minute — not a dead end.
+        if (!anyDaily && tried.isNotEmpty()) throw GeminiQuotaError(
+            "The free AI is busy right now (per-minute limit on all ${tried.size} model(s)); it just needs a short wait.",
+            perMinute = true,
+        )
         throw GeminiQuotaError(
             "Every free AI model on your key is used up for today (${tried.size} tried: ${tried.ifEmpty { chain }.joinToString()}). " +
                 "Free quotas reset at midnight Pacific time."

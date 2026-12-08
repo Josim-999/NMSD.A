@@ -165,6 +165,12 @@ class Pipeline(
                 p.status = Status.SCRIPTED
                 store.save(p)
             }
+            // 3.40: "busy for a minute" is not "used up" — say so, and the job retries soon (minutes), not in 20.
+            val perMinute = (e as? GeminiQuotaError)?.perMinute == true
+            if (perMinute) throw GeminiQuotaError(
+                "The free AI was busy for a minute, so the video is not made yet. Video Studio writes it again by itself in a few minutes — no paid AI, nothing for you to do.",
+                perMinute = true,
+            )
             throw GeminiQuotaError("No AI could write a checked script right now, so no video was made (a draft without AI is saved, not for posting)." +
                 if (Gemini.keyOnFreeTier == true) " " + Gemini.BILLING_HELP else "")
         }
@@ -372,17 +378,33 @@ class Pipeline(
         var quota: GeminiQuotaError? = null
         if (freeFirstOn()) {
             // 3.26, the owner's rule: 1) free Gemini keys (same quality), 2) every free AI, three at a time (a race, so it is
-            // not slower), 3) the paid Gemini key only when all free ones failed: scripts never stop, credit is barely used.
-            freeGemini(prompt, json = true, search = false)?.let { return it }
-            val freeDeadline = minOf(scriptDeadline - 35_000, System.currentTimeMillis() + 75_000)
-            if (usable.isNotEmpty() && System.currentTimeMillis() < freeDeadline)
-                BackupAi(usable, notice = log, deadline = freeDeadline).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
-            if (settings.geminiKey.isNotBlank()) {
-                log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
-                try {
-                    return Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels, maxWaitMs = 30_000)
-                        .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low", retryMarked = true)
-                } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Paid Gemini could not write it (${e.message?.take(60)}).") }
+            // not slower), 3) the owner's Gemini key (its free tier) only when all free ones failed: scripts never stop.
+            fun attemptFree(): GeminiReply? {
+                freeGemini(prompt, json = true, search = false)?.let { return it }
+                val freeDeadline = minOf(scriptDeadline - 35_000, System.currentTimeMillis() + 75_000)
+                if (usable.isNotEmpty() && System.currentTimeMillis() < freeDeadline)
+                    BackupAi(usable, notice = log, deadline = freeDeadline).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
+                if (settings.geminiKey.isNotBlank()) {
+                    log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
+                    try {
+                        return Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels, maxWaitMs = 30_000)
+                            .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low", retryMarked = true)
+                    } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Your Gemini key could not write it (${e.message?.take(60)}).") }
+                }
+                return null
+            }
+            attemptFree()?.let { return it }
+            // 3.40: everything was only "busy for a minute" (a per-minute limit), not used up. Wait out the cooldown,
+            // inside the 150 s budget, and try the free AI again — so one free key really writes it, no paid AI, no dead end.
+            if (quota?.perMinute == true) {
+                val budget = scriptDeadline - System.currentTimeMillis() - 20_000
+                if (budget > 15_000) {
+                    val wait = budget.coerceAtMost(65_000)
+                    log("The free AI is just busy this minute; waiting ${wait / 1000}s and trying the free AI again (no paid AI used)…")
+                    Gemini.forgetQuotas(); BackupAi.forget()  // clear the short "busy" marks so the same free AI is tried again
+                    runCatching { Thread.sleep(wait) }
+                    if (!cancelled()) { quota = null; attemptFree()?.let { return it } }
+                }
             }
         } else if (settings.geminiKey.isNotBlank() && System.currentTimeMillis() < scriptDeadline - 20_000) {
             try {
