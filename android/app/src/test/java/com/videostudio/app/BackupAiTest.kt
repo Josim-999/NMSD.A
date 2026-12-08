@@ -95,7 +95,8 @@ class BackupAiTest {
         assertEquals(listOf("groq", "nvidia", "mistral", "openrouter", "pollinations"), list.map { it.id })
         // Keyless off: Pollinations stays listed but needs its own key.
         assertEquals(4, BackupAi.providers("g", "o", "m", "n", keyless = false).count { it.usable })
-        assertTrue(BackupAi.providers("", "", "", "", true).filter { it.usable }.map { it.id } == listOf("pollinations"))
+        // 3.41: OpenRouter's ":free" models also run keyless now, so keyless + no keys gives openrouter + pollinations.
+        assertTrue(BackupAi.providers("", "", "", "", true).filter { it.usable }.map { it.id } == listOf("openrouter", "pollinations"))
     }
 
     @Test fun perMinuteLimitRestsAModelForMinutesNotTheDay() {

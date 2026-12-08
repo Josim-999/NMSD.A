@@ -238,6 +238,17 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.41: four free AIs run with no key at all
+- You told me you only ever set the premium Gemini key — everything else was my setup. The truth: what was writing
+  your scripts for free was your Gemini key on its FREE tier (your cap stops any paid spend), plus two keyless helpers
+  (Pollinations, OVHcloud). The other ~25 services sat idle because they need a key, and no key was ever embedded.
+- 3.41 turns on EVERY free AI that has a real keyless/anonymous tier, by default, no setup: OVHcloud, Pollinations,
+  OpenRouter (its ":free" models) and Kilo's gateway — four no-key writers behind your Gemini free tier.
+- Honest limit kept: the other services each still need their own free key (created by you when signed in). Keys are
+  never scraped, baked into the app or shared — those die within hours and get accounts banned, which is exactly the
+  breakage you lived through. So there is still no unlimited free AI without your own keys; 3.41 gets the most from the
+  free-and-keyless ones plus your capped Gemini key.
+
 ## 3.40: runs on free — waits out per-minute limits instead of failing
 - The "Failed … every free AI used up for today" you saw was usually wrong: the log showed every model "busy for a
   minute", which is a per-minute rate limit, not the daily quota. The app gave up too early and asked you to wait hours.

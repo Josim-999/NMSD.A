@@ -21,10 +21,14 @@ class V323Test {
     @Test fun keylessOnesWorkWithoutAKeyOnlyWhenAllowed() {
         val on = BackupAi.all(BackupAi.Keys(keyless = true)).associateBy { it.id }
         assertTrue(on.getValue("ovh").usable && on.getValue("pollinations").usable)
+        // 3.41: OpenRouter ":free" and Kilo's gateway also answer anonymously, so keyless users now get 4 free writers, no key.
+        assertTrue("openrouter + kilo keyless too", on.getValue("openrouter").usable && on.getValue("kilo").usable)
+        assertEquals("kilo uses its anonymous gateway when keyless", "https://ai-gateway.kilo.ai/api/v1", on.getValue("kilo").base)
         assertFalse("3.26: LLM7 ended keyless access (live test, 3 Dec 2026)", on.getValue("llm7").usable)
         assertFalse("keyed services need their key", on.getValue("modelscope").usable)
         val off = BackupAi.all(BackupAi.Keys(keyless = false)).associateBy { it.id }
         assertFalse(off.getValue("ovh").usable)
+        assertFalse("keyless off: openrouter + kilo need a key again", off.getValue("openrouter").usable || off.getValue("kilo").usable)
         assertTrue("a key makes it usable either way", BackupAi.all(BackupAi.Keys(keyless = false, llm7 = "x")).first { it.id == "llm7" }.usable)
     }
 

@@ -521,4 +521,13 @@ class FeatureGuardTest {
         assertTrue(pl.contains("fun attemptFree()") && pl.contains("quota?.perMinute == true") && pl.contains("trying the free AI again"))
         assertTrue(File("src/main/java/com/videostudio/app/work/Jobs.kt").readText().contains("t.perMinute"))
     }
+
+    @Test fun fourFreeAisWorkWithNoKeyAtAll() {
+        // 3.41, owner: "all free AIs should work without me putting a key" — enable every genuinely keyless tier.
+        // Honest limit: only providers with a real anonymous tier (OVH, Pollinations, OpenRouter :free, Kilo gateway);
+        // the rest still need their own free key (each is created by the signed-in owner, never scraped or embedded).
+        val on = BackupAi.all(BackupAi.Keys(keyless = true)).associateBy { it.id }
+        for (id in listOf("ovh", "pollinations", "openrouter", "kilo"))
+            assertTrue("$id must run keyless", on.getValue(id).usable)
+    }
 }

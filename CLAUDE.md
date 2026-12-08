@@ -31,6 +31,12 @@
   keep KeysFile.FIELDS in step with BackupAi.all; never scrape keys, each is created by the signed-in owner.
 - Restore takes any key file (3.39): SettingsBackup.restore accepts .vsbak, the keys .txt, or settings JSON; Pollinations
   keyless uses a referrer. There is no unlimited free AI without the owner's own keys — never claim otherwise.
+- Free engine, per-minute waits (3.40): GeminiQuotaError.perMinute; scriptReply waits out a per-minute limit and retries
+  the free AI (never calls "busy for a minute" "used up"); the wait fires only when fully throttled, so the speed lock holds.
+- Keyless free AIs (3.41): OVH, Pollinations, OpenRouter (":free"), Kilo gateway run with no key (needsKey=false under
+  keylessBackup, default on); other services need the owner's own free key. Never embed/scrape/share keys (they die fast
+  and get accounts banned); no unlimited free AI without the owner's keys. Keep FeatureGuard.fourFreeAisWorkWithNoKeyAtAll
+  + the V323 keyless test passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

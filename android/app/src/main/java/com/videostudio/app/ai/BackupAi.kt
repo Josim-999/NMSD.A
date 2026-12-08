@@ -139,7 +139,7 @@ class BackupAi(
             .header("User-Agent", "VideoStudioApp/2.0 (Android)")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
         if (p.key.isNotBlank()) req.header("Authorization", "Bearer ${p.key}")
-        if (p.id == "openrouter") req.header("X-Title", "Video Studio")
+        if (p.id == "openrouter") { req.header("X-Title", "Video Studio"); req.header("HTTP-Referer", "https://videostudio.app") }
         val (code, text) = http.newCall(req.build()).execute().use { it.code to (it.body?.string() ?: "") }
         when {
             code == 200 -> {
@@ -280,10 +280,13 @@ class BackupAi(
                 listOf("deepseek-v4-pro:0813", "minimax-m3"),
                 keyPage = "https://ollama.com/settings/keys",
             ),
+            // 3.41: Kilo's gateway serves its free models anonymously too (no key, ~200/hr per IP), so keyless users get it.
             BackupProvider(
-                "kilo", "Kilo Code", "https://api.kilo.ai/api/gateway", k.kilo,
+                "kilo", "Kilo Code",
+                if (k.keyless && k.kilo.isBlank()) "https://ai-gateway.kilo.ai/api/v1" else "https://api.kilo.ai/api/gateway", k.kilo,
                 listOf("dots-studio-dots-3-note-preview-free", "recursive/flint-v1.0:free", "xingchen-agi/xing4.0-29b-a4b:free"),
                 listFilter = { it.optString("id").contains("free") }, keyPage = "https://app.kilo.ai/profile",
+                needsKey = !k.keyless && k.kilo.isBlank(),
             ),
             BackupProvider(
                 "cohere", "Cohere", "https://api.cohere.com/compatibility/v1", k.cohere,
@@ -330,6 +333,8 @@ class BackupAi(
                 listOf("nvidia/nemotron-3-ultra-550b-a55b:free", "baidu/ernie-5.5-flash-preview:free", "deepseek/deepseek-chat-v3.1:free", "moonshotai/kimi-k2:free", "openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free"),
                 listFilter = { it.optString("id").endsWith(":free") },
                 keyPage = "https://openrouter.ai/keys", maxModels = 10,
+                // 3.41: OpenRouter's ":free" models are callable anonymously (no key, ~2/min per IP), so keyless users get them.
+                needsKey = !k.keyless && k.openRouter.isBlank(),
             ),
             BackupProvider(
                 "siliconflow", "SiliconFlow", "https://api.siliconflow.com/v1", k.siliconFlow,
