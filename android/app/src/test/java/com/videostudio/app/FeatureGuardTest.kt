@@ -540,4 +540,13 @@ class FeatureGuardTest {
         // AI Horde: a no-account keyless writer, always usable, tried last.
         assertTrue("ai horde runs with no key", on.getValue("aihorde").usable)
     }
+
+    @Test fun canGoBackToAPreviousVersion() {
+        // 3.43, owner: "take back an update — going to a previous version should be possible".
+        val apk = File("src/main/java/com/videostudio/app/data/ApkArchive.kt").readText()
+        assertTrue(apk.contains("fun archiveCurrent(") && apk.contains("fun openForInstall(") && apk.contains("Download/VideoStudio/versions"))
+        assertTrue(File("src/main/java/com/videostudio/app/App.kt").readText().contains("ApkArchive.archiveCurrent(this)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("fun PreviousVersionsCard("))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("PreviousVersionsCard()"))
+    }
 }

@@ -89,6 +89,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             RestoreKeysCard(alwaysShow = true) // 3.37: keys and settings survive a reinstall
+            PreviousVersionsCard() // 3.43: take back an update — reinstall an earlier version
             Section("Posting") {
                 Hint(
                     "Post to all uses the apps on this phone (TikTok, Instagram, YouTube, Facebook, X, Threads, LinkedIn, WhatsApp). " +

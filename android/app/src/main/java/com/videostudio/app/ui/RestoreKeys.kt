@@ -58,6 +58,35 @@ fun RestoreKeysCard(alwaysShow: Boolean = false, onRestored: () -> Unit = {}) {
 }
 
 /**
+ * 3.43: "take back an update" — go back to a previous version. Each version the app runs is saved in
+ * Download/VideoStudio/versions; this lists the earlier ones and reinstalls one on a tap. Android asks to uninstall the
+ * newer one first; keys are backed up (3.37), so restore them afterwards.
+ */
+@Composable
+fun PreviousVersionsCard() {
+    val ctx = LocalContext.current
+    val all = remember { com.videostudio.app.data.ApkArchive.versions(ctx) }
+    val current = remember { com.videostudio.app.data.ApkArchive.currentCodeOf(ctx) }
+    val older = all.filter { it.code != current }
+    if (older.isEmpty()) return
+    Section("⏪ Go back to a previous version") {
+        Hint(
+            "Every version you install is saved in Download/VideoStudio/versions. To go back, tap one below. Android will " +
+                "ask you to confirm and, because that version is older, to uninstall this one first — that is normal, and your " +
+                "keys are safely backed up, so after it installs just tap \"Restore my keys and settings\" above. The first time, " +
+                "Android may ask you to allow installing apps from Video Studio.",
+        )
+        for (v in older) {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                if (!com.videostudio.app.data.ApkArchive.openForInstall(ctx, v))
+                    Toast.makeText(ctx, "Could not open it. In your Files app, open Download/VideoStudio/versions and tap VideoStudio-${v.name}.apk.", Toast.LENGTH_LONG).show()
+            }) { Text("Install version ${v.name}") }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+/**
  * 3.38: a plain keys file you fill in once with your own free keys and import (Download/VideoStudio/VideoStudio-keys.txt).
  * "Make/refresh" writes the template (with any keys already on this phone); "Import" reads a filled-in file.
  */

@@ -40,6 +40,9 @@
 - More keyless writers (3.42): BackupProvider.chatPath (Pollinations keyless = text.pollinations.ai/openai; gen host needs a key
   now); AI Horde = no-account keyless writer (token only when keylessBackup on, tried last). Never use reverse-engineered
   scrapers. Keep V21/V338/FeatureGuard.moreKeylessWritersAndRefreshedPollinations passing.
+- Take back an update (3.43): ApkArchive keeps each run's APK in Download/VideoStudio/versions (newest 4); SettingsScreen's
+  PreviousVersionsCard reinstalls an older one (system installer, no new permission); keys survive the downgrade (3.37).
+  Keep FeatureGuard.canGoBackToAPreviousVersion passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

@@ -238,6 +238,15 @@ Every look now opens the way top Shorts do:
 - **Guarantee:** if a script is still short, the AI is asked once more. Then keyless Wikipedia fact scenes are added before the ending, and finally a short recap scene.
 - The voice is re-recorded slower or faster (at most ±12 points) when it lands outside 50-60 s. A video just under 50 s holds its ending (comment question on screen, music playing) for up to 4.5 s.
 
+## 3.43: take back an update — go back to a previous version
+- Every version you install now quietly saves its own APK into Download/VideoStudio/versions (the newest four; the
+  folder survives a reinstall).
+- Settings has a new card, "⏪ Go back to a previous version", listing the earlier builds. Tap one and Android puts
+  it back. Because it is older, Android asks you to uninstall the current one first — that is normal; your keys are
+  backed up, so afterwards just tap "Restore my keys and settings" and nothing is lost.
+- No new permission: the system installer does the install; the first time, Android asks you to allow installing apps
+  from Video Studio.
+
 ## 3.42: more no-key writers + fixed the one that went quiet
 - Your Pollinations (a main no-key writer) likely went quiet because it was pointed at gen.pollinations.ai, which now
   wants a key. 3.42 points the no-key tier back at the route that still answers anonymously (text.pollinations.ai/openai).
