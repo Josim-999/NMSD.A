@@ -87,7 +87,7 @@ class V326Test {
         val ids = BackupAi.all(BackupAi.Keys()).map { it.id }
         for (id in listOf("cerebras", "sambanova", "huggingface", "github", "scaleway")) assertTrue(id, id in ids)
         assertTrue(ids.size >= 26)
-        assertFalse("LLM7 now needs its free token (tested 3 Dec 2026)", BackupAi.all(BackupAi.Keys(keyless = true)).first { it.id == "llm7" }.usable)
+        assertTrue("3.45: LLM7 keyless on its turbo model only", BackupAi.all(BackupAi.Keys(keyless = true)).first { it.id == "llm7" }.preferred == listOf("gpt-oss:20b"))
         assertTrue("free AIs try many models each", BackupAi.all(BackupAi.Keys()).first { it.id == "nvidia" }.maxModels >= 10)
     }
 }

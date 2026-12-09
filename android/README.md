@@ -3,6 +3,16 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.45: keys that survive a reinstall, seven no-key writers, Buffer status
+
+- **Built-in keys:** your own keys can be built into your APK (android/bundled-keys.txt, never committed). After an
+  uninstall, or on another phone, they load by themselves on first start; a key typed in the app always wins.
+- **Seven AIs need no key at all:** OVHcloud (9 models), Kilo (9 free models), OpenRouter, Pollinations, AI Horde,
+  plus LLM7 (its free turbo model) and OpenCode Zen (its "-free" routes). They are tried one after another.
+- **AI pictures with no key:** Pollinations' keyless image route fills in when no stock picture fits (still checked).
+- **Buffer:** after uploading, every platform shows ✅ uploaded / ❌ not uploaded (with the reason) / ⏳ uploading.
+- The restore-keys card is off the front page (still in Settings).
+
 ## What's new in 3.44: your three skill libraries + no-key writers fixed
 
 - **Pixel bursts** (after pixelfx, MIT): coins, confetti, fireworks, comic POW, flames, smoke, level-up rings and

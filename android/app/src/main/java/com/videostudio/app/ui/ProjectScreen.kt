@@ -888,13 +888,47 @@ private fun BufferUpload(app: App, p: Project, freshProject: () -> Project) {
     val ytViaBuffer = chosen.any { it.service == "youtube" }
     Hint("Uploads this video by itself to " + (listOfNotNull("YouTube".takeIf { ytDirect && !ytViaBuffer }) + chosen.map { com.videostudio.app.upload.BufferPost.label(it) }).joinToString() +
         ". Posted at once through your Buffer account; no app opens, and it keeps going if you leave Video Studio.")
-    val last = remember { mutableStateOf(s.lastAutoPost(p.id)) }
-    if (last.value.isNotBlank()) Hint(last.value)
-    Button(enabled = !app.jobs.isRunning(p.id), modifier = Modifier.fillMaxWidth(), onClick = {
+    // 3.45 (owner): after a Buffer upload, show every platform: uploaded or not (with the reason).
+    val running = app.jobs.isRunning(p.id)
+    val last = remember(running) { s.lastAutoPost(p.id) }
+    val uploads = remember(running) { (app.store.get(p.id) ?: p).uploads.toList() }
+    val rows = bufferStatusRows(chosen, last, uploads, running)
+    if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("Upload status", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        for ((name, ok, why) in rows) Text(
+            (when (ok) { true -> "✅ "; false -> "❌ "; null -> "⏳ " }) + name + " — " + why,
+            fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+    val other = last.split(" · ").filter { l -> rows.none { l.startsWith(it.first + ":") } && l.isNotBlank() }
+    if (other.isNotEmpty()) Hint(other.joinToString(" · "))
+    Button(enabled = !running, modifier = Modifier.fillMaxWidth(), onClick = {
         val fresh = freshProject()
         app.jobs.run(fresh.id, "autopost") // 3.32: resumable; already-posted networks are skipped
         toast(ctx, "Uploading to ${chosen.size + (if (ytDirect && !ytViaBuffer) 1 else 0)} networks…")
     }) { Text("Upload to all automatically", fontWeight = FontWeight.Bold) }
+}
+
+/**
+ * 3.45: one row per chosen Buffer channel: true = uploaded, false = not uploaded (reason), null = waiting / not tried yet.
+ * Built from the last upload's result lines ("Instagram (name): posted") and the uploads saved on the video.
+ */
+internal fun bufferStatusRows(
+    chosen: List<com.videostudio.app.upload.BufferPost.Channel>, last: String,
+    uploads: List<com.videostudio.app.data.Upload>, running: Boolean,
+): List<Triple<String, Boolean?, String>> {
+    val lines = last.split(" · ").map { it.trim() }
+    return chosen.map { c ->
+        val name = com.videostudio.app.upload.BufferPost.label(c)
+        val line = lines.firstOrNull { it.startsWith("$name:") }?.removePrefix("$name:")?.trim()
+        val done = uploads.any { it.platform == c.service && it.url.startsWith("buffer:") }
+        when {
+            done -> Triple(name, true, if (line != null && line != "posted" && line != "already posted") line else "Uploaded")
+            running -> Triple(name, null, "Uploading…")
+            line == null -> Triple(name, null, "Not tried yet")
+            else -> Triple(name, false, "Not uploaded: $line")
+        }
+    }.filter { last.isNotBlank() || running || it.second == true }
 }
 
 /** 3.31: the one-time Buffer setup: paste the key, Check finds the channels, pick where to post. */

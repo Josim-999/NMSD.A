@@ -233,8 +233,11 @@ class BackupAi(
             // speed lock is untouched.
             BackupProvider(
                 "llm7", "LLM7.io", "https://api.llm7.io/v1", k.llm7,
-                listOf("deepseek-v4-pro", "glm-5.3-flash", "DeepSeek-V4-Flash-0731"),
-                keyPage = "https://token.llm7.io", maxModels = 8,
+                // 3.45: our 3 Dec test found its named models need the free token, but the awesome-free-llm-apis list
+                // (updated 7 Dec) still sees the "turbo" gpt-oss:20b answer with no key: try just that one (a refusal rests it).
+                if (k.llm7.isBlank()) listOf("gpt-oss:20b") else listOf("deepseek-v4-pro", "glm-5.3-flash", "DeepSeek-V4-Flash-0731"),
+                keyPage = "https://token.llm7.io", maxModels = 8, needsKey = !k.keyless && k.llm7.isBlank(),
+                listFilter = if (k.llm7.isBlank()) ({ _ -> false }) else ({ _ -> true }),
             ),
             // 3.26: more free tiers, tried in parallel groups with the others.
             BackupProvider(
@@ -269,8 +272,11 @@ class BackupAi(
             ),
             BackupProvider(
                 "opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", k.openCode,
-                listOf("mistral-large-4", "deepseek-v4.1-flash"),
-                keyPage = "https://opencode.ai/auth",
+                // 3.45: OpenCode Zen's promotional "-free" routes answer with no key (they come and go; tried with the rest).
+                if (k.openCode.isBlank()) listOf("deepseek-v4-flash-free", "nemotron-3.5-lightning-free", "nemotron-3-ultra-free", "mimo-v2.5-free", "hy3-free", "laguna-s-2.1-free")
+                else listOf("mistral-large-4", "deepseek-v4.1-flash"),
+                keyPage = "https://opencode.ai/auth", needsKey = !k.keyless && k.openCode.isBlank(),
+                listFilter = if (k.openCode.isBlank()) ({ o -> o.optString("id").endsWith("-free") }) else ({ _ -> true }),
             ),
             BackupProvider(
                 "gonka", "Gonka Broker", "https://proxy.gonkabroker.com/v1", k.gonka,
@@ -287,7 +293,9 @@ class BackupAi(
             BackupProvider(
                 "kilo", "Kilo Code",
                 "https://api.kilo.ai/api/gateway", k.kilo,
-                listOf("kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"),
+                listOf("kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free",
+                    "stepfun/step-3.7-flash:free", "nvidia/nemotron-3-super-120b-a12b:free", "poolside/laguna-s-2.1:free", "dots-studio/dots-3-note-preview:free", "openrouter/free"),
+                maxModels = 9,
                 listFilter = { it.optString("id").contains("free") }, keyPage = "https://app.kilo.ai/profile",
                 needsKey = !k.keyless && k.kilo.isBlank(),
             ),
@@ -319,8 +327,9 @@ class BackupAi(
             BackupProvider(
                 "ovh", "OVHcloud AI", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", k.ovh,
                 // 3.44: catalog names (case matters); the no-key limit is 2/min per model, so more models = more scripts.
-                listOf("gpt-oss-120b", "Meta-Llama-3_3-70B-Instruct", "Qwen3.8-27B", "Mistral-Small-3.2-24B-Instruct-2506", "gpt-oss-20b", "Qwen3.5-9B"),
-                keyPage = "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", needsKey = !k.keyless && k.ovh.isBlank(), maxModels = 6,
+                listOf("Qwen3.5-397B-A17B", "gpt-oss-120b", "Meta-Llama-3_3-70B-Instruct", "Qwen3.6-27B", "Mistral-Small-3.2-24B-Instruct-2506", "Qwen3.8-27B",
+                    "Mistral-Nemo-Instruct-2407", "gpt-oss-20b", "Qwen3.5-9B"),
+                keyPage = "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", needsKey = !k.keyless && k.ovh.isBlank(), maxModels = 9,
             ),
             BackupProvider(
                 "alibaba", "Alibaba Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", k.alibaba,
@@ -358,7 +367,7 @@ class BackupAi(
                 "pollinations", "Pollinations",
                 if (k.keyless && k.pollinations.isBlank()) "https://text.pollinations.ai" else "https://gen.pollinations.ai/v1",
                 k.pollinations,
-                listOf("openai", "openai-fast"), listFilter = { false },
+                listOf("openai-fast", "gpt-oss", "ovh-reasoning", "openai"), listFilter = { false },
                 keyPage = "https://enter.pollinations.ai", needsKey = !k.keyless,
                 chatPath = if (k.keyless && k.pollinations.isBlank()) "/openai" else "/chat/completions",
             ),

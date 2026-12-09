@@ -484,14 +484,18 @@ class MediaFinder(
      * thing. Never used for real people, companies or products (a made-up picture of them would mislead).
      */
     fun illustration(subject: String, out: File): Found? {
-        if (pollinationsKey.isBlank() || subject.isBlank()) return null
+        if (subject.isBlank()) return null
         val prompt = "cinematic realistic photo of $subject, dramatic light, vertical 9:16, no text, no letters, no logos, no watermark"
-        val url = (endpoints.pollinations + java.net.URLEncoder.encode(prompt.take(300), "UTF-8").replace("+", "%20")).toHttpUrl().newBuilder()
+        // 3.45: with no Pollinations key, its legacy image route still draws anonymously (slow, rate-limited per IP).
+        val keyless = pollinationsKey.isBlank()
+        val base = if (keyless) "https://image.pollinations.ai/prompt/" else endpoints.pollinations
+        val url = (base + java.net.URLEncoder.encode(prompt.take(300), "UTF-8").replace("+", "%20")).toHttpUrl().newBuilder()
             .addQueryParameter("width", "1080").addQueryParameter("height", "1920").addQueryParameter("model", "flux")
-            .addQueryParameter("nologo", "true").addQueryParameter("seed", (subject.hashCode() and 0xffff).toString() + used.size).build().toString()
+            .addQueryParameter("nologo", "true").addQueryParameter("seed", (subject.hashCode() and 0xffff).toString() + used.size)
+            .apply { if (keyless) addQueryParameter("referrer", "videostudio") }.build().toString()
         val ok = runCatching {
             val slow = http.newBuilder().readTimeout(45, TimeUnit.SECONDS).callTimeout(50, TimeUnit.SECONDS).build()
-            slow.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Authorization", "Bearer $pollinationsKey").build()).execute().use { r ->
+            slow.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).apply { if (!keyless) header("Authorization", "Bearer $pollinationsKey") }.build()).execute().use { r ->
                 if (!r.isSuccessful) return@use false
                 out.parentFile?.mkdirs()
                 out.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }

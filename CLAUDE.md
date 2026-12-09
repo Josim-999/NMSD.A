@@ -46,6 +46,11 @@
 - Skill libraries (3.44): render/SkillFx draws pixelfx-style bursts, shotcraft hook moves and Opuscar-inspired film
   finishes (top half only when split, tiles made in code, Settings.skillFx); never copy Opuscar's CC BY-NC docs into the app.
   Kilo keyless = api.kilo.ai/api/gateway. Keep FeatureGuard.skillLibrariesAndRefreshedNoKeyWriters + SkillFxTest passing.
+- Built-in keys (3.45, owner's request): the owner's OWN keys may be packed into the owner's APK from android/bundled-keys.txt
+  (git-ignored) or BUNDLED_KEYS_BASE64; BundledKeys.apply fills only empty settings. Never commit that file, never put anyone
+  else's or scraped keys in it, and tell the owner to keep such an APK private. No-key writers: OVH, Kilo, OpenRouter,
+  Pollinations, AI Horde, LLM7 (gpt-oss:20b), OpenCode Zen (-free). Never use gpt4free/DDG-chat style scrapers or
+  lists of strangers' open Ollama servers. Keep V345Test + FeatureGuard.builtInKeysSevenNoKeyWritersAndBufferStatus passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

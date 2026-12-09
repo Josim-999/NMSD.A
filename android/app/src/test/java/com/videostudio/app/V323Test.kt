@@ -24,7 +24,7 @@ class V323Test {
         // 3.41: OpenRouter ":free" and Kilo's gateway also answer anonymously, so keyless users now get 4 free writers, no key.
         assertTrue("openrouter + kilo keyless too", on.getValue("openrouter").usable && on.getValue("kilo").usable)
         assertEquals("kilo uses its anonymous gateway when keyless (3.44 route)", "https://api.kilo.ai/api/gateway", on.getValue("kilo").base)
-        assertFalse("3.26: LLM7 ended keyless access (live test, 3 Dec 2026)", on.getValue("llm7").usable)
+        assertTrue("3.45: LLM7 keyless again, its turbo model only (re-checked 7 Dec 2026)", on.getValue("llm7").usable && on.getValue("llm7").preferred == listOf("gpt-oss:20b"))
         assertFalse("keyed services need their key", on.getValue("modelscope").usable)
         val off = BackupAi.all(BackupAi.Keys(keyless = false)).associateBy { it.id }
         assertFalse(off.getValue("ovh").usable)

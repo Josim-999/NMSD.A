@@ -3,6 +3,8 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 import java.util.Properties
+import java.util.Base64 as JBase64
+import java.io.File as JFile
 
 plugins {
     id("com.android.application")
@@ -55,8 +57,28 @@ fun checkReleaseKey() {
 val autoVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull()
     ?: Duration.between(Instant.parse("2025-01-01T00:00:00Z"), Instant.now()).toMinutes().toInt()
 
+// ---- 3.45: the owner's own keys, built into the owner's APK ----
+// The owner asked for keys that come back by themselves after an uninstall or on another phone. They are read at build
+// time from android/bundled-keys.txt (git-ignored, the same "name = value" format as the app's VideoStudio-keys.txt) or
+// the BUNDLED_KEYS_BASE64 environment variable (a GitHub secret), scrambled and packed into the APK as assets/bk.bin.
+// The app copies them into Settings on first start (BundledKeys); keys typed in the app always win. Never commit the
+// keys file. Anyone holding the APK could dig them out, so the APK stays private to the owner.
+val bundledKeysDir = layout.buildDirectory.dir("generated/bundledKeys").get().asFile
+run {
+    val text = rootProject.file("bundled-keys.txt").takeIf { it.exists() }?.readText()
+        ?: System.getenv("BUNDLED_KEYS_BASE64")?.takeIf { it.isNotBlank() }?.let { String(JBase64.getMimeDecoder().decode(it), Charsets.UTF_8) }
+        ?: ""
+    val pad = MessageDigest.getInstance("SHA-256").digest("videostudio-bundled-keys-v1".toByteArray())
+    val raw = text.toByteArray(Charsets.UTF_8)
+    val out = ByteArray(raw.size) { (raw[it].toInt() xor pad[it % pad.size].toInt() xor (it * 31 and 0xff)).toByte() }
+    bundledKeysDir.mkdirs()
+    JFile(bundledKeysDir, "bk.bin").writeBytes(out)
+    if (raw.isNotEmpty()) println("Bundled keys: packed into the APK")
+}
+
 android {
     namespace = "com.videostudio.app"
+    sourceSets["main"].assets.srcDir(bundledKeysDir)
     compileSdk = 35
 
     defaultConfig {
@@ -65,7 +87,7 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.44"
+        versionName = "3.45"
     }
 
     signingConfigs {

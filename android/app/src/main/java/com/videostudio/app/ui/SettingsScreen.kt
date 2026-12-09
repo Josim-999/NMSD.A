@@ -88,6 +88,9 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 3.45: keys built into this APK come back by themselves after a reinstall or on another phone.
+            val builtIn = remember { com.videostudio.app.data.BundledKeys.count(ctx) }
+            if (builtIn > 0) Hint("🔑 $builtIn keys built into this app version: they load by themselves after a reinstall or on another phone. Keep this APK private.")
             RestoreKeysCard(alwaysShow = true) // 3.37: keys and settings survive a reinstall
             PreviousVersionsCard() // 3.43: take back an update — reinstall an earlier version
             Section("Posting") {

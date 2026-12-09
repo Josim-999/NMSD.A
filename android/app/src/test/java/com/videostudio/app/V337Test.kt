@@ -49,7 +49,8 @@ class V337Test {
     @Test fun wiredInEverywhere() {
         fun src(p: String) = File("src/main/java/com/videostudio/app/$p").readText()
         assertTrue(src("App.kt").contains("SettingsBackup.watch(this)"))
-        assertTrue(src("ui/HomeScreen.kt").contains("RestoreKeysCard()") && src("ui/SettingsScreen.kt").contains("RestoreKeysCard(alwaysShow = true)"))
+        // 3.45 (owner): off the front page, kept in Settings.
+        assertTrue(!src("ui/HomeScreen.kt").contains("RestoreKeysCard()") && src("ui/SettingsScreen.kt").contains("RestoreKeysCard(alwaysShow = true)"))
         assertTrue(src("work/Pipeline.kt").contains("retryMarked = true") && src("work/Pipeline.kt").contains("Your free AI keys are missing"))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("@xml/data_extraction_rules") && File("src/main/res/xml/data_extraction_rules.xml").readText().contains("disableIfNoEncryptionCapabilities=\"true\""))

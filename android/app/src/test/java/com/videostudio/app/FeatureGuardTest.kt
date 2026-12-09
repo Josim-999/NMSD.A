@@ -561,4 +561,16 @@ class FeatureGuardTest {
         assertTrue(ai.contains("\"https://api.kilo.ai/api/gateway\", k.kilo") && ai.contains("\"kilo-auto/free\""))
         assertTrue(ai.contains("\"Meta-Llama-3_3-70B-Instruct\"") && ai.contains("\"openrouter/free\""))
     }
+
+    @Test fun builtInKeysSevenNoKeyWritersAndBufferStatus() {
+        // 3.45, owner: "keys must work after uninstall/reinstall and on another device; use every no-key AI; show which
+        // Buffer platform uploaded; remove the key-recovery card from the front page".
+        assertTrue(File("src/main/java/com/videostudio/app/App.kt").readText().contains("BundledKeys.apply(this)"))
+        assertTrue(File("build.gradle.kts").readText().contains("sourceSets[\"main\"].assets.srcDir(bundledKeysDir)"))
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("needsKey = !k.keyless && k.llm7.isBlank()") && ai.contains("needsKey = !k.keyless && k.openCode.isBlank()"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("fun bufferStatusRows("))
+        assertTrue(!File("src/main/java/com/videostudio/app/ui/HomeScreen.kt").readText().contains("RestoreKeysCard()"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText().contains("https://image.pollinations.ai/prompt/"))
+    }
 }

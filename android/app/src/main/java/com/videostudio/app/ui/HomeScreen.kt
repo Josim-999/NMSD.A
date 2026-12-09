@@ -93,8 +93,7 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                     else
                         "Tap New video, type a topic, and the app researches, writes, voices and renders it. Then Post to all opens TikTok, Instagram, YouTube and Facebook one after another with the video ready."
                 )
-                Spacer(Modifier.height(16.dp))
-                RestoreKeysCard() // 3.37/3.38: bring keys back / import a keys file after a reinstall
+                // 3.45 (owner): the restore-keys card is no longer on the front page; it lives in Settings, and built-in keys load by themselves.
             }
         } else {
             LazyColumn(
@@ -104,7 +103,6 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "restore-keys") { RestoreKeysCard() } // 3.37: keys missing after a reinstall
                 items(projects, key = { it.id }) { p -> ProjectRow(app, p, jobs[p.id]) { onOpen(p.id) } }
             }
         }

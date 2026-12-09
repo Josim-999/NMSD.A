@@ -37,6 +37,7 @@ class App : Application() {
         })
         // 3.32: whatever woke the app (the owner opening it, the watchdog, the sticky service), jobs that Android cut
         // off are started again right away, so every video finishes by itself.
+        runCatching { com.videostudio.app.data.BundledKeys.apply(this) } // 3.45: built-in keys, before any job starts
         runCatching { jobs.resumePending() }
         runCatching { com.videostudio.app.cloud.CloudMake.collectInBackground(this) }
         runCatching { com.videostudio.app.cloud.FreeCloud.tickInBackground(this) }
