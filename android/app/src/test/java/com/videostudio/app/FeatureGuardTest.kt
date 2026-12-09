@@ -549,4 +549,16 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/ui/RestoreKeys.kt").readText().contains("fun PreviousVersionsCard("))
         assertTrue(File("src/main/java/com/videostudio/app/ui/SettingsScreen.kt").readText().contains("PreviousVersionsCard()"))
     }
+
+    @Test fun skillLibrariesAndRefreshedNoKeyWriters() {
+        // 3.44, owner: "use the 3 skills (lemo-opuscar, pixelfx, video-shotcraft) in the app; all free AIs without keys".
+        val fx = File("src/main/java/com/videostudio/app/render/SkillFx.kt").readText()
+        assertTrue(fx.contains("fun drawBursts(") && fx.contains("fun drawShots(") && fx.contains("fun drawFinish("))
+        assertTrue(fx.contains("pixelfx") && fx.contains("video-shotcraft") && fx.contains("lemo-opuscar"))
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("3.44 SkillFx"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("skillFx = settings.skillFx"))
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("\"https://api.kilo.ai/api/gateway\", k.kilo") && ai.contains("\"kilo-auto/free\""))
+        assertTrue(ai.contains("\"Meta-Llama-3_3-70B-Instruct\"") && ai.contains("\"openrouter/free\""))
+    }
 }

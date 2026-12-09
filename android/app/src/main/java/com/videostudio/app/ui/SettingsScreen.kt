@@ -480,6 +480,8 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                         for (n in listOf(5, 8)) FilterChip(selected = tracks == n, onClick = { tracks = n; s.subtitleTracks = n }, label = { Text("$n", fontSize = 12.sp) })
                     }
                 }
+                var skFx by remember { mutableStateOf(s.skillFx) }
+                ToggleRow("Pixel bursts + film looks", "Coins, confetti, fireworks, POW and flames on the words that call for them, a spotlight sweep on the hook, and a film look (newsreel, risograph, CRT, blueprint...) picked for the topic.", skFx) { skFx = it; s.skillFx = it }
                 var st by remember { mutableStateOf(s.stutter12) }
                 ToggleRow("12 fps handmade graphics", "Graphics move in deliberate steps (documentary style) while captions and camera stay smooth. Paper sketch always uses it.", st) { st = it; s.stutter12 = it }
                 Spacer(Modifier.height(10.dp))

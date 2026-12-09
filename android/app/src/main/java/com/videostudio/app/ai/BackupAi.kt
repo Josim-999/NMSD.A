@@ -283,10 +283,11 @@ class BackupAi(
                 keyPage = "https://ollama.com/settings/keys",
             ),
             // 3.41: Kilo's gateway serves its free models anonymously too (no key, ~200/hr per IP), so keyless users get it.
+            // 3.44: the no-key route is the same api.kilo.ai gateway (checked 2026-12); the old ai-gateway host went quiet.
             BackupProvider(
                 "kilo", "Kilo Code",
-                if (k.keyless && k.kilo.isBlank()) "https://ai-gateway.kilo.ai/api/v1" else "https://api.kilo.ai/api/gateway", k.kilo,
-                listOf("dots-studio-dots-3-note-preview-free", "recursive/flint-v1.0:free", "xingchen-agi/xing4.0-29b-a4b:free"),
+                "https://api.kilo.ai/api/gateway", k.kilo,
+                listOf("kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"),
                 listFilter = { it.optString("id").contains("free") }, keyPage = "https://app.kilo.ai/profile",
                 needsKey = !k.keyless && k.kilo.isBlank(),
             ),
@@ -317,8 +318,9 @@ class BackupAi(
             ),
             BackupProvider(
                 "ovh", "OVHcloud AI", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", k.ovh,
-                listOf("qwen3.8-27b", "qwen3.6-27b"),
-                keyPage = "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", needsKey = !k.keyless && k.ovh.isBlank(), maxModels = 2,
+                // 3.44: catalog names (case matters); the no-key limit is 2/min per model, so more models = more scripts.
+                listOf("gpt-oss-120b", "Meta-Llama-3_3-70B-Instruct", "Qwen3.8-27B", "Mistral-Small-3.2-24B-Instruct-2506", "gpt-oss-20b", "Qwen3.5-9B"),
+                keyPage = "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", needsKey = !k.keyless && k.ovh.isBlank(), maxModels = 6,
             ),
             BackupProvider(
                 "alibaba", "Alibaba Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", k.alibaba,
@@ -332,8 +334,9 @@ class BackupAi(
             ),
             BackupProvider(
                 "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", k.openRouter,
-                listOf("nvidia/nemotron-3-ultra-550b-a55b:free", "baidu/ernie-5.5-flash-preview:free", "deepseek/deepseek-chat-v3.1:free", "moonshotai/kimi-k2:free", "openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-235b-a22b:free"),
-                listFilter = { it.optString("id").endsWith(":free") },
+                // 3.44: refreshed to the free models live in 2026-12; "openrouter/free" lets OpenRouter pick any free model that is up.
+                listOf("google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "google/gemma-4-26b-a4b-it:free", "particle-ai/particle-1:free", "recursive/flint-v1.1:free", "openrouter/free", "openai/gpt-oss-120b:free"),
+                listFilter = { it.optString("id").let { id -> id.endsWith(":free") || id == "openrouter/free" } },
                 keyPage = "https://openrouter.ai/keys", maxModels = 10,
                 // 3.41: OpenRouter's ":free" models are callable anonymously (no key, ~2/min per IP), so keyless users get them.
                 needsKey = !k.keyless && k.openRouter.isBlank(),

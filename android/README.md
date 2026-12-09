@@ -3,6 +3,18 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.44: your three skill libraries + no-key writers fixed
+
+- **Pixel bursts** (after pixelfx, MIT): coins, confetti, fireworks, comic POW, flames, smoke, level-up rings and
+  sparkles pop on the spoken words that call for them ("billion", "fire", "record", "90%"...).
+- **Shot moves** (after video-shotcraft, Apache-2.0): a slam impact on frame 1, a spotlight sweep over the hook,
+  scan brackets landing on each burst.
+- **Film looks** (inspired by Lemo-Opuscar's style families; original code): newsreel, risograph, CRT, blueprint,
+  halftone or warm film, picked for the topic. Settings → "Pixel bursts + film looks" turns it all off.
+- **No-key writers fixed:** Kilo's anonymous route moved back to api.kilo.ai/api/gateway (the old host went quiet),
+  OVHcloud now uses its real model names and six models (its no-key limit is per model), OpenRouter's free list
+  refreshed. Order unchanged: free Gemini keys → every free AI, 3 at a time → your Gemini key last.
+
 ## What's new in 1.7: edited like a pro team (same Gemini cost)
 
 Built from research on what Shorts, Reels and TikTok reward: few swipe-aways in the first

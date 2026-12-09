@@ -61,11 +61,17 @@ class ScenePainter(
     stageLooks: List<StageLook>? = null,
     /** 3.27: the logos of every other company or tool a scene names (shown as a row under the main badge). */
     private val extraLogos: Map<Int, List<Logo>> = emptyMap(),
+    /** 3.44: pixel bursts, hook shot moves and a film finish from the owner's three skill libraries (SkillFx). */
+    skillFx: Boolean = true,
 ) {
     private val looks: List<StageLook> = stageLooks ?: StageLooks.plan(scenes, scenes.joinToString { it.say }.hashCode().toLong())
     private val scene3d = Scene3D()
     /** Captions sit on the seam between the two halves in the split screen (3.20), lower down otherwise. */
     private val captionY = if (split3d) SPLIT_CAPTION_Y else CAPTION_Y
+    /** 3.44: this video's SkillFx (bursts on the words that call for them, hook moves, film finish). */
+    private val fx: SkillFx.Painter? = if (skillFx && scenes.isNotEmpty()) runCatching {
+        SkillFx.painter(timeline.words, scenes.joinToString(" ") { it.say }, timeline.duration, split3d, captionY, W, H)
+    }.getOrNull() else null
     /**
      * The 3D shot of every scene: relevant to its words, logo and numbers (3.20), not used yet in the video (3.21);
      * the same plan the pipeline used to find real 3D clips (3.22).
@@ -415,6 +421,7 @@ class ScenePainter(
         }
         if (profiling) { val nt = System.nanoTime(); prof["vignette"] = (prof["vignette"] ?: 0L) + nt - pt0; pt0 = nt }
         if (profiling) { val nt = System.nanoTime(); prof["grain"] = (prof["grain"] ?: 0L) + nt - pt0; pt0 = nt }
+        fx?.let { f -> runCatching { f.drawFinish(c, t); f.drawShots(c, t); f.drawBursts(c, t) } } // 3.44 SkillFx (never breaks a frame)
         val kineticNow = look.kinetic && scenes[span.index].type.lowercase(Locale.ROOT) in KINETIC_TYPES
         if (captions && loopK < 0.5f && !kineticNow) {
             when {

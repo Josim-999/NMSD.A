@@ -43,6 +43,9 @@
 - Take back an update (3.43): ApkArchive keeps each run's APK in Download/VideoStudio/versions (newest 4); SettingsScreen's
   PreviousVersionsCard reinstalls an older one (system installer, no new permission); keys survive the downgrade (3.37).
   Keep FeatureGuard.canGoBackToAPreviousVersion passing.
+- Skill libraries (3.44): render/SkillFx draws pixelfx-style bursts, shotcraft hook moves and Opuscar-inspired film
+  finishes (top half only when split, tiles made in code, Settings.skillFx); never copy Opuscar's CC BY-NC docs into the app.
+  Kilo keyless = api.kilo.ai/api/gateway. Keep FeatureGuard.skillLibrariesAndRefreshedNoKeyWriters + SkillFxTest passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

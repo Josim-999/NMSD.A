@@ -303,6 +303,10 @@ class Settings(context: Context) {
         get() = p.getBoolean("stage_clips", true)
         set(v) = p.edit().putBoolean("stage_clips", v).apply()
 
+    /** 3.44: pixel bursts, hook shot moves and film finishes (SkillFx); on by default. */
+    var skillFx: Boolean
+        get() = p.getBoolean("skillFx", true)
+        set(v) = p.edit().putBoolean("skillFx", v).apply()
     var stutter12: Boolean
         get() = p.getBoolean("stutter12", false)
         set(v) = p.edit().putBoolean("stutter12", v).apply()

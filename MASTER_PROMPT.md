@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.43)
+# Video Studio: master prompt (state at version 3.44)
 
-The full app (every feature up to 3.43) lives in this repository:
+The full app (every feature up to 3.44) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.43). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.44). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.43. If it was merged into main, continue from the newest commit that contains
-  "3.43" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.44. If it was merged into main, continue from the newest commit that contains
+  "3.44" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -145,6 +145,8 @@ MY STANDING RULES (never break them)
     now needs a key). AI Horde added as a no-account keyless writer (token "0000000000" only when keylessBackup on; tried last,
     its queue never slows the fast writers). Keyless landscape researched: Hack Club AI and LLM7 now need a key; reverse-
     engineered "no-key ChatGPT" scrapers are never used. Keep V21/V338/BackupAiTest/FeatureGuard.moreKeylessWritersAndRefreshedPollinations passing.
+39. Since 3.44 render/SkillFx adds pixel bursts (pixelfx), hook shot moves (video-shotcraft) and film finishes
+  inspired by Lemo-Opuscar; Kilo's no-key route is api.kilo.ai/api/gateway, OVH uses six catalog models.
 38. Since 3.43 the owner can roll back: ApkArchive saves each run's APK to Download/VideoStudio/versions (newest 4),
     archiveCurrent() runs in App.onCreate, and Settings' PreviousVersionsCard reinstalls an older one via the system
     installer (ACTION_VIEW on the saved apk; no new permission). Downgrade needs uninstall-first, but keys survive (3.37).
@@ -152,14 +154,14 @@ MY STANDING RULES (never break them)
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.43 -> 3.44).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.44 -> 3.45).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.43)
+WHAT THE APP IS (3.44)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s
