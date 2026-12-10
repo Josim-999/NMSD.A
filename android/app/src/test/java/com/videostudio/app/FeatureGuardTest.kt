@@ -573,4 +573,13 @@ class FeatureGuardTest {
         assertTrue(!File("src/main/java/com/videostudio/app/ui/HomeScreen.kt").readText().contains("RestoreKeysCard()"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/MediaFinder.kt").readText().contains("https://image.pollinations.ai/prompt/"))
     }
+
+    @Test fun noKeyFreeAisKeepRunningAfterReinstall() {
+        // 3.46, owner: "after reinstall the free AI is totally not working; focus on the models that need no key".
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("fun answerText(") && ai.contains("\"reasoning_content\", \"reasoning\""))
+        assertTrue(ai.contains("internal fun busyFrom(") && ai.contains("SHORT_WAIT_MS"))
+        assertTrue(ai.contains("val NO_KEY_ORDER = listOf(\"pollinations\", \"kilo\", \"ovh\", \"llm7\", \"opencode\", \"openrouter\", \"aihorde\")"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("BackupAi.soonestReadyInMs(usable)"))
+    }
 }

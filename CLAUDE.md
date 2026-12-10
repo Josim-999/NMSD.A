@@ -51,6 +51,9 @@
   else's or scraped keys in it, and tell the owner to keep such an APK private. No-key writers: OVH, Kilo, OpenRouter,
   Pollinations, AI Horde, LLM7 (gpt-oss:20b), OpenCode Zen (-free). Never use gpt4free/DDG-chat style scrapers or
   lists of strangers' open Ollama servers. Keep V345Test + FeatureGuard.builtInKeysSevenNoKeyWritersAndBufferStatus passing.
+- No-key AIs after a reinstall (3.46): BackupAi reads "reasoning" replies, rests a service only as long as its own
+  retry-after (402/"quota" ≠ 12 h), waits out ≤50 s gaps, races 3 at a time as a sliding window, order NO_KEY_ORDER
+  (Pollinations first: ~6 s live). Keep V346Test + FeatureGuard.noKeyFreeAisKeepRunningAfterReinstall passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

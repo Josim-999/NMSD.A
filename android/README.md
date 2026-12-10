@@ -3,6 +3,16 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.46: the no-key free AIs keep working after a reinstall
+
+- Live-tested with no keys at all: Pollinations writes a full script in about 6 seconds, and Kilo answers too.
+- The app read a short "wait 45 seconds" from a free AI as "used up for the day" and benched it for 12 hours. It now waits
+  exactly as long as the AI asks, and waits out short gaps by itself.
+- Answers from "thinking" models are no longer thrown away. The free AIs still race three at a time, and a refusal starts the
+  next one immediately.
+- Honest limit: no-key AIs are shared and rate-limited. Your own free keys (restored, or built into your APK) give the
+  steady 7-8 videos an hour.
+
 ## What's new in 3.45: keys that survive a reinstall, seven no-key writers, Buffer status
 
 - **Built-in keys:** your own keys can be built into your APK (android/bundled-keys.txt, never committed). After an

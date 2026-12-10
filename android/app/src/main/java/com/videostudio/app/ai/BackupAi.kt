@@ -63,7 +63,8 @@ class BackupAi(
         val keyless: Boolean = true,
     )
 
-    private class Busy(msg: String, val minutes: Long) : Exception(msg)
+    /** A refusal for now. [waitMs] is the service's own "retry after" when it gave one (3.46), else [minutes]. */
+    private class Busy(msg: String, val minutes: Long, val waitMs: Long = minutes * 60_000) : Exception(msg)
 
     /** Tries each provider in turn (up to [BackupProvider.maxModels] models each). Null when none could answer. */
     fun generate(prompt: String, valid: (String) -> Boolean = { true }): GeminiReply? {
@@ -81,19 +82,26 @@ class BackupAi(
      * putting free AIs first does not make scripts slower. Each service still rotates through its own models.
      */
     fun race(prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3): GeminiReply? {
-        val ready = providers.filter { it.usable && !resting(it.id) }
+        val ready = noKeyOrder(providers.filter { it.usable && !resting(it.id) })
         if (ready.isEmpty()) return null
         val problems = java.util.Collections.synchronizedList(ArrayList<String>())
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(width.coerceAtLeast(1))
+        val w = width.coerceAtLeast(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(w)
         try {
-            for (group in ready.chunked(width.coerceAtLeast(1))) {
-                if (System.currentTimeMillis() > deadline) break
-                val done = java.util.concurrent.ExecutorCompletionService<GeminiReply?>(pool)
-                group.forEach { p -> done.submit { tryProvider(p, prompt, valid, problems) } }
-                repeat(group.size) {
-                    val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1)
-                    val f = done.poll(minOf(left, 120_000L), TimeUnit.MILLISECONDS) ?: return@repeat
-                    runCatching { f.get() }.getOrNull()?.let { return it }
+            // 3.46: still three at a time, but as a sliding window: the moment one service gives up (busy, no key, wrong
+            // model) the next one starts, so a quick refusal never leaves a slot idle while a slow writer is still thinking.
+            val done = java.util.concurrent.ExecutorCompletionService<GeminiReply?>(pool)
+            val queue = ArrayDeque(ready)
+            var running = 0
+            while (running < w && queue.isNotEmpty()) { val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems) }; running++ }
+            while (running > 0) {
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0) break
+                val f = done.poll(minOf(left, 120_000L), TimeUnit.MILLISECONDS) ?: break
+                running--
+                runCatching { f.get() }.getOrNull()?.let { return it }
+                if (queue.isNotEmpty() && System.currentTimeMillis() < deadline) {
+                    val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems) }; running++
                 }
             }
         } finally { pool.shutdownNow() }
@@ -109,17 +117,27 @@ class BackupAi(
             if (resting(p.id + "/" + model)) continue
             try {
                 notice("Writing with ${p.name} ($model)…")
-                val text = chat(p, model, prompt)
+                val text = try { chat(p, model, prompt) } catch (e: Busy) {
+                    // 3.46: a no-key service that says "one reply every 45 s, retry after 17 s" is waited out, not dropped.
+                    if (e.waitMs > SHORT_WAIT_MS || System.currentTimeMillis() + e.waitMs + 15_000 > deadline) throw e
+                    notice("${p.name} asks to wait ${(e.waitMs + 999) / 1000}s; waiting, then trying it again…")
+                    Thread.sleep(e.waitMs + 500)
+                    chat(p, model, prompt)
+                }
                 if (!valid(text)) { problems.add("${p.name} $model: answer was not a usable script"); continue }
                 return GeminiReply(text, emptyList(), "${p.name} · $model")
             } catch (e: Busy) {
-                // A whole-account limit rests the provider; a model limit rests just that model.
-                rest(if (e.minutes >= 60) p.id else p.id + "/" + model, e.minutes)
+                // A whole-account limit rests the provider; a model limit rests just that model. 3.46: rested exactly as long
+                // as the service asked (45 s means 45 s, not 12 hours), so no-key AIs come back for the next script.
+                restMs(if (e.minutes >= 60) p.id else p.id + "/" + model, e.waitMs)
                 problems.add("${p.name}: ${e.message}")
                 if (e.minutes >= 60) return null
+            } catch (e: InterruptedException) {
+                return null
             } catch (e: java.io.InterruptedIOException) {
                 // Too slow (timed out): rest this service for a while so the next script does not wait on it again.
-                rest(p.id, 20)
+                // 3.46: 5 minutes, not 20, so a passing slow spell never sidelines a no-key writer for most of an hour.
+                rest(p.id, 5)
                 problems.add("${p.name} $model: too slow")
                 return null
             } catch (e: Exception) {
@@ -142,20 +160,15 @@ class BackupAi(
             .post(body.toString().toRequestBody("application/json".toMediaType()))
         if (p.key.isNotBlank()) req.header("Authorization", "Bearer ${p.key}")
         if (p.id == "openrouter") { req.header("X-Title", "Video Studio"); req.header("HTTP-Referer", "https://videostudio.app") }
-        val (code, text) = http.newCall(req.build()).execute().use { it.code to (it.body?.string() ?: "") }
+        var retryAfter: String? = null
+        val (code, text) = http.newCall(req.build()).execute().use { retryAfter = it.header("Retry-After"); it.code to (it.body?.string() ?: "") }
         when {
             code == 200 -> {
                 val o = runCatching { JSONObject(text) }.getOrNull() ?: throw IllegalStateException("unreadable answer")
                 val msg = o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-                val content = msg?.optString("content").orEmpty()
-                if (content.isBlank()) throw IllegalStateException("empty answer")
-                return content
+                return answerText(msg) ?: throw IllegalStateException("empty answer")
             }
-            code == 429 || code == 402 -> {
-                val daily = text.contains("day", true) || text.contains("daily", true) || code == 402 ||
-                    text.contains("credits", true) || text.contains("quota", true)
-                throw Busy(if (daily) "daily free limit reached" else "busy", if (daily) 12 * 60 else 3)
-            }
+            code == 429 || code == 402 || code == 503 -> throw busyFrom(code, text, retryAfter)
             code == 401 || code == 403 -> throw Busy("the key was not accepted", 24 * 60)
             code == 404 || code == 400 -> throw IllegalStateException("model not usable ($code)")
             else -> throw IllegalStateException("answered $code")
@@ -191,6 +204,68 @@ class BackupAi(
         private val restingUntil = ConcurrentHashMap<String, Long>()
 
         fun rest(key: String, minutes: Long) { restingUntil[key] = System.currentTimeMillis() + minutes * 60_000 }
+        fun restMs(key: String, ms: Long) { restingUntil[key] = System.currentTimeMillis() + ms.coerceAtLeast(1_000) }
+
+        /** 3.46: a "retry after" this short is waited out inside the same try (Pollinations' no-key gap is 45 s). */
+        const val SHORT_WAIT_MS = 50_000L
+
+        /**
+         * 3.46: the answer text. Thinking models (gpt-oss, Nemotron, Qwen3…) on the no-key tiers sometimes put the whole
+         * reply in "reasoning"/"reasoning_content" and leave "content" empty; that answer used to be thrown away.
+         */
+        fun answerText(msg: JSONObject?): String? {
+            if (msg == null) return null
+            val content = msg.optString("content").takeIf { msg.has("content") && !msg.isNull("content") }.orEmpty()
+            if (content.isNotBlank()) return content
+            for (k in listOf("reasoning_content", "reasoning")) {
+                val r = msg.optString(k).takeIf { msg.has(k) && !msg.isNull(k) }.orEmpty()
+                if (r.isNotBlank()) {
+                    // Prefer the last JSON object in the thinking (the finished script), else the thinking itself.
+                    val end = r.lastIndexOf('}')
+                    if (end > 0) {
+                        var depth = 0
+                        for (i in end downTo 0) {
+                            if (r[i] == '}') depth++ else if (r[i] == '{') { depth--; if (depth == 0) return r.substring(i, end + 1) }
+                        }
+                    }
+                    return r
+                }
+            }
+            return null
+        }
+
+        /**
+         * 3.46: how long a refusal really lasts. Reads the service's own wait (Retry-After header, "retry_after" field,
+         * "retry after 17s", "1 reply every 45 seconds"); only a clear daily/monthly limit rests for hours. A 402 alone is
+         * no longer "used up for the day": Pollinations' no-key tier answers 402 for its 45-second gap.
+         */
+        internal fun busyFrom(code: Int, text: String, retryAfterHeader: String?): Exception {
+            val seconds = retryAfterHeader?.trim()?.toLongOrNull()
+                ?: Regex("\"retry_after\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull()
+                ?: Regex("retry (?:after|in) (\\d+)\\s*(?:s\\b|sec|second)", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toLongOrNull()
+                ?: Regex("every (\\d+)\\s*(?:s\\b|sec|second)", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toLongOrNull()
+            if (seconds != null && seconds in 1..86_400) {
+                val min = (seconds + 59) / 60
+                return Busy(if (seconds <= 120) "busy for ${seconds}s" else "free limit reached for ${min} min", min, seconds * 1000)
+            }
+            val daily = Regex("per day|daily|a day|/day|today|monthly|per month", RegexOption.IGNORE_CASE).containsMatchIn(text)
+            if (daily) return Busy("daily free limit reached", 12 * 60)
+            if (code == 503) return Busy("down for a moment", 2)
+            return Busy("busy", 3)
+        }
+
+        /**
+         * 3.46: the no-key writers in the order that answered best in live tests (2026-12-10): Pollinations (a full
+         * script in ~6 s) first, the owner's own keyed services next, then Kilo, OVH, LLM7, OpenCode, OpenRouter, AI Horde.
+         */
+        val NO_KEY_ORDER = listOf("pollinations", "kilo", "ovh", "llm7", "opencode", "openrouter", "aihorde")
+        fun noKeyOrder(list: List<BackupProvider>): List<BackupProvider> {
+            fun noKey(p: BackupProvider) = p.key.isBlank() || p.id == "aihorde"
+            val fastest = list.filter { it.id == "pollinations" && noKey(it) }
+            val keyed = list.filter { !noKey(it) }
+            val rest = list.filter { noKey(it) && it.id != "pollinations" }.sortedBy { NO_KEY_ORDER.indexOf(it.id).let { i -> if (i < 0) 99 else i } }
+            return fastest + keyed + rest
+        }
         fun resting(key: String): Boolean {
             val until = restingUntil[key] ?: return false
             if (System.currentTimeMillis() >= until) { restingUntil.remove(key); return false }
@@ -205,6 +280,12 @@ class BackupAi(
         }
 
         fun forget() { modelCache.clear(); restingUntil.clear() }
+
+        /** 3.46: how soon any of these services is free again (0 = one is ready now); lets a job retry in minutes, not 40. */
+        fun soonestReadyInMs(list: List<BackupProvider>): Long {
+            val now = System.currentTimeMillis()
+            return list.filter { it.usable }.minOfOrNull { p -> ((restingUntil[p.id] ?: now) - now).coerceAtLeast(0) } ?: Long.MAX_VALUE
+        }
 
 
         /** Services that have big free room: tried before Gemini so Gemini's small quota is kept for research. */
@@ -273,7 +354,8 @@ class BackupAi(
             BackupProvider(
                 "opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", k.openCode,
                 // 3.45: OpenCode Zen's promotional "-free" routes answer with no key (they come and go; tried with the rest).
-                if (k.openCode.isBlank()) listOf("deepseek-v4-flash-free", "nemotron-3.5-lightning-free", "nemotron-3-ultra-free", "mimo-v2.5-free", "hy3-free", "laguna-s-2.1-free")
+                // 3.46: the "-free" routes live on 2026-12-10 (the app also reads the live list and keeps any "-free" one).
+                if (k.openCode.isBlank()) listOf("deepseek-v4.1-flash-free", "nemotron-3.5-lightning-free", "mimo-v2.6-flash-free", "muse-ember-1.1-free", "hy4-flash-free", "flint-v1.1-free")
                 else listOf("mistral-large-4", "deepseek-v4.1-flash"),
                 keyPage = "https://opencode.ai/auth", needsKey = !k.keyless && k.openCode.isBlank(),
                 listFilter = if (k.openCode.isBlank()) ({ o -> o.optString("id").endsWith("-free") }) else ({ _ -> true }),
@@ -293,8 +375,9 @@ class BackupAi(
             BackupProvider(
                 "kilo", "Kilo Code",
                 "https://api.kilo.ai/api/gateway", k.kilo,
-                listOf("kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free",
-                    "stepfun/step-3.7-flash:free", "nvidia/nemotron-3-super-120b-a12b:free", "poolside/laguna-s-2.1:free", "dots-studio/dots-3-note-preview:free", "openrouter/free"),
+                // 3.46: refreshed from the live no-key list (2026-12-10); kilo-auto/free and nemotron lightning answered live.
+                listOf("kilo-auto/free", "nvidia/nemotron-3.5-lightning:free", "meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free",
+                    "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "recursive/flint-v1.1:free", "openrouter/free"),
                 maxModels = 9,
                 listFilter = { it.optString("id").contains("free") }, keyPage = "https://app.kilo.ai/profile",
                 needsKey = !k.keyless && k.kilo.isBlank(),
@@ -367,7 +450,8 @@ class BackupAi(
                 "pollinations", "Pollinations",
                 if (k.keyless && k.pollinations.isBlank()) "https://text.pollinations.ai" else "https://gen.pollinations.ai/v1",
                 k.pollinations,
-                listOf("openai-fast", "gpt-oss", "ovh-reasoning", "openai"), listFilter = { false },
+                // 3.46: the anonymous tier serves "openai-fast" (a full script in ~6 s live); "openai" maps to the same writer.
+                if (k.keyless && k.pollinations.isBlank()) listOf("openai-fast", "openai") else listOf("openai-fast", "gpt-oss", "ovh-reasoning", "openai"), listFilter = { false },
                 keyPage = "https://enter.pollinations.ai", needsKey = !k.keyless,
                 chatPath = if (k.keyless && k.pollinations.isBlank()) "/openai" else "/chat/completions",
             ),

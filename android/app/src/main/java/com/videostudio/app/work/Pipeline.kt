@@ -420,14 +420,19 @@ class Pipeline(
             rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
         }
         val missing = all.filter { !it.usable }.map { it.name }
+        // 3.46: the no-key writers only rest for their own short wait (45 s, a few minutes), so the job comes back in minutes.
+        val soon = quota?.perMinute == true || BackupAi.soonestReadyInMs(usable) < 5 * 60_000
         // 3.37: a fresh install (or a reinstall) has no free keys: say so plainly, with the one-tap fix.
         if (!com.videostudio.app.data.SettingsBackup.hasFreeKeys(context)) throw GeminiQuotaError(
             (quota?.message ?: "No AI could write the script right now.") + " Your free AI keys are missing (the app was installed again, " +
-                "which deletes its settings). Tap \"Restore my keys\" on the home screen (saved by itself since 3.37), or add free keys in Settings → Backup AI."
+                "which deletes its settings). The no-key free AIs (Pollinations, Kilo, OVH, LLM7…) were all busy this minute; the job waits and " +
+                "tries again by itself. For a steady 7-8 videos an hour, restore your keys in Settings → Restore my keys (saved by itself since 3.37).",
+            perMinute = soon,
         )
         throw GeminiQuotaError(
             (quota?.message ?: "No AI could write the script right now.") + " The free backup AI services could not answer either." +
-                if (missing.isNotEmpty()) " Add a free key for ${missing.take(3).joinToString()} in Settings → Backup AI (Z.ai GLM is free and has the most room)." else ""
+                if (missing.isNotEmpty()) " Add a free key for ${missing.take(3).joinToString()} in Settings → Backup AI (Z.ai GLM is free and has the most room)." else "",
+            perMinute = soon,
         )
     }
 
