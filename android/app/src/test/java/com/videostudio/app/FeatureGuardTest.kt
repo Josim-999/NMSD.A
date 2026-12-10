@@ -592,4 +592,29 @@ class FeatureGuardTest {
         assertTrue(ai.contains("var ask = if (noKey(p)) lite else prompt") && ai.contains("code == 413 -> throw TooLong()"))
         assertTrue(File("src/test/java/com/videostudio/app/LiveNoKeyTest.kt").exists())
     }
+
+    @Test fun scriptEngineIsLocked() {
+        // 3.48, owner: "always use this way for script generation… so this way don't change further next time".
+        assertTrue(File("../../CLAUDE.md").readText().contains("LOCKED script engine (3.47)"))
+        val pr = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(pr.contains("fun scriptLite(") && pr.contains("const val LITE_MAX_CHARS = 15_000") && pr.contains("lite: Boolean = false"))
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("compact: String? = null") && ai.contains("var ask = if (noKey(p)) lite else prompt"))
+        assertTrue(ai.contains("val NO_KEY_ORDER = listOf(\"pollinations\", \"kilo\", \"ovh\", \"llm7\", \"opencode\", \"openrouter\", \"aihorde\")"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains(".race(prompt, isScript)") && pl.contains("scriptReply(prompt, litePrompt)"))
+    }
+
+    @Test fun everyLogoBufferPacingAndNoCartoonPeople() {
+        // 3.48, owner: "all company or AI tools logo which you discuss must be shown", "why is my Buffer not uploading",
+        // "a human animation which looks like cartoon and very ugly and not relevant": logos for every named tool (also
+        // unknown ones and with no picture check), Buffer paced per platform with re-checks, no cartoon people in 3D.
+        assertTrue(com.videostudio.app.ai.BrandSpotter.BRANDS.containsKey("NotebookLM") && com.videostudio.app.ai.BrandSpotter.BRANDS.containsKey("HeyGen"))
+        assertTrue(File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("BrandSpotter.trusted(name, scene.domain)"))
+        assertTrue(File("src/main/java/com/videostudio/app/upload/BufferPacer.kt").exists() && File("src/main/java/com/videostudio/app/work/BufferQueue.kt").exists())
+        assertTrue(File("src/main/java/com/videostudio/app/work/BackgroundJob.kt").readText().contains("BufferQueue.tick"))
+        val s3 = File("src/main/java/com/videostudio/app/render/Scene3D.kt").readText()
+        assertTrue(s3.contains("TOPICS.filter { it.first !in CARTOON_PEOPLE }"))
+        assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("fun spokenAt("))
+    }
 }

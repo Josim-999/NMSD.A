@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -887,7 +888,10 @@ private fun BufferUpload(app: App, p: Project, freshProject: () -> Project) {
     val ytDirect = yt.configProblem() == null && yt.signedIn
     val ytViaBuffer = chosen.any { it.service == "youtube" }
     Hint("Uploads this video by itself to " + (listOfNotNull("YouTube".takeIf { ytDirect && !ytViaBuffer }) + chosen.map { com.videostudio.app.upload.BufferPost.label(it) }).joinToString() +
-        ". Posted at once through your Buffer account; no app opens, and it keeps going if you leave Video Studio.")
+        ". Posted through your Buffer account, spaced out per network so TikTok and Facebook never block the channel " +
+        "(a post that must wait goes out by itself later); no app opens, and it keeps going if you leave Video Studio.")
+    // 3.48: a channel Buffer says must be reconnected (only the owner can do it, in Buffer).
+    if (s.bufferNotice.isNotBlank()) Text("⚠️ " + s.bufferNotice.take(220), fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
     // 3.45 (owner): after a Buffer upload, show every platform: uploaded or not (with the reason).
     val running = app.jobs.isRunning(p.id)
     val last = remember(running) { s.lastAutoPost(p.id) }
@@ -925,6 +929,7 @@ internal fun bufferStatusRows(
         when {
             done -> Triple(name, true, if (line != null && line != "posted" && line != "already posted") line else "Uploaded")
             running -> Triple(name, null, "Uploading…")
+            line != null && line.startsWith("waiting") -> Triple(name, null, line.replaceFirstChar { it.uppercase() })
             line == null -> Triple(name, null, "Not tried yet")
             else -> Triple(name, false, "Not uploaded: $line")
         }

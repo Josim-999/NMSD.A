@@ -44,7 +44,8 @@ class App : Application() {
         runCatching { com.videostudio.app.data.SettingsBackup.watch(this) } // 3.37: keys survive a reinstall
         runCatching { com.videostudio.app.data.ApkArchive.archiveCurrent(this) } // 3.43: keep this version's APK so the owner can go back
         runCatching { com.videostudio.app.work.Languages.tickInBackground(this) } // 3.36: languages for Buffer-posted videos
-        if (settings.cloudJobs.isNotEmpty() || com.videostudio.app.cloud.FreeCloud.active(this) || settings.languagesPending.isNotEmpty()) runCatching { com.videostudio.app.work.BackgroundJob.scheduleWatch(this) }
+        runCatching { com.videostudio.app.work.BufferQueue.tickInBackground(this) } // 3.48: paced Buffer posts
+        if (settings.cloudJobs.isNotEmpty() || com.videostudio.app.cloud.FreeCloud.active(this) || settings.languagesPending.isNotEmpty() || settings.bufferPending.isNotEmpty()) runCatching { com.videostudio.app.work.BackgroundJob.scheduleWatch(this) }
         // 3.33: the moment the phone is online again (mobile data or Wi-Fi turned on), waiting jobs go on by themselves.
         runCatching {
             getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
@@ -52,6 +53,7 @@ class App : Application() {
                     runCatching { jobs.resumePending(force = true) }
                     runCatching { com.videostudio.app.cloud.FreeCloud.tickInBackground(this@App) }
                     runCatching { com.videostudio.app.work.Languages.tickInBackground(this@App) }
+                    runCatching { com.videostudio.app.work.BufferQueue.tickInBackground(this@App) }
                 }
             })
         }

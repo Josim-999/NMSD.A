@@ -58,6 +58,24 @@ object BrandSpotter {
         "Alibaba Cloud" to "alibabacloud.com", "Qwen" to "qwen.ai", "Kimi" to "moonshot.ai", "Moonshot AI" to "moonshot.ai", "Zhipu" to "zhipuai.cn", "Baidu" to "baidu.com",
         "Tencent" to "tencent.com", "ByteDance" to "bytedance.com", "CapCut" to "capcut.com", "Figma AI" to "figma.com", "Midjourney" to "midjourney.com",
         "Hugging Face" to "huggingface.co", "LangChain" to "langchain.com", "Ollama" to "ollama.com", "Groq" to "groq.com", "Cerebras" to "cerebras.ai",
+        // 3.48: newer AI tools and companies, so every one named in a video shows its logo.
+        "NotebookLM" to "notebooklm.google.com", "Google DeepMind" to "deepmind.google", "DeepMind" to "deepmind.google", "Veo" to "deepmind.google",
+        "Imagen" to "deepmind.google", "Gemma" to "deepmind.google", "Nano Banana" to "gemini.google.com", "Google AI Studio" to "aistudio.google.com",
+        "GitHub Copilot" to "github.com", "Claude Code" to "claude.ai", "Codex" to "openai.com", "DALL-E" to "openai.com", "Whisper" to "openai.com",
+        "HeyGen" to "heygen.com", "Synthesia" to "synthesia.io", "Descript" to "descript.com", "OpusClip" to "opus.pro", "Opus Clip" to "opus.pro",
+        "InVideo" to "invideo.io", "Manus" to "manus.im", "Genspark" to "genspark.ai", "Gamma" to "gamma.app", "Bolt" to "bolt.new", "Windsurf" to "windsurf.com",
+        "Flux" to "bfl.ai", "Black Forest Labs" to "bfl.ai", "Ideogram" to "ideogram.ai", "Krea" to "krea.ai", "Luma AI" to "lumalabs.ai", "Luma" to "lumalabs.ai",
+        "Hailuo" to "hailuoai.video", "MiniMax" to "minimax.io", "Higgsfield" to "higgsfield.ai", "Udio" to "udio.com", "Otter" to "otter.ai",
+        "Fireflies" to "fireflies.ai", "Framer" to "framer.com", "Webflow" to "webflow.com", "n8n" to "n8n.io", "Make.com" to "make.com",
+        "You.com" to "you.com", "Phind" to "phind.com", "Le Chat" to "mistral.ai", "Microsoft Teams" to "microsoft.com", "Excel" to "microsoft.com",
+        "PowerPoint" to "microsoft.com", "Google Docs" to "google.com", "Google Sheets" to "google.com", "Google Maps" to "google.com", "Google Lens" to "google.com",
+        "Apple Intelligence" to "apple.com", "Vision Pro" to "apple.com", "Neuralink" to "neuralink.com", "Waymo" to "waymo.com", "Boston Dynamics" to "bostondynamics.com",
+        "Figure AI" to "figure.ai", "Optimus" to "tesla.com", "Unitree" to "unitree.com", "Rabbit" to "rabbit.tech", "Humane" to "humane.com",
+        "Perplexity AI" to "perplexity.ai", "Inflection" to "inflection.ai", "Pi AI" to "pi.ai", "Reka" to "reka.ai", "Sakana AI" to "sakana.ai",
+        "Together AI" to "together.ai", "Replicate" to "replicate.com", "OpenRouter" to "openrouter.ai", "Pollinations" to "pollinations.ai",
+        "Buffer" to "buffer.com", "Hootsuite" to "hootsuite.com", "Mailchimp" to "mailchimp.com", "HubSpot" to "hubspot.com", "Wix" to "wix.com",
+        "WordPress" to "wordpress.org", "Squarespace" to "squarespace.com", "Substack" to "substack.com", "Medium" to "medium.com", "Quora" to "quora.com",
+        "Microsoft 365" to "microsoft.com", "Outlook" to "microsoft.com", "OneDrive" to "microsoft.com", "Google Drive" to "google.com", "iCloud" to "apple.com",
         "FIFA" to "fifa.com", "Olympics" to "olympics.com", "WHO" to "who.int", "UNICEF" to "unicef.org", "Harvard" to "harvard.edu", "MIT" to "mit.edu", "Stanford" to "stanford.edu",
     )
 
@@ -65,12 +83,14 @@ object BrandSpotter {
     private val AMBIGUOUS = setOf(
         "Apple", "Amazon", "Meta", "Target", "Shell", "Subway", "Visa", "Oracle", "Delta", "Ford", "Puma", "Gemini", "Claude", "Copilot", "Threads",
         "Windows", "Zoom", "Slack", "Discord", "Telegram", "Uber", "Tesla", "Grok", "Android", "Disney", "WHO", "Olympics", "Linux", "Mistral", "Intel",
+        "Gamma", "Bolt", "Flux", "Luma", "Otter", "Rabbit", "Humane", "Optimus", "Whisper", "Medium", "Buffer", "Manus", "Excel", "Codex", "Veo", "Imagen",
     )
 
     /** Tech names that are also everyday words: in a tech/AI video they are the tools, so they get their logo. */
     private val TECH_AMBIGUOUS = setOf("Gemini", "Claude", "Copilot", "Grok", "Mistral", "Threads", "Zoom", "Slack", "Discord", "Telegram",
         "Windows", "Android", "Linux", "Intel", "Cursor", "Notion", "Runway", "Sora", "Pika", "Poe", "Jasper", "Llama", "Chrome", "Safari", "Opera",
-        "Brave", "Pixel", "Galaxy", "Arm", "Kimi", "Qwen", "Groq", "Docker", "Snowflake", "Asana")
+        "Brave", "Pixel", "Galaxy", "Arm", "Kimi", "Qwen", "Groq", "Docker", "Snowflake", "Asana",
+        "Gamma", "Bolt", "Flux", "Luma", "Otter", "Manus", "Excel", "Codex", "Veo", "Imagen", "Whisper", "Optimus")
     private val TECH = Regex("(?i)(?<![\\p{L}])(ai|a\\.i\\.|tech|technology|software|app|apps|chatbot|model|models|startup|coding|code|digital|internet|computer|robot|chip|cloud|tool|tools|agent|agents)(?![\\p{L}])")
 
     /**
@@ -92,8 +112,44 @@ object BrandSpotter {
                 if (s.brand.isBlank()) { s.brand = name; s.domain = domain } else if (s.brands.size < 4) s.brands = s.brands + "$name|$domain"
                 n++
             }
+            // 3.48: tools the list does not know yet, in tech videos only (logo only from an exact, confirmed source).
+            if (tech) for (name in unknownNames(s.say)) {
+                val known = s.brand.equals(name, true) || s.brands.any { it.substringBefore('|').equals(name, true) }
+                if (known) continue
+                if (s.brand.isBlank()) { s.brand = name; s.domain = "" } else if (s.brands.size < 4) s.brands = s.brands + "$name|" else continue
+                n++
+            }
         }
         return n
+    }
+
+    /** True when [domain] is the official site this list gives for [name] (a trusted logo source without a picture check). */
+    fun trusted(name: String, domain: String): Boolean {
+        val d = domain.lowercase().removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/')
+        if (d.isBlank()) return false
+        val known = BRANDS.entries.firstOrNull { it.key.equals(name.trim(), true) }?.value ?: return false
+        return known == d || d.endsWith(".$known") || known.endsWith(".$d")
+    }
+
+    private val CAMEL = Regex("(?<![\\p{L}\\p{N}])([A-Z][a-z]+[A-Z][A-Za-z0-9]*)(?![\\p{L}\\p{N}])")
+    private val NAME_AI = Regex("(?<![\\p{L}\\p{N}])([A-Z][A-Za-z0-9]{2,}(?:\\s[A-Z][A-Za-z0-9]{2,})?)\\s(AI|\\.ai)(?![\\p{L}\\p{N}])")
+    private val NOT_NAMES = setOf("The", "This", "That", "These", "Generative", "General", "Open", "Agentic", "Your", "Our", "New", "Every", "How", "Why",
+        "What", "When", "With", "And", "But", "Using", "Free", "Best", "Top", "Smart", "Modern", "Real", "True", "Strong", "Weak", "Narrow", "Super", "YouTube")
+
+    /**
+     * 3.48: AI tools and companies the list does not know yet ("HeyGen", "Genspark AI"...) in a tech video. They get no
+     * domain, so only an exact Simple Icons or a Wikidata logo confirmed by its own website is used: never a guess.
+     */
+    fun unknownNames(text: String): List<String> {
+        if (text.isBlank()) return emptyList()
+        val out = LinkedHashSet<String>()
+        for (m in NAME_AI.findAll(text)) {
+            val n = m.groupValues[1].trim()
+            if (n.split(' ').first() in NOT_NAMES || BRANDS.containsKey(n.split(' ').first())) continue
+            out += if (m.groupValues[2] == ".ai") n else "$n AI"
+        }
+        for (m in CAMEL.findAll(text)) out += m.groupValues[1]
+        return out.filter { n -> BRANDS.keys.none { it.equals(n, true) || it.equals(n.removeSuffix(" AI"), true) } }
     }
 
     /** Every brand named in [text], in order (sentence-start everyday words allowed in tech videos for AI tools). */

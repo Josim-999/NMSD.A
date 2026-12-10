@@ -19,7 +19,7 @@
   the bottom half prefers real 3D-rendered clips (free Pixabay/Pexels, Gemini-checked), cinematic built-in 3D otherwise.
   Every scene a new 3D look (StageLooks: material/camera/stage/entrance, 240-look history). AI examples: newest models only.
   A line naming a subject with an inside view (Explainer3D: data centre, chip, heart...) shows that inside view first (3.33).
-- 3D half = Zack D. Films style everywhere (3.34): studio sky, solid materials, real-looking people, Story3D props from
+- 3D half = Zack D. Films style everywhere (3.34): studio sky, solid materials, Story3D props from
   the line's own words/numbers; never bring back wireframe/neon/tunnel looks for built-in 3D. Top half keeps pictures.
 - Free cloud (3.35): every video also goes, encrypted, to the always-on free worker (cloud-worker.yml + worker.py + Vercel
   key opener); keep it zero-setup, keep renders resumable (VideoRenderer pieces, voice reuse); never commit the opener's key.
@@ -64,4 +64,13 @@
   capped with `MediaLoad.fit`, one render at a time, safe-mode retry before any error.
 - Keep the APK light: no heavy SDKs or libraries that pull a newer Kotlin runtime (check the release APK stays ~14-16 MB);
   call AI services over plain HTTPS with OkHttp.
-
+- **LOCKED script engine (3.47), owner's order (3.48): "always use this way for script generation… don't change it, my engine
+  will break otherwise."** Never change how scripts are generated: free Gemini keys → BackupAi(compact = lite).race(prompt,
+  isScript) 3 at a time (NO_KEY_ORDER, Pollinations first; no-key services get Prompts.scriptLite ≤ 15,000 chars; 413 → compact
+  retry; JsonRepair) → paid Gemini last. No new rounds, models, prompt rewrites or order changes in that path; only an owner-
+  approved fix for a proven live failure (prove with LiveNoKeyTest). Keep FeatureGuard.scriptEngineIsLocked passing.
+- Logos, Buffer, no cartoon people (3.48): BrandSpotter marks every company/tool named (newest AI tools + unknown CamelCase /
+  "X AI" names, logo only from an exact or website-confirmed source; BrandSpotter.trusted lets official-site icons through
+  without Gemini); logos pop when their name is spoken. Buffer posts are paced per platform (BufferPacer: TikTok ≥4 h / 3 a
+  day…), new channels auto-included, status re-checked and retried by BufferQueue, reconnect notices shown. The 3D half never
+  shows cartoon people (Scene3D.CARTOON_PEOPLE never picked; Story3D uses faceless user icons). Keep V348Test passing.

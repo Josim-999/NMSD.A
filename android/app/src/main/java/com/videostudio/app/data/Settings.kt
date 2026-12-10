@@ -187,6 +187,26 @@ class Settings(context: Context) {
         get() = str("buffer_channels", "").lines().mapNotNull { l -> l.split("|", limit = 4).takeIf { it.size == 4 }?.let { com.videostudio.app.upload.BufferPost.Channel(it[0], it[3], it[1], it[2]) } }
         set(v) = put("buffer_channels", v.joinToString("\n") { "${it.id}|${it.service}|${it.type}|${it.name.replace("\n", " ")}" })
 
+    /** 3.48: per-network posting history and blocks (BufferPacer), so posts are spaced out. */
+    var bufferPacing: String
+        get() = str("buffer_pacing", "")
+        set(v) = put("buffer_pacing", v)
+
+    /** 3.48: posts waiting their turn or a re-check: "post|projectId|channelId|addedAt" / "check|projectId|channelId|postId|at|tries". */
+    var bufferPending: List<String>
+        get() = str("buffer_pending", "").lines().filter { it.isNotBlank() }
+        set(v) = put("buffer_pending", v.distinct().joinToString("\n"))
+
+    /** 3.48: every channel id ever seen in Buffer, so a newly connected channel (e.g. Instagram) is ticked by itself. */
+    var bufferKnown: List<String>
+        get() = str("buffer_known", "").split(",").filter { it.isNotBlank() }
+        set(v) = put("buffer_known", v.distinct().joinToString(","))
+
+    /** 3.48: a channel Buffer says must be reconnected (shown on the video's upload status). */
+    var bufferNotice: String
+        get() = str("buffer_notice", "")
+        set(v) = put("buffer_notice", v)
+
     /** 3.31: the channel ids the one-tap upload posts to (all found channels by default). */
     var bufferChosen: List<String>
         get() = str("buffer_chosen", "").split(",").filter { it.isNotBlank() }

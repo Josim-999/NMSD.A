@@ -3,6 +3,15 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.48: every logo, Buffer that keeps posting, no cartoon people
+
+- Every company and AI tool named in a video shows its logo (newest tools like NotebookLM, HeyGen, Manus, Genspark,
+  Veo and Flux added, unknown tool names caught too; logos pop in as the voice says each name; works with no keys).
+- Buffer: posts are spaced per platform (TikTok blocks bursts for 24 h), new channels such as Instagram are included by
+  themselves, waiting or failed posts go out later by themselves, and a "reconnect in Buffer" note shows when needed.
+- The 3D half no longer shows cartoon people; it shows the subject of the line.
+- The 3.47 free script engine is locked and stays exactly as it is.
+
 ## What's new in 3.47: scripts are written with no keys at all
 
 - A live test of a fresh install with no keys failed every script: the free AIs refused the app's long script

@@ -34,7 +34,8 @@ class V327Test {
         val cases = mapOf("Employees work at the office every day" to "char-typing", "Nobody knows why it happened" to "char-shrugging",
             "Students read books to learn" to "char-reading", "They celebrate the win" to "char-celebrating", "Detectives look for clues" to "char-detective",
             "People scroll their phone feed" to "char-phone", "Workers carry heavy packages" to "char-lifting", "The report shows the chart" to "char-presenting")
-        for ((w, s) in cases) assertEquals(w, s, Scene3D.SHOTS[Scene3D.pick("statement", w, 3, -1)])
+        // 3.48, owner: the cartoon people are never chosen any more; each line shows its subject instead.
+        for ((w, _) in cases) assertTrue(w, !Scene3D.SHOTS[Scene3D.pick("statement", w, 3, -1)].startsWith("char-"))
     }
 
     @Test fun everyToolGetsItsLogo() {

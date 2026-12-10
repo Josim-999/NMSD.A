@@ -146,6 +146,16 @@ class BufferPost(
         if (r?.optString("__typename") == "PostActionSuccess") { lastPostId = r.optJSONObject("post")?.optString("id"); null } else r?.optString("message")?.ifBlank { null } ?: "Buffer did not take the post."
     }.getOrElse { it.message ?: it.toString() }
 
+    /**
+     * 3.48: what really happened to a post: ("sent"|"error"|"sending"|"scheduled"…, error message or null); null when
+     * Buffer could not be asked. Buffer takes a post first and only later learns whether the network accepted it.
+     */
+    fun status(postId: String): Pair<String, String?>? = runCatching {
+        val r = gql("query(\$input: PostInput!) { post(input: \$input) { id status error { message } } }",
+            JSONObject().put("input", JSONObject().put("id", postId))).optJSONObject("post") ?: return null
+        r.optString("status").lowercase() to r.optJSONObject("error")?.optString("message")?.ifBlank { null }
+    }.getOrNull()
+
     /** The id of the last post Buffer took (kept with the project's uploads). */
     var lastPostId: String? = null
         private set

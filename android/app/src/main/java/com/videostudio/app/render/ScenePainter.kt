@@ -1585,7 +1585,7 @@ class ScenePainter(
         // 3.27: in the split screen the top half is moved up, so the badge sits lower (it was above the frame before).
         val cy = if (split3d) 345f else 244f
         val extras = extraLogos[index].orEmpty()
-        if (extras.isNotEmpty()) logoRow(c, extras, cy + (if (logos[index] != null && !(split3d && shots.getOrNull(index) == 11)) 112f else 0f), lt)
+        if (extras.isNotEmpty()) logoRow(c, extras, cy + (if (logos[index] != null && !(split3d && shots.getOrNull(index) == 11)) 112f else 0f), lt, index)
         if (split3d && shots.getOrNull(index) == 11) return // the official logo turns on the 3D coin below instead
         if (s.brand.isBlank()) return
         if (index == 0 && seriesName.isNotBlank()) return // the series badge sits there
@@ -1617,17 +1617,34 @@ class ScenePainter(
     }
 
     /** 3.27: a row of round logo tiles popping in one after another (every other company or tool in the line). */
-    private fun logoRow(c: Canvas, row: List<Logo>, cy: Float, lt: Double) {
-        val size = 92f; val gap = 22f
+    private fun logoRow(c: Canvas, row: List<Logo>, cy: Float, lt: Double, index: Int = -1) {
+        val size = if (row.size <= 3) 112f else 92f; val gap = 22f
         val total = row.size * size + (row.size - 1) * gap
+        val at = logoTimes.getOrPut(index) { spokenAt(row, index) }
         row.forEachIndexed { k, logo ->
-            val pop = spring((lt - 0.35 - k * 0.18) / 0.5).toFloat(); if (pop <= 0.01f) return@forEachIndexed
+            // 3.48 (motion grammar: the picture follows the spoken line): each logo pops in as its name is said.
+            val start = at.getOrNull(k)?.takeIf { it >= 0 } ?: (0.35 + k * 0.18)
+            val pop = spring((lt - start) / 0.45).toFloat(); if (pop <= 0.01f) return@forEachIndexed
             val x = W / 2 - total / 2 + size / 2 + k * (size + gap)
             c.save(); c.scale(pop, pop, x, cy)
             fill.shader = null; fill.color = Color.argb(160, 10, 12, 22); c.drawCircle(x, cy, size / 2 + 10f, fill)
             stroke.shader = null; stroke.strokeWidth = 2f; stroke.color = Color.argb(70, 255, 255, 255); c.drawCircle(x, cy, size / 2 + 10f, stroke)
             drawLogoTile(c, logo, x, cy, size, -1f)
             c.restore()
+        }
+    }
+
+    private val logoTimes = HashMap<Int, DoubleArray>()
+
+    /** 3.48: seconds into scene [index] where each logo's name is first spoken (-1 when the voice never says it). */
+    private fun spokenAt(row: List<Logo>, index: Int): DoubleArray {
+        val span = timeline.spans.getOrNull(index) ?: return DoubleArray(0)
+        val words = timeline.words.filter { it.scene == index }
+        fun norm(t: String) = t.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        return DoubleArray(row.size) { k ->
+            val parts = row[k].title.split(' ', '-', '.').map(::norm).filter { it.length >= 2 }
+            val hit = words.firstOrNull { w -> val n = norm(w.text); n.isNotEmpty() && parts.any { it == n || (n.length >= 4 && it.startsWith(n)) } }
+            if (hit == null) -1.0 else (hit.start - span.start - 0.08).coerceAtLeast(0.0)
         }
     }
 

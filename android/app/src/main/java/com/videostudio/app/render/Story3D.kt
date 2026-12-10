@@ -90,17 +90,13 @@ class Story3D : Explainer3D() {
     }
 
     private val SHIRTS = intArrayOf(Color.rgb(255, 120, 110), Color.rgb(255, 205, 70), Color.rgb(110, 210, 160), Color.rgb(255, 160, 80), Color.rgb(90, 160, 240), Color.rgb(220, 90, 200), Color.rgb(240, 240, 240))
-    private val HAIR = intArrayOf(Color.rgb(60, 40, 30), Color.rgb(25, 22, 20), Color.rgb(200, 160, 90), Color.rgb(150, 150, 150), Color.rgb(120, 60, 30))
-    private val SKIN = intArrayOf(Color.rgb(240, 205, 180), Color.rgb(205, 160, 120), Color.rgb(150, 105, 75), Color.rgb(250, 220, 200))
 
     /** A small solid person seen from above or the side: legs, shirt body, head with hair. */
     private fun person(x: Float, z: Float, seed: Int, shirt: Int = SHIRTS[seed % SHIRTS.size], alpha: Int = 255, step: Float = 0f) {
-        val sw = 0.06f * sin(step)
-        tube(x - 0.07f, 0f, z + sw, x - 0.07f, 0.42f, z, 0.055f, Color.rgb(50, 70, 110), alpha, 8)
-        tube(x + 0.07f, 0f, z - sw, x + 0.07f, 0.42f, z, 0.055f, Color.rgb(50, 70, 110), alpha, 8)
-        tube(x, 0.42f, z, x, 0.82f, z, 0.15f, shirt, alpha, 10, 0.17f)
-        ball(x, 0.98f, z, 0.13f, SKIN[seed % SKIN.size], alpha)
-        ball(x, 1.04f, z + 0.03f, 0.12f, HAIR[seed % HAIR.size], alpha)
+        // 3.48, owner: no cartoon people. A clean, faceless 3D user icon (a rounded body and a head in one colour),
+        // like the person symbol in an infographic; it still counts the crowd for "only 3% bought".
+        tube(x, 0.05f, z, x, 0.6f, z, 0.2f, shirt, alpha, 10, 0.22f)
+        ball(x, 0.86f, z, 0.15f, mixc(shirt, Color.WHITE, 0.3f), alpha)
     }
 
     // ---------------- the props ----------------
@@ -340,8 +336,8 @@ class Story3D : Explainer3D() {
         box(1.2f, 0.08f, 0.28f, 0.7f, 1.5f, 0.06f, Color.rgb(200, 230, 245), (255 * (1 - door * 0.7f)).toInt())
         for (k in 0 until 8) box(-1.7f + k * 0.48f, 2.0f, 0.12f - 0.12f, 0.48f, 0.12f, 0.6f, if (k % 2 == 0) Color.rgb(240, 70, 80) else Color.rgb(250, 250, 250)) // awning
         val walk = ((t - 0.3f) / 2.0f).coerceIn(0f, 1f)
-        person(2.4f - 1.1f * walk, -0.6f + 0.6f * walk, 1, step = t * 7f, alpha = (255 * (1 - ((walk - 0.9f) / 0.1f).coerceIn(0f, 1f))).toInt())
-        person(-2.2f + 0.4f * walk, -0.9f, 4, step = t * 7f)
+        // 3.48: no walking people in front of the shop (owner: no cartoon humans); a delivery box slides to the door.
+        box(2.4f - 1.2f * walk, 0.08f, -0.5f, 0.42f, 0.36f, 0.42f, Color.rgb(196, 150, 96))
         flush(c)
         // the window with full shelves, and the sign
         face(c, floatArrayOf(-1.7f, 1.85f, 0.29f), floatArrayOf(0.7f, 1.85f, 0.29f), floatArrayOf(0.7f, 0.4f, 0.29f), floatArrayOf(-1.7f, 0.4f, 0.29f), 720f, 440f) { cv ->

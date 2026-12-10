@@ -437,7 +437,8 @@ class Scene3D {
                     val pop = ((lt * 4 - k * 0.3)).coerceIn(0.0, 1.0).toFloat(); val col = if (k % 4 == 0) a2 else a1; k++
                     if (pop <= 0f) continue
                     val x = -1.6f + q * 0.8f + (if (r == 1) 0.4f else 0f); val z = -0.6f + r * 0.7f
-                    items += Item(sphere, floatArrayOf(0.15f * pop, 0.15f * pop, 0.15f * pop), floatArrayOf(x, -0.05f, z), Color.rgb(240, 220, 200))
+                    // 3.48: a clean 3D user icon (no skin or face), not a cartoon person
+                    items += Item(sphere, floatArrayOf(0.15f * pop, 0.15f * pop, 0.15f * pop), floatArrayOf(x, -0.05f, z), mix(col, Color.WHITE, 0.35f))
                     items += Item(sphere, floatArrayOf(0.22f * pop, 0.32f * pop, 0.18f * pop), floatArrayOf(x, -0.5f, z), col)
                 }
                 render(c, items, cx, cy, s, 0.3f * sin(t * 0.6f), 0.35f, edges = false)
@@ -1227,8 +1228,9 @@ class Scene3D {
             // 3.33, owner: "if you speak about a data center, show the data center inside and how it works": an inside
             // view of the very thing the line names comes first (a boost of 2 over the icon-style subject shots).
             val inside = Explainer3D.WORDS.mapIndexed { i, re -> (INSIDE + i) to re.findAll(words).count() }.filter { it.second > 0 }.map { it.first to it.second + 2 }
-            // 3.27: a character doing the task gets a small boost (character-led explainers are what trend now).
-            val subjects = TOPICS.map { (k, re) -> k to re.findAll(words).count() + (if (k in 50..61) 1 else 0) }.filter { it.second > (if (it.first in 50..61) 1 else 0) }
+            // 3.48, owner: "a human animation which looks like cartoon and very ugly and not relevant in my educational
+            // content": the cartoon characters (50-61) are never picked any more; the subject itself is shown instead.
+            val subjects = TOPICS.filter { it.first !in CARTOON_PEOPLE }.map { (k, re) -> k to re.findAll(words).count() }.filter { it.second > 0 }
             // 3.34: an acted-out story prop for what the line says (a price that drops, 3% of the crowd, FIRED stamped on the
             // folder...) gets the same small boost as the characters, ahead of the icon-style shots.
             val story = Story3D.WORDS.mapIndexed { i, re -> (STORY + i) to re.findAll(words).count() }.filter { it.second > 0 }.map { it.first to it.second + 1 + (if (it.first == STORY + 6) 1 else 0) } // a real % is the most specific
@@ -1274,6 +1276,8 @@ class Scene3D {
             return out.distinct()
         }
 
+        /** 3.48: the cartoon person shots, kept drawable but never chosen for a video. */
+        val CARTOON_PEOPLE = 50..61
         /** Last resort, still never a repeat: shots that suit almost any explainer line (the exact-data ones left out). */
         private val FALLBACK = listOf(10, 20, 47, 14, 0, 1, 37, 35, 8, 9, 6, 7, 3, 16, 19, 12, 22, 24, 25, 29, 31, 45, 46, 49, 48, 42, 13, 41, 40, 39, 38, 43, 26, 27, 28, 30, 32, 33, 34, 36, 23, 2, 15, 17, 18)
 
