@@ -582,4 +582,14 @@ class FeatureGuardTest {
         assertTrue(ai.contains("val NO_KEY_ORDER = listOf(\"pollinations\", \"kilo\", \"ovh\", \"llm7\", \"opencode\", \"openrouter\", \"aihorde\")"))
         assertTrue(File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText().contains("BackupAi.soonestReadyInMs(usable)"))
     }
+
+    @Test fun scriptsWithNoKeysUseTheCompactPlaybook() {
+        // 3.47, owner: "it is stuck in script generation; focus on free AI scripts, good quality".
+        val pr = File("src/main/java/com/videostudio/app/ai/Prompts.kt").readText()
+        assertTrue(pr.contains("fun scriptLite(") && pr.contains("const val LITE_MAX_CHARS = 15_000"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Gemini.kt").readText().contains("object JsonRepair"))
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("var ask = if (noKey(p)) lite else prompt") && ai.contains("code == 413 -> throw TooLong()"))
+        assertTrue(File("src/test/java/com/videostudio/app/LiveNoKeyTest.kt").exists())
+    }
 }

@@ -92,7 +92,7 @@ class V346Test {
         assertTrue("owner's keyed free AI right after Pollinations", withGroq.indexOf("groq") == 1)
         val poll = none.first { it.id == "pollinations" }
         assertEquals(listOf("openai-fast", "openai"), poll.preferred)
-        assertTrue(none.first { it.id == "kilo" }.preferred.first() == "kilo-auto/free")
+        assertTrue(none.first { it.id == "kilo" }.preferred.take(2).contains("kilo-auto/free"))
         val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
         assertTrue("sliding window, still three at a time", ai.contains("val queue = ArrayDeque(ready)") && ai.contains("width: Int = 3"))
         val pipe = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()

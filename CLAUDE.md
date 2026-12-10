@@ -54,6 +54,10 @@
 - No-key AIs after a reinstall (3.46): BackupAi reads "reasoning" replies, rests a service only as long as its own
   retry-after (402/"quota" ≠ 12 h), waits out ≤50 s gaps, races 3 at a time as a sliding window, order NO_KEY_ORDER
   (Pollinations first: ~6 s live). Keep V346Test + FeatureGuard.noKeyFreeAisKeepRunningAfterReinstall passing.
+- Scripts with no keys (3.47): no-key services get Prompts.scriptLite (same playbook + JSON, request ≤ LITE_MAX_CHARS
+  15,000; Pollinations refuses >16,000 with 413); keyed/Gemini keep the full prompt; 413 retries compact; extractJson uses
+  JsonRepair. Prove it with `LIVE_NOKEY_TOPICS='a|b|c' gradle :app:testDebugUnitTest --tests '*LiveNoKeyTest'` (no key needed).
+  Keep V347Test + FeatureGuard.scriptsWithNoKeysUseTheCompactPlaybook passing.
 - Jobs never dead-end (3.33): passing failures (offline, used-up AIs, no voice) wait and resume by themselves; keep V333Test passing.
 - Never add accessibility, SMS or notification-listener permissions.
 - Renders must never fail or hang: keep `RenderSafetyTest` passing, never decode media during rendering, keep pictures

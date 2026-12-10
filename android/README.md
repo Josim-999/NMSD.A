@@ -3,6 +3,14 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.47: scripts are written with no keys at all
+
+- A live test of a fresh install with no keys failed every script: the free AIs refused the app's long script
+  instructions (Pollinations allows at most 16,000 characters).
+- No-key AIs now get a compact version of the same playbook (same rules, same format, about 4,600 characters), and
+  messy replies are repaired instead of thrown away.
+- Live result with no keys: 11 of 11 scripts written, 12-90 s each, scores 77-100 after the improve pass.
+
 ## What's new in 3.46: the no-key free AIs keep working after a reinstall
 
 - Live-tested with no keys at all: Pollinations writes a full script in about 6 seconds, and Kilo answers too.

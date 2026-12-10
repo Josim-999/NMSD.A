@@ -53,7 +53,9 @@ Do not invent anything; leave out any fact you could not find a source for.
         current: String = "",
         stockFootage: Boolean = false,
         take: String = "",
+        lite: Boolean = false,
     ): String {
+        if (lite) return scriptLite(p, seriesName, seriesPromise, extraHashtags, feedback, current, take)
         val range = wordRange(p.lengthSec)
         val research = if (p.researchNotes.isNotBlank())
             "The research is below. Use only facts listed in it for numbers and claims.\n<research>\n${p.researchNotes}\n</research>"
@@ -189,4 +191,78 @@ Reply with one JSON object and nothing else, exactly this shape:
 Hashtags the channel always likes (use if they fit): $extraHashtags
 """.trim()
     }
+
+    /**
+     * 3.47: the same playbook, about a third as long, for the no-key free AIs. Their anonymous tiers refuse long requests
+     * (Pollinations answers 413) or time out on them, which left a fresh install with no script at all. Same JSON shape,
+     * same rules that matter most (hook, one story, judge poll, delayed reveal, loop ending, facts only, short on-screen text).
+     */
+    fun scriptLite(
+        p: Project, seriesName: String, seriesPromise: String, extraHashtags: String,
+        feedback: String = "", current: String = "", take: String = "",
+    ): String {
+        // The current script travels without indentation (half the size), and the research shrinks until the whole
+        // request fits the no-key limit (Pollinations: 16,000 characters).
+        val cur = if (current.isBlank()) "" else runCatching { org.json.JSONObject(current).toString() }.getOrDefault(current)
+        var room = LITE_RESEARCH_CHARS
+        while (true) {
+            val text = scriptLiteText(p, seriesName, seriesPromise, extraHashtags, feedback, cur, take, room)
+            if (text.length <= LITE_MAX_CHARS || room <= 0) return text
+            room = (room - (text.length - LITE_MAX_CHARS) - 200).coerceAtLeast(0).let { if (it < 300) 0 else it }
+        }
+    }
+
+    private fun scriptLiteText(
+        p: Project, seriesName: String, seriesPromise: String, extraHashtags: String,
+        feedback: String, current: String, take: String, researchRoom: Int,
+    ): String {
+        val range = wordRange(p.lengthSec)
+        val notes = p.researchNotes.take(researchRoom)
+        val research = if (notes.isNotBlank()) "Facts you may use (numbers and claims ONLY from here):\n<research>\n$notes\n</research>"
+            else "No research: use only well-known true facts; skip exact numbers you are unsure of."
+        val rewrite = if (feedback.isBlank() || current.isBlank()) "" else
+            "\nREWRITE this script:\n<current_script>\n$current\n</current_script>\nChange asked: $feedback\n"
+        val series = if (seriesName.isNotBlank()) "Series: \"$seriesName\" — $seriesPromise" else "Series promise: $seriesPromise"
+        val avoid = if (p.avoid.isEmpty()) "" else "\nAlready made (take a clearly different angle): " + p.avoid.take(8).joinToString("; ")
+        return """
+You write viral, 100% factual vertical Shorts scripts (YouTube Shorts, TikTok, Reels).
+Topic: ${p.topic}
+Audience: ${p.audience.ifBlank { "work it out from the topic" }}. Language: ${p.language}. $series
+LENGTH (strict): all "say" lines together = ${range.first}-${range.last} words (${MIN_SEC}-${MAX_SEC} s). Use 14-18 scenes of 8-12 words each. Count before you reply: under ${range.first}, add a scene with one more specific fact; over ${range.last}, cut the weakest scene.$avoid${if (take.isNotBlank()) "\nCreator's own take, work it in: \"$take\"" else ""}
+$rewrite
+$research
+
+RULES
+1. HOOK (scene 1): 5-10 words, the first words carry the shock (a number, a named person/brand, a contradiction or the viewer's stakes), opens a question the video answers later. Never "Did you know", "Hey guys", "In this video", "Today". Its on-screen text: 2-4 words, not the same as the spoken line. Write 3 hook_options with different formulas (contrarian, mistake warning, bold claim, question, stakes) and use the best.
+2. Scene 2 says within 3 s what the viewer gets by staying.
+3. ONE real story from first line to last (one case, person, company or event): stakes -> twist -> evidence -> outcome -> what it means for the viewer. Every 5-8 s a small payoff that opens a bigger question; a re-hook line about every 12 s ("But here's the part nobody mentions.").
+4. JUDGE: at 40-60% one "question" scene puts the dilemma to the viewer with "items": [answer A, opposite answer B]; then the strongest evidence for each side. Never tell them what to think.
+5. DELAYED REVEAL: hold back the most surprising fact, build to it in three quick beats, reveal it in one punchy line at 70-80%.
+6. ENDING: no sign-off (never "subscribe", "follow", "comment", "in conclusion", "thanks for watching"). The last spoken line is a complete sentence that points back to the hook so a replay loops. Give ONE thing the viewer can do or check today.
+7. LANGUAGE: talk like a friend, 4-12 words a sentence, active voice, "you". At least 3 specific numbers, names or tools. Numbers in "say" as spoken ("seventy percent"), digits on screen ("70%"). Never: basically, essentially, game-changer, revolutionary, unlock, unleash, delve, dive into, landscape, leverage, seamless, cutting-edge, harness, elevate, supercharge.
+8. FACTS ONLY: every number, date, name and quote must be true; numbers only from the research, each listed in "sources". Never invent stats, studies or quotes. Advertiser-friendly, honest title, no medical/legal/money promises. Newest AI model names only.
+9. On-screen "text": 2-6 words, a complete phrase. Never repeat a line or card. Never the same visual type more than twice in a row. "stat" only for quantities, never years.
+
+VISUALS (each scene's "visual" is ONE of these; every visual also gets "query": 2-4 concrete English words a camera could film):
+hook {"type":"hook","text","emoji"} (scene 1) | stat {"value":"70%","label"} | list/steps {"text","items":[2-4]} | compare {"left","leftText","right","rightText"} | statement {"text","highlight"} | emoji {"emoji","text"} | question {"text","items":[A,B]} | photo {"query","wiki":"exact English Wikipedia title or empty","text","library":"nasa|museum|empty"} (use for 5-8 scenes showing the real subjects) | logo {"brand":"exact official name","domain":"official domain","wiki","text"} | chart {"text","items":["Label: number"]} | timeline {"text","items":["Year — event"]} | quote {"text","label","wiki"} (real quotes only) | tier {"text","items":["S: x","A: y"]} | document {"text":"real sentence from a source","label":"source, year","highlight"} | map {"place","lat","lon","text"} | outro {"text":"the comment question","emoji"} (last scene).
+A scene naming a company/app/product adds "brand" and "domain" (exact official ones, e.g. "Google Gemini", gemini.google.com) to its visual; other names in the same line go in "brands":[{"brand","domain"}].
+
+Reply with ONE JSON object only, no other text:
+{"title":"...","one_idea":"one sentence","comment_question":"same as verdict.question",
+"verdict":{"question":"the closing judge question","a":"2-4 words","b":"2-4 opposite words"},
+"hook_options":[{"text":"...","formula":"...","score":8}],
+"format":"what_if|myth_vs_fact|tutorial|ranking|explainer|story|judge","mood":"energetic|calm|dramatic|playful",
+"compliance":{"sensitive":"none|health|finance|news|elections","made_for_kids":false},
+"scenes":[{"say":"spoken words","emphasis":"one word copied from say","visual":{"type":"...","query":"..."}}],
+"sources":[{"claim":"...","url":"..."}],
+"publish":{"titles":["3 titles, 4-6 words, keyword first"],"description":"2-3 sentences, search phrase first","teaser":"2 short sentences, setup then a tease without the answer, one emoji","hashtags":["3-5, no #"]}}
+Hashtags the channel likes: $extraHashtags
+""".trim()
+    }
+
+    /** 3.47: research kept for the compact prompt (the no-key tiers refuse long requests). */
+    const val LITE_RESEARCH_CHARS = 2600
+
+    /** 3.47: the whole compact request stays under this (Pollinations' no-key limit is 16,000 characters). */
+    const val LITE_MAX_CHARS = 15_000
 }

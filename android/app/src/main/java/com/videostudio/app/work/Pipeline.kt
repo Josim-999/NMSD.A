@@ -151,9 +151,14 @@ class Pipeline(
             stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(),
             take = p.take,
         )
+        val litePrompt = Prompts.script(
+            p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags, feedback, current,
+            stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(),
+            take = p.take, lite = true,
+        )
         // Never fails: if every free AI is busy, the built-in writer (no AI, no limits) writes it.
         val reply = try {
-            scriptReply(prompt)
+            scriptReply(prompt, litePrompt)
         } catch (e: Exception) {
             if (cancelled()) throw e
             // Owner's rule (3.9): no video is ever made from the built-in (non-AI) writer. It only saves a draft
@@ -184,12 +189,11 @@ class Pipeline(
             log("Improving it: ${check.issues.joinToString(" ").take(220)}")
             runCatching {
                 val current2 = JSONObject().put("scenes", JSONArray(p.scenes.map { it.toJson() })).toString(1)
-                val better = scriptReply(Prompts.script(
+                val better = scriptReplyBoth { lite -> Prompts.script(
                     p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags,
                     "Rewrite to pass the playbook. Fix ALL of these: " + check.issues.joinToString(" ") +
                         " Keep what already works, keep it about ${(p.lengthSec * Prompts.WORDS_PER_SECOND).toInt()} words.",
-                    current2, stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take,
-                ))
+                    current2, stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take, lite = lite) }
                 val o = extractJson(better.text)
                 val candidate = objects(o.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
                 val c2 = ScriptCheck.check(candidate, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url })
@@ -242,12 +246,12 @@ class Pipeline(
         // Free AI chain as the last editor.
         return runCatching {
             scriptDeadline = maxOf(scriptDeadline, System.currentTimeMillis() + 90_000)
-            val fixed = scriptReply(Prompts.script(
+            val fixed = scriptReplyBoth { lite -> Prompts.script(
                 p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags,
                 "Fix ALL of these problems, keep everything else and every fact: " + issues.joinToString(" "),
                 JSONObject().put("scenes", JSONArray(p.scenes.map { it.toJson() })).toString(1),
-                stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take,
-            ))
+                stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take, lite = lite,
+            ) }
             val o = extractJson(fixed.text)
             if (objects(o.optJSONArray("scenes")).size >= 3) { applyScript(p, o); true } else false
         }.onFailure { log("No AI could fix it right now (${it.message?.take(70)}).") }.getOrDefault(false)
@@ -344,11 +348,10 @@ class Pipeline(
             val have = words(p)
             log("The script has $have words; a 50-60 s video needs ${range.first}-${range.last}. Asking for a longer version…")
             val current = JSONObject().put("scenes", JSONArray(p.scenes.map { it.toJson() })).toString(1)
-            val longer = scriptReply(Prompts.script(
+            val longer = scriptReplyBoth { lite -> Prompts.script(
                 p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags,
                 "Too short: $have words. Rewrite to ${range.first}-${range.last} words in total by adding ${maxOf(2, (range.first - have) / 10)} scenes with specific facts, numbers or examples. Keep the hook and the ending.",
-                current, stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take,
-            ))
+                current, stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take, lite = lite) }
             val o = extractJson(longer.text)
             val n = objects(o.optJSONArray("scenes")).sumOf { it.optString("say").split(Regex("\\s+")).filter { w -> w.isNotBlank() }.size }
             if (n > have) applyScript(p, o)
@@ -367,7 +370,10 @@ class Pipeline(
     /** When the current script step must stop waiting for AI services. */
     @Volatile private var scriptDeadline = Long.MAX_VALUE
 
-    private fun scriptReply(prompt: String): GeminiReply {
+    /** 3.47: the full prompt for Gemini and keyed services, the compact one for the no-key free AIs. */
+    private fun scriptReplyBoth(make: (Boolean) -> String): GeminiReply = scriptReply(make(false), make(true))
+
+    private fun scriptReply(prompt: String, lite: String = prompt): GeminiReply {
         if (System.currentTimeMillis() > scriptDeadline) throw GeminiQuotaError("The AI services were too slow right now.")
         val isScript = { t: String -> runCatching { extractJson(t).optJSONArray("scenes")?.length() ?: 0 }.getOrDefault(0) >= 3 }
         val all = BackupAi.all(settings.aiKeys())
@@ -384,7 +390,7 @@ class Pipeline(
                 freeGemini(prompt, json = true, search = false)?.let { return it }
                 val freeDeadline = minOf(scriptDeadline - 35_000, System.currentTimeMillis() + 75_000)
                 if (usable.isNotEmpty() && System.currentTimeMillis() < freeDeadline)
-                    BackupAi(usable, notice = log, deadline = freeDeadline).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
+                    BackupAi(usable, notice = log, deadline = freeDeadline, compact = lite).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
                 if (settings.geminiKey.isNotBlank()) {
                     log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
                     try {
@@ -416,8 +422,8 @@ class Pipeline(
             if (quota != null) log("Gemini is out of quota; switching to the next AI…")
         }
         if (!freeFirstOn()) {
-            first.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
-            rest.generate(prompt, isScript)?.let { log("Script written by ${it.model}."); return it }
+            first.generate(prompt, isScript, lite)?.let { log("Script written by ${it.model}."); return it }
+            rest.generate(prompt, isScript, lite)?.let { log("Script written by ${it.model}."); return it }
         }
         val missing = all.filter { !it.usable }.map { it.name }
         // 3.46: the no-key writers only rest for their own short wait (45 s, a few minutes), so the job comes back in minutes.

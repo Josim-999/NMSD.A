@@ -40,6 +40,8 @@ class BackupAi(
     private val notice: (String) -> Unit = {},
     /** Stop trying more services after this time (ms since epoch). */
     private val deadline: Long = Long.MAX_VALUE,
+    /** 3.47: the compact prompt for the no-key services (null = the same prompt for all). */
+    private val compact: String? = null,
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -64,16 +66,17 @@ class BackupAi(
     )
 
     /** A refusal for now. [waitMs] is the service's own "retry after" when it gave one (3.46), else [minutes]. */
+    private class TooLong : Exception("request too large")
     private class Busy(msg: String, val minutes: Long, val waitMs: Long = minutes * 60_000) : Exception(msg)
 
     /** Tries each provider in turn (up to [BackupProvider.maxModels] models each). Null when none could answer. */
-    fun generate(prompt: String, valid: (String) -> Boolean = { true }): GeminiReply? {
+    fun generate(prompt: String, valid: (String) -> Boolean = { true }, lite: String = compact ?: prompt): GeminiReply? {
         val problems = java.util.Collections.synchronizedList(ArrayList<String>())
         for (p in providers.filter { it.usable }) {
-            tryProvider(p, prompt, valid, problems)?.let { return it }
+            tryProvider(p, prompt, valid, problems, lite)?.let { return it }
             if (System.currentTimeMillis() > deadline) break
         }
-        if (problems.isNotEmpty()) notice("Backup AI could not answer: ${problems.takeLast(3).joinToString("; ")}")
+        if (problems.isNotEmpty()) notice("Backup AI could not answer: ${problems.takeLast(8).joinToString("; ")}")
         return null
     }
 
@@ -81,7 +84,7 @@ class BackupAi(
      * 3.26: asks [width] free services at the same time and keeps the first usable script, then the next group; so
      * putting free AIs first does not make scripts slower. Each service still rotates through its own models.
      */
-    fun race(prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3): GeminiReply? {
+    fun race(prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3, lite: String = compact ?: prompt): GeminiReply? {
         val ready = noKeyOrder(providers.filter { it.usable && !resting(it.id) })
         if (ready.isEmpty()) return null
         val problems = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -93,7 +96,7 @@ class BackupAi(
             val done = java.util.concurrent.ExecutorCompletionService<GeminiReply?>(pool)
             val queue = ArrayDeque(ready)
             var running = 0
-            while (running < w && queue.isNotEmpty()) { val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems) }; running++ }
+            while (running < w && queue.isNotEmpty()) { val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems, lite) }; running++ }
             while (running > 0) {
                 val left = deadline - System.currentTimeMillis()
                 if (left <= 0) break
@@ -101,30 +104,38 @@ class BackupAi(
                 running--
                 runCatching { f.get() }.getOrNull()?.let { return it }
                 if (queue.isNotEmpty() && System.currentTimeMillis() < deadline) {
-                    val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems) }; running++
+                    val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems, lite) }; running++
                 }
             }
         } finally { pool.shutdownNow() }
-        if (problems.isNotEmpty()) notice("Free AIs could not answer: ${problems.takeLast(3).joinToString("; ")}")
+        if (problems.isNotEmpty()) notice("Free AIs could not answer: ${problems.takeLast(8).joinToString("; ")}")
         return null
     }
 
     /** One service: its best models in turn until one writes a usable answer. */
-    private fun tryProvider(p: BackupProvider, prompt: String, valid: (String) -> Boolean, problems: MutableList<String>): GeminiReply? {
+    private fun tryProvider(p: BackupProvider, prompt: String, valid: (String) -> Boolean, problems: MutableList<String>, lite: String = prompt): GeminiReply? {
         if (resting(p.id)) return null
+        // 3.47: no-key tiers get the compact prompt (they refuse or time out on the long one); keyed services the full one.
+        var ask = if (noKey(p)) lite else prompt
         for (model in models(p).take(p.maxModels)) {
             if (System.currentTimeMillis() > deadline || Thread.currentThread().isInterrupted) return null
             if (resting(p.id + "/" + model)) continue
             try {
                 notice("Writing with ${p.name} ($model)…")
-                val text = try { chat(p, model, prompt) } catch (e: Busy) {
+                val text = try { chat(p, model, ask) } catch (e: TooLong) {
+                    if (ask == lite) throw IllegalStateException("request too large even when short")
+                    ask = lite; chat(p, model, ask)
+                } catch (e: Busy) {
                     // 3.46: a no-key service that says "one reply every 45 s, retry after 17 s" is waited out, not dropped.
                     if (e.waitMs > SHORT_WAIT_MS || System.currentTimeMillis() + e.waitMs + 15_000 > deadline) throw e
                     notice("${p.name} asks to wait ${(e.waitMs + 999) / 1000}s; waiting, then trying it again…")
                     Thread.sleep(e.waitMs + 500)
-                    chat(p, model, prompt)
+                    chat(p, model, ask)
                 }
-                if (!valid(text)) { problems.add("${p.name} $model: answer was not a usable script"); continue }
+                if (!valid(text)) {
+                    val flat = text.replace(Regex("\\s+"), " ")
+                    problems.add("${p.name} $model: answer was not a usable script (${flat.length} chars: ${flat.take(70)} … ${flat.takeLast(50)})"); continue
+                }
                 return GeminiReply(text, emptyList(), "${p.name} · $model")
             } catch (e: Busy) {
                 // A whole-account limit rests the provider; a model limit rests just that model. 3.46: rested exactly as long
@@ -170,6 +181,7 @@ class BackupAi(
             }
             code == 429 || code == 402 || code == 503 -> throw busyFrom(code, text, retryAfter)
             code == 401 || code == 403 -> throw Busy("the key was not accepted", 24 * 60)
+            code == 413 -> throw TooLong()
             code == 404 || code == 400 -> throw IllegalStateException("model not usable ($code)")
             else -> throw IllegalStateException("answered $code")
         }
@@ -259,8 +271,8 @@ class BackupAi(
          * script in ~6 s) first, the owner's own keyed services next, then Kilo, OVH, LLM7, OpenCode, OpenRouter, AI Horde.
          */
         val NO_KEY_ORDER = listOf("pollinations", "kilo", "ovh", "llm7", "opencode", "openrouter", "aihorde")
+        fun noKey(p: BackupProvider) = p.key.isBlank() || p.id == "aihorde"
         fun noKeyOrder(list: List<BackupProvider>): List<BackupProvider> {
-            fun noKey(p: BackupProvider) = p.key.isBlank() || p.id == "aihorde"
             val fastest = list.filter { it.id == "pollinations" && noKey(it) }
             val keyed = list.filter { !noKey(it) }
             val rest = list.filter { noKey(it) && it.id != "pollinations" }.sortedBy { NO_KEY_ORDER.indexOf(it.id).let { i -> if (i < 0) 99 else i } }

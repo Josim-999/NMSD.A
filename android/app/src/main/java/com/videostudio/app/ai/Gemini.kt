@@ -463,5 +463,56 @@ fun extractJson(text: String): JSONObject {
     val a = t.indexOf('{')
     val b = t.lastIndexOf('}')
     if (a >= 0 && b > a) runCatching { return JSONObject(t.substring(a, b + 1)) }
+    // 3.47: free AIs wrap the JSON in chatter, add a sponsor line with braces, leave trailing commas or stop mid-reply.
+    JsonRepair.find(t)?.let { return it }
     throw GeminiError("The script came back in a shape that could not be read")
+}
+
+/** 3.47: finds the script object inside a messy free-AI reply (balanced braces, trailing commas, a cut-off ending). */
+object JsonRepair {
+    fun find(text: String): JSONObject? {
+        val t = Regex("```(?:json)?").replace(text, "")
+        var best: JSONObject? = null
+        var i = t.indexOf('{')
+        var tries = 0
+        while (i >= 0 && tries < 40) {
+            tries++
+            val end = matching(t, i)
+            val piece = if (end > 0) t.substring(i, end + 1) else closeCut(t.substring(i))
+            val o = parse(piece)
+            if (o != null) {
+                if (o.has("scenes")) return o
+                if (best == null || o.length() > best.length()) best = o
+                if (end > 0) { i = t.indexOf('{', end + 1); continue }
+            }
+            i = t.indexOf('{', i + 1)
+        }
+        return best
+    }
+
+    private fun parse(s: String): JSONObject? =
+        runCatching { JSONObject(s) }.getOrNull() ?: runCatching { JSONObject(s.replace(Regex(",\\s*([}\\]])"), "$1")) }.getOrNull()
+
+    /** Index of the brace closing the one at [start], skipping strings; -1 when the text stops first. */
+    fun matching(t: String, start: Int): Int {
+        var depth = 0; var inStr = false; var esc = false
+        for (k in start until t.length) {
+            val c = t[k]
+            if (inStr) { if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false; continue }
+            when (c) { '"' -> inStr = true; '{', '[' -> depth++; '}', ']' -> { depth--; if (depth == 0) return k } }
+        }
+        return -1
+    }
+
+    /** A reply that stopped mid-way: keep everything up to the last finished item and close the open brackets. */
+    fun closeCut(s: String): String {
+        val cut = s.lastIndexOf('}').takeIf { it > 0 } ?: return s
+        val body = s.substring(0, cut + 1)
+        val stack = ArrayDeque<Char>(); var inStr = false; var esc = false
+        for (c in body) {
+            if (inStr) { if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false; continue }
+            when (c) { '"' -> inStr = true; '{' -> stack.addLast('}'); '[' -> stack.addLast(']'); '}', ']' -> if (stack.isNotEmpty()) stack.removeLast() }
+        }
+        return body + stack.reversed().joinToString("")
+    }
 }
