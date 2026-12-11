@@ -3,6 +3,13 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.49: Buffer for 10-25 videos a day
+
+- Each video is uploaded to Buffer once and handed over with an exact publish time, spread evenly through the day
+  (TikTok up to 12 a day, Instagram and Facebook up to 25, YouTube 15). Buffer publishes them even when the phone is off.
+- Extra videos wait on the phone, oldest first, and go to Buffer by themselves; nothing is dropped.
+- Removing and re-adding a channel in Buffer keeps its waiting videos; an empty or disconnected Buffer shows a clear note.
+
 ## What's new in 3.48: every logo, Buffer that keeps posting, no cartoon people
 
 - Every company and AI tool named in a video shows its logo (newest tools like NotebookLM, HeyGen, Manus, Genspark,

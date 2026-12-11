@@ -64,6 +64,17 @@ class BufferPost(
             .map { Channel(it.optString("id"), it.optString("displayName").ifBlank { it.optString("name") }, it.optString("service"), it.optString("type")) }
     }
 
+    /**
+     * 3.49: every channel with its connection state (true = Buffer lost the connection: the owner must reconnect it).
+     * An empty list means nothing is connected in Buffer at all.
+     */
+    fun channelStates(organizationId: String): List<Pair<Channel, Boolean>> {
+        val q = "query(\$input: ChannelsInput!) { channels(input: \$input) { id name displayName service type isDisconnected } }"
+        val a = gql(q, JSONObject().put("input", JSONObject().put("organizationId", organizationId))).optJSONArray("channels") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .map { Channel(it.optString("id"), it.optString("displayName").ifBlank { it.optString("name") }, it.optString("service"), it.optString("type")) to it.optBoolean("isDisconnected") }
+    }
+
     /** Uploads the video to Buffer (one request up to 95 MB, else in 48 MB parts) and returns its asset id. */
     fun uploadVideo(video: File, organizationId: String, progress: (Float) -> Unit = {}): String {
         if (!video.exists()) throw BufferError("Render the video first.")
@@ -138,10 +149,12 @@ class BufferPost(
     }
 
     /** Publishes now on one channel. Returns null when Buffer took it, else the reason. */
-    fun post(channel: Channel, assetId: String, text: String, title: String, aiLabel: Boolean, draft: Boolean = false): String? = runCatching {
+    fun post(channel: Channel, assetId: String, text: String, title: String, aiLabel: Boolean, draft: Boolean = false, dueAt: Long? = null): String? = runCatching {
         val q = "mutation(\$input: CreatePostInput!) { createPost(input: \$input) { __typename ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }"
         val r = gql(q, JSONObject().put("input", postInput(channel, assetId, text, title, aiLabel).apply {
             if (draft) { put("saveToDraft", true); put("mode", "addToQueue") }
+            // 3.49: Buffer's servers publish it at this exact time (phone on or off).
+            else if (dueAt != null) { put("mode", "customScheduled"); put("dueAt", isoTime(dueAt)) }
         })).optJSONObject("createPost")
         if (r?.optString("__typename") == "PostActionSuccess") { lastPostId = r.optJSONObject("post")?.optString("id"); null } else r?.optString("message")?.ifBlank { null } ?: "Buffer did not take the post."
     }.getOrElse { it.message ?: it.toString() }
@@ -173,6 +186,10 @@ class BufferPost(
         const val KEY_PAGE = "https://publish.buffer.com/settings/api"
         const val SINGLE_MAX = 95L * 1024 * 1024
         const val CHUNK = 48L * 1024 * 1024
+
+        /** ISO 8601 with offset and seconds, as Buffer's dueAt requires ("2026-12-11T15:40:00+03:00"). */
+        fun isoTime(epochMs: Long): String = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
+            .format(java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()))
 
         /** Our caption key for a Buffer service. */
         fun captionKey(service: String) = when (service) { "instagram", "facebook", "tiktok", "youtube" -> service; else -> "facebook" }

@@ -1,6 +1,6 @@
-# Video Studio: master prompt (state at version 3.48)
+# Video Studio: master prompt (state at version 3.49)
 
-The full app (every feature up to 3.48) lives in this repository:
+The full app (every feature up to 3.49) lives in this repository:
 **github.com/Josim-999/NMSD.A**, branch **`ccr-48b99180-tgx8af`**.
 A prompt alone cannot rebuild the app exactly the same. The code in this branch *is* the app. So the master prompt below
 tells a new Claude Code session to continue from this code, with all the rules, so nothing is lost.
@@ -17,12 +17,12 @@ tells a new Claude Code session to continue from this code, with all the rules, 
 ## The master prompt (copy everything in the box)
 
 ```text
-You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.48). Do not start over.
+You are continuing my Android app "Video Studio" exactly from where it stopped (version 3.49). Do not start over.
 
 REPOSITORY AND BRANCH
 - Repo: Josim-999/NMSD.A. Check out branch ccr-48b99180-tgx8af (git fetch origin ccr-48b99180-tgx8af) and work on it.
-  This branch has every feature up to 3.48. If it was merged into main, continue from the newest commit that contains
-  "3.48" in android/app/build.gradle.kts (versionName).
+  This branch has every feature up to 3.49. If it was merged into main, continue from the newest commit that contains
+  "3.49" in android/app/build.gradle.kts (versionName).
 - Read these first, in this order: CLAUDE.md, android/FEATURES.md (the feature ledger), README.md (the history of every
   version, newest first), MASTER_PROMPT.md (this file).
 
@@ -150,6 +150,9 @@ MY STANDING RULES (never break them)
 43. 3.48: the 3.47 script engine is LOCKED (never change it; see CLAUDE.md). Every named company/AI tool gets its logo
   (BrandSpotter: newest tools + unknown names; official-site icons trusted without Gemini; logos pop as names are spoken).
   Buffer is paced per platform (BufferPacer) with auto-retry and status re-checks (BufferQueue); no cartoon people in 3D.
+44. 3.49: Buffer handles 10-25 videos a day: one upload per video, evenly spread slots per network handed to Buffer with
+  an exact time (customScheduled), up to 8 per channel inside Buffer, the rest wait oldest-first; re-added channels keep
+  their videos; nothing is dropped. Platforms cap API posts (TikTok ~15/day), so extra videos go the next day.
 41. Since 3.46 the no-key AIs survive a reinstall: BackupAi reads "reasoning" replies, rests a service only for its own
   retry-after (Pollinations' 402 "1 reply every 45 s" is not a daily limit), races three at a time as a sliding window,
   NO_KEY_ORDER puts Pollinations first. The steady 7-8 videos/hour still needs the owner's own free keys.
@@ -164,14 +167,14 @@ MY STANDING RULES (never break them)
 
 AFTER EVERY CHANGE (the routine)
 - Add the new feature as a row in android/FEATURES.md and an assertion in FeatureGuardTest; add a "## X.Y" section at the
-  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.48 -> 3.49).
+  top of the version list in README.md; bump versionName in android/app/build.gradle.kts by 0.01 (3.49 -> 3.50).
 - Build and test: cd android && CENTRAL_MIRROR=1 /opt/gradle/bin/gradle -q :app:testDebugUnitTest :app:assembleRelease
   (count results from app/build/test-results/testDebugUnitTest/*.xml; 0 failures required; 160 tests at 3.19, 10 live ones skipped without keys).
 - Check: apksigner signer SHA-256 as above, aapt2 versionName, 0 forbidden permissions, APK size.
 - For visual changes, render frames in a Robolectric test (GraphicsMode NATIVE), make a contact sheet and look at it.
 - Commit, push to the branch, and send me the APK as a file (VideoStudio-X.Y.apk). Tell me honestly what was not tested live.
 
-WHAT THE APP IS (3.48)
+WHAT THE APP IS (3.49)
 Kotlin + Jetpack Compose Android app that makes 50-60 s faceless YouTube Shorts on the phone, from topic to posted video.
 - Script (ai/): Gemini on my paid key first: GeminiStudio does research with Google Search, a writer pass and an editor
   pass only when the draft fails a check. Every step uses thinking "low". Measured on my key: research 15-27 s, script 15-26 s

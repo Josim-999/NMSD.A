@@ -1152,43 +1152,58 @@ class Pipeline(
     fun postWithBuffer(p: Project): List<String> = postWithBuffer(p, null)
 
     /** 3.48: [onlyChannel] posts just that one waiting channel (BufferQueue). */
-    fun postWithBuffer(p: Project, onlyChannel: String?): List<String> {
-        if (settings.bufferKey.isBlank() || settings.bufferChannels.isEmpty()) return listOf("Buffer: set the key and tap Check first.")
+    fun postWithBuffer(p: Project, onlyChannel: String?): List<String> = postWithBuffer(p, onlyChannel, synced = false)
+
+    /**
+     * 3.49, owner: "set up Buffer so it handles 10, 20, 25 videos a day and I never face this again". The video is
+     * uploaded once; each ticked channel books its next free slot (BufferPacer: evenly spread, under each network's
+     * daily limit) and Buffer is told to publish at exactly that time, so posts go out on schedule even with the phone
+     * off. Buffer holds at most [BufferQueue.SCHEDULE_AHEAD] future posts per channel (free plan: 10); the rest wait
+     * on the phone, oldest first, and are handed over by themselves as slots open. Nothing is ever dropped: a channel
+     * that is disconnected, removed or re-added (new id) keeps its videos until it is back.
+     */
+    internal fun postWithBuffer(p: Project, onlyChannel: String?, synced: Boolean): List<String> {
+        if (settings.bufferKey.isBlank()) return listOf("Buffer: set the key and tap Check first.")
         val video = p.video(store.root)
         if (!video.exists()) return listOf("Render the video first.")
         val b = com.videostudio.app.upload.BufferPost(settings.bufferKey)
         val org = settings.bufferOrgId.ifBlank { runCatching { b.organizations().first().id }.getOrElse { return listOf("Buffer: ${it.message?.take(100)}") }.also { settings.bufferOrgId = it } }
-        // 3.48: the channel list is read fresh every time, so a channel connected in Buffer later (Instagram, 6 Dec) is
-        // included and ticked by itself, instead of only the channels seen when Check was tapped.
-        runCatching { b.channels(org) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { fresh ->
-            val known = settings.bufferKnown.ifEmpty { settings.bufferChannels.map { it.id } }
-            val added = fresh.filter { it.id !in known }
-            settings.bufferChannels = fresh
-            if (added.isNotEmpty()) {
-                settings.bufferChosen = (settings.bufferChosen + added.map { it.id }).distinct()
-                log("New Buffer channel found and ticked: ${added.joinToString { com.videostudio.app.upload.BufferPost.label(it) }}.")
-            }
-            settings.bufferKnown = known + fresh.map { it.id }
-        }
+        val live: Set<String>? = if (synced) BufferQueue.lastLive else BufferQueue.syncChannels(settings, b, org, log)
+        if (settings.bufferChannels.isEmpty()) return listOf("Buffer: set the key and tap Check first.")
         val chosen = settings.bufferChannels.filter { it.id in settings.bufferChosen && (onlyChannel == null || it.id == onlyChannel) }
         if (chosen.isEmpty()) return listOf("Buffer: no channel is ticked.")
         val pacer = com.videostudio.app.upload.BufferPacer({ settings.bufferPacing }, { settings.bufferPacing = it })
         val now = System.currentTimeMillis()
         val out = ArrayList<String>()
         fun name(c: com.videostudio.app.upload.BufferPost.Channel) = com.videostudio.app.upload.BufferPost.label(c)
-        fun queue(c: com.videostudio.app.upload.BufferPost.Channel) {
-            val tag = "post|${p.id}|${c.id}|"
-            if (settings.bufferPending.none { it.startsWith(tag) }) settings.bufferPending = settings.bufferPending + (tag + now)
+        fun mine(c: com.videostudio.app.upload.BufferPost.Channel) = settings.bufferPending.firstOrNull { it.startsWith("post|${p.id}|${c.id}|") }
+        fun queue(c: com.videostudio.app.upload.BufferPost.Channel, failed: Boolean = false) {
+            val old = mine(c)
+            val f = old?.split("|")
+            val added = f?.getOrNull(3) ?: now.toString()
+            val fails = (f?.getOrNull(4)?.toIntOrNull() ?: 0) + (if (failed) 1 else 0)
+            settings.bufferPending = settings.bufferPending.filter { it != old } + "post|${p.id}|${c.id}|$added|$fails|${c.service}"
         }
         fun unqueue(c: com.videostudio.app.upload.BufferPost.Channel) { settings.bufferPending = settings.bufferPending.filter { !it.startsWith("post|${p.id}|${c.id}|") } }
+        fun at(t: Long) = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a").format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()))
         val todo = ArrayList<com.videostudio.app.upload.BufferPost.Channel>()
         for (c in chosen) {
             if (p.uploads.any { it.platform == c.service && it.url.startsWith("buffer:") }) { out += "${name(c)}: already posted"; unqueue(c); continue }
-            // 3.48: one post per network at a time, spaced out (TikTok blocked the channel after ~20 posts in minutes).
-            if (!pacer.allowedNow(c.service, now)) {
+            if (live != null && c.id !in live) {
                 queue(c)
-                val at = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a").format(java.time.Instant.ofEpochMilli(pacer.nextAllowed(c.service, now)).atZone(java.time.ZoneId.systemDefault()))
-                out += "${name(c)}: waiting its turn (posts by itself around $at, so the network does not block the channel)"
+                out += "${name(c)}: waiting — this channel is not connected in Buffer; open Buffer and connect it, then it posts by itself"
+                log(out.last()); continue
+            }
+            if (BufferQueue.heldInBuffer(settings.bufferPending, c.id, now) >= BufferQueue.ahead(pacer, c.id)) {
+                queue(c)
+                out += "${name(c)}: waiting its turn (Buffer already holds its timed posts for this channel; handed over by itself as they go out)"
+                log(out.last()); continue
+            }
+            // Oldest first: a video that waited longer for this channel goes before this one.
+            val ownAdded = mine(c)?.split("|")?.getOrNull(3)?.toLongOrNull() ?: Long.MAX_VALUE
+            if (BufferQueue.olderWaiting(settings.bufferPending, c.id, p.id, ownAdded)) {
+                queue(c)
+                out += "${name(c)}: waiting its turn (older videos go first; posts by itself)"
                 log(out.last()); continue
             }
             todo += c
@@ -1203,31 +1218,51 @@ class Pipeline(
             val title = p.ytTitle.ifBlank { p.displayTitle() }
             for (c in todo) {
                 val text = com.videostudio.app.upload.Captions.forPlatform(com.videostudio.app.upload.BufferPost.captionKey(c.service), p, settings, credits)
-                val err = b.post(c, asset, text, title, settings.aiLabel)
+                val slot = pacer.reserve(c.service, now)
+                val due = if (slot <= now + 2 * 60_000L) null else slot
+                val err = b.post(c, asset, text, title, settings.aiLabel, dueAt = due)
                 if (err == null) {
-                    out += "${name(c)}: posted"
-                    pacer.record(c.service)
+                    out += if (due == null) "${name(c)}: posted" else "${name(c)}: scheduled — Buffer publishes it ${at(slot)} (phone can be off)"
                     unqueue(c)
                     if (settings.bufferNotice.startsWith(name(c))) settings.bufferNotice = ""
                     val postId = b.lastPostId ?: c.id
                     p.uploads.add(Upload(c.service, "buffer:$postId", "public", System.currentTimeMillis()))
-                    // 3.48: Buffer takes a post first and only later hears from the network: check it again soon.
-                    if (b.lastPostId != null) settings.bufferPending = settings.bufferPending + "check|${p.id}|${c.id}|$postId|${System.currentTimeMillis()}|0"
+                    // Buffer takes a post first and only later hears from the network: check it after it is due.
+                    if (b.lastPostId != null) settings.bufferPending = settings.bufferPending + "check|${p.id}|${c.id}|$postId|$slot|0"
                 } else {
+                    pacer.release(c.service, slot)
                     val wait = com.videostudio.app.upload.BufferPacer.waitFor(err)
-                    if (com.videostudio.app.upload.BufferPacer.needsReconnect(err)) {
-                        settings.bufferNotice = "${name(c)}: open Buffer and reconnect this channel ($err)"
-                        out += "${name(c)}: reconnect this channel in Buffer — ${err.take(110)}"
-                    } else {
-                        if (wait != null) pacer.block(c.service, wait)
-                        queue(c)
-                        out += "${name(c)}: waiting — ${err.take(110)} (tries again by itself)"
+                    when {
+                        com.videostudio.app.upload.BufferPacer.needsReconnect(err) -> {
+                            settings.bufferNotice = "${name(c)}: open Buffer and reconnect this channel ($err)"
+                            queue(c)
+                            out += "${name(c)}: waiting — reconnect this channel in Buffer (${err.take(100)}); it posts by itself after that"
+                        }
+                        com.videostudio.app.upload.BufferPacer.bufferBusy(err) -> {
+                            // Buffer's plan limit (not its hourly API limit): remember how many it really holds.
+                            if (!err.contains("hourly", true) && !err.contains("429")) pacer.learnLimit(c.id, BufferQueue.heldInBuffer(settings.bufferPending, c.id, now))
+                            queue(c)
+                            out += "${name(c)}: waiting — Buffer is full or busy right now (${err.take(90)}); tries again by itself"
+                        }
+                        wait != null -> {
+                            pacer.block(c.service, wait)
+                            queue(c)
+                            out += "${name(c)}: waiting — ${err.take(110)} (tries again by itself)"
+                        }
+                        (mine(c)?.split("|")?.getOrNull(4)?.toIntOrNull() ?: 0) + 1 >= BufferQueue.MAX_FAILS -> {
+                            unqueue(c)
+                            out += "${name(c)}: not uploaded — ${err.take(110)}"
+                        }
+                        else -> {
+                            queue(c, failed = true)
+                            out += "${name(c)}: waiting — ${err.take(110)} (tries again by itself)"
+                        }
                     }
                 }
                 log(out.last())
             }
         }
-        if (out.any { it.endsWith("posted") }) { p.status = Status.POSTED; store.save(p) }
+        if (out.any { it.endsWith("posted") || it.contains(": scheduled") }) { p.status = Status.POSTED; store.save(p) }
         // 3.36: Buffer cannot send other languages; the direct YouTube sign-in adds them once the video is on the channel.
         if (chosen.any { it.service == "youtube" } && p.uploads.any { it.platform == "youtube" }) {
             step("Adding the 5 languages on YouTube", null)

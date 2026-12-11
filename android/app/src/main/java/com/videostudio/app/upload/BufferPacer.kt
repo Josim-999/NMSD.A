@@ -11,14 +11,19 @@ class BufferPacer(private val load: () -> String, private val save: (String) -> 
 
     companion object {
         private const val H = 3600_000L
-        /** Conservative, well under each network's API limits (TikTok is the strictest). */
+        /**
+         * 3.49, owner: "some days I upload 10, 20, 25 videos": daily caps sized for that, every post spread evenly
+         * through the day (bursts are what TikTok flagged: ~40 in 12 minutes). Each stays under the network's own API
+         * limit (Instagram 50/24 h, TikTok's per-creator cap ~15/24 h, Facebook Pages and YouTube Shorts higher).
+         * Videos over a cap are never dropped: they take the next free slot (the next day).
+         */
         val RULES = mapOf(
-            "tiktok" to Rule(4 * H, 3),
-            "instagram" to Rule(2 * H, 6),
-            "facebook" to Rule(90 * 60_000L, 8),
-            "youtube" to Rule(2 * H, 6),
+            "tiktok" to Rule(75 * 60_000L, 12),
+            "instagram" to Rule(45 * 60_000L, 25),
+            "facebook" to Rule(40 * 60_000L, 25),
+            "youtube" to Rule(60 * 60_000L, 15),
         )
-        val DEFAULT = Rule(2 * H, 6)
+        val DEFAULT = Rule(60 * 60_000L, 12)
         fun rule(service: String) = RULES[service] ?: DEFAULT
 
         /** How long a network's own refusal means "stop for now" (null = not a pacing problem). */
@@ -31,6 +36,12 @@ class BufferPacer(private val load: () -> String, private val save: (String) -> 
                 "having some troubles" in e || "try again later" in e || "temporarily" in e -> 1 * H
                 else -> null
             }
+        }
+
+        /** 3.49: Buffer's own plan limit (free plan: 10 scheduled posts) or API rate limit: hold the post on the phone a while. */
+        fun bufferBusy(error: String): Boolean {
+            val e = error.lowercase()
+            return ("limit" in e && ("scheduled" in e || "plan" in e || "upgrade" in e || "queue" in e)) || "hourly limit" in e || "429" in e
         }
 
         /** A refusal only the owner can fix (reconnect the channel in Buffer). */
@@ -65,7 +76,28 @@ class BufferPacer(private val load: () -> String, private val save: (String) -> 
 
     fun allowedNow(service: String, now: Long = System.currentTimeMillis()) = nextAllowed(service, now) <= now + 60_000
 
-    fun record(service: String, at: Long = System.currentTimeMillis()) = write(lines() + "sent|$service|$at", at)
+    /**
+     * 3.49: books the next free slot for [service] (now, or later today/tomorrow) and returns it. Buffer is then told
+     * to publish at exactly that time, so posts keep going out on schedule even while the phone is off.
+     */
+    fun reserve(service: String, now: Long = System.currentTimeMillis()): Long {
+        val at = nextAllowed(service, now)
+        record(service, at)
+        return at
+    }
+
+    /** 3.49: how many timed posts Buffer really lets [channelId] hold, learned from its own "limit" refusal (a day). */
+    fun limitFor(channelId: String): Int? = lines().mapNotNull { l ->
+        val p = l.split("|"); if (p.size == 4 && p[0] == "limit" && p[1] == channelId) p[2].toIntOrNull() else null
+    }.lastOrNull()
+
+    fun learnLimit(channelId: String, n: Int, now: Long = System.currentTimeMillis()) =
+        write(lines().filter { !it.startsWith("limit|$channelId|") } + "limit|$channelId|${maxOf(1, n)}|$now", now)
+
+    /** 3.49: gives a booked slot back (the post could not be handed to Buffer). */
+    fun release(service: String, at: Long) = write(lines().filter { it != "sent|$service|$at" }, System.currentTimeMillis())
+
+    fun record(service: String, at: Long = System.currentTimeMillis()) = write(lines() + "sent|$service|$at", minOf(at, System.currentTimeMillis()))
 
     fun block(service: String, forMs: Long, now: Long = System.currentTimeMillis()) = write(lines() + "block|$service|${now + forMs}", now)
 

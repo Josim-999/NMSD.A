@@ -74,3 +74,9 @@
   without Gemini); logos pop when their name is spoken. Buffer posts are paced per platform (BufferPacer: TikTok ≥4 h / 3 a
   day…), new channels auto-included, status re-checked and retried by BufferQueue, reconnect notices shown. The 3D half never
   shows cartoon people (Scene3D.CARTOON_PEOPLE never picked; Story3D uses faceless user icons). Keep V348Test passing.
+- Buffer at volume (3.49, owner: 10-25 videos a day, "last time I face this"): one upload per video, BufferPacer.reserve books
+  an evenly spread slot per network (TikTok 12/day, Instagram/Facebook 25/day, YouTube 15/day) and Buffer gets it as
+  customScheduled + dueAt (posts go out with the phone off); ≤ SCHEDULE_AHEAD (8) timed posts per channel in Buffer, the rest
+  wait oldest-first; syncChannels remaps re-added channels (new ids) and never drops a waiting video; no platform allows
+  truly unlimited API posting, so never claim it. Keep V349Test + FeatureGuard.bufferHandlesTwentyFiveVideosADay passing.
+

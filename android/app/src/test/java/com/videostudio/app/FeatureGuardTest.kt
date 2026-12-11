@@ -617,4 +617,14 @@ class FeatureGuardTest {
         assertTrue(s3.contains("TOPICS.filter { it.first !in CARTOON_PEOPLE }"))
         assertTrue(File("src/main/java/com/videostudio/app/render/ScenePainter.kt").readText().contains("fun spokenAt("))
     }
+
+    @Test fun bufferHandlesTwentyFiveVideosADay() {
+        // 3.49, owner: "10, 20, 25 videos per day… this should be the last time I face this issue".
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains("val slot = pacer.reserve(c.service, now)") && pl.contains("dueAt = due"))
+        assertTrue(File("src/main/java/com/videostudio/app/upload/BufferPost.kt").readText().contains("put(\"mode\", \"customScheduled\"); put(\"dueAt\", isoTime(dueAt))"))
+        val q = File("src/main/java/com/videostudio/app/work/BufferQueue.kt").readText()
+        assertTrue(q.contains("fun syncChannels(") && q.contains("fun remap(") && q.contains("const val SCHEDULE_AHEAD = 8"))
+        assertTrue(com.videostudio.app.upload.BufferPacer.rule("instagram").perDay >= 25 && com.videostudio.app.upload.BufferPacer.rule("facebook").perDay >= 25)
+    }
 }
