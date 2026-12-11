@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.ClipForge" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+    </style>
+    <color name="bg">#FF0B0B12</color>
+    <color name="brand">#FF7C3AED</color>
+</resources>
