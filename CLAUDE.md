@@ -79,4 +79,6 @@
   customScheduled + dueAt (posts go out with the phone off); ≤ SCHEDULE_AHEAD (8) timed posts per channel in Buffer, the rest
   wait oldest-first; syncChannels remaps re-added channels (new ids) and never drops a waiting video; no platform allows
   truly unlimited API posting, so never claim it. Keep V349Test + FeatureGuard.bufferHandlesTwentyFiveVideosADay passing.
-
+- Buffer box never disappears (3.50): a set Buffer key always routes uploads through Buffer and keeps its box on screen (no
+  channel = warning + the video waits as "post|id|any"); Upload-Post only when the Buffer key is empty; a 401 in the
+  Upload-Post box offers to move the key to Buffer. Keep FeatureGuard.bufferBoxNeverDisappears passing.

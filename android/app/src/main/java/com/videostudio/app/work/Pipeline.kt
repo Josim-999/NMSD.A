@@ -1169,9 +1169,16 @@ class Pipeline(
         val b = com.videostudio.app.upload.BufferPost(settings.bufferKey)
         val org = settings.bufferOrgId.ifBlank { runCatching { b.organizations().first().id }.getOrElse { return listOf("Buffer: ${it.message?.take(100)}") }.also { settings.bufferOrgId = it } }
         val live: Set<String>? = if (synced) BufferQueue.lastLive else BufferQueue.syncChannels(settings, b, org, log)
-        if (settings.bufferChannels.isEmpty()) return listOf("Buffer: set the key and tap Check first.")
+        val anyTag = "post|${p.id}|any|"
         val chosen = settings.bufferChannels.filter { it.id in settings.bufferChosen && (onlyChannel == null || it.id == onlyChannel) }
-        if (chosen.isEmpty()) return listOf("Buffer: no channel is ticked.")
+        if (chosen.isEmpty() || (live != null && live.isEmpty())) {
+            // 3.50: nothing connected (or ticked) in Buffer: the video waits and is posted by itself once a channel is there.
+            if (onlyChannel == null && settings.bufferPending.none { it.startsWith(anyTag) }) settings.bufferPending = settings.bufferPending + "${anyTag}${System.currentTimeMillis()}|0|any"
+            return listOf(if (live != null && live.isEmpty() || settings.bufferChannels.isEmpty())
+                "Buffer: no channel is connected in your Buffer account — open buffer.com, connect TikTok, Instagram and Facebook, then tap Check; this video then posts by itself"
+                else "Buffer: no channel is ticked — tick your channels under Buffer key and channels; this video then posts by itself")
+        }
+        settings.bufferPending = settings.bufferPending.filter { !it.startsWith(anyTag) }
         val pacer = com.videostudio.app.upload.BufferPacer({ settings.bufferPacing }, { settings.bufferPacing = it })
         val now = System.currentTimeMillis()
         val out = ArrayList<String>()
@@ -1281,7 +1288,9 @@ class Pipeline(
         val yt = com.videostudio.app.upload.YouTube(settings)
         val ytDirect = yt.configProblem() == null && yt.signedIn
         val chosen = settings.bufferChannels.filter { it.id in settings.bufferChosen }
-        val useBuffer = settings.bufferKey.isNotBlank() && chosen.isNotEmpty()
+        // 3.50: with a Buffer key the video always goes through Buffer (it waits there until a channel is connected),
+        // never silently to Upload-Post (which answered 401 for the owner when Buffer had no channel).
+        val useBuffer = settings.bufferKey.isNotBlank()
         val results = ArrayList<String>()
         val wantsYouTube = if (useBuffer) chosen.none { it.service == "youtube" } else "youtube" in settings.autoPostPlatforms
         if (wantsYouTube && ytDirect) {

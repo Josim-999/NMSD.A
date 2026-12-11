@@ -494,12 +494,18 @@ private fun PostToAll(app: App, p: Project, freshProject: () -> Project) {
     // Upload-Post (the approved app; one key, one-click sign-in); YouTube uses the direct upload when it is signed in.
     Section("Upload automatically (no app opens)") {
         // 3.31 (owner): one tap through the owner's own Buffer account (Instagram, Facebook Page, TikTok connected there).
-        val bufferReady = s.bufferKey.isNotBlank() && s.bufferChannels.any { it.id in s.bufferChosen }
+        // 3.50 (owner: "Buffer same issue 401"): Buffer stays on screen whenever its key is set, even while Buffer has no
+        // channel connected; before, the Buffer box vanished then and only Upload-Post (with a 401) was left.
+        val bufferReady = s.bufferKey.isNotBlank()
         if (bufferReady) {
+            val noChannel = s.bufferChannels.none { it.id in s.bufferChosen }
             BufferUpload(app, p, freshProject)
-            var more by remember { mutableStateOf(false) }
+            var more by remember { mutableStateOf(noChannel) }
             TextButton(onClick = { more = !more }) { Text(if (more) "Hide Buffer setup" else "Buffer key and channels") }
             if (more) BufferSetup(app)
+            var other by remember { mutableStateOf(false) }
+            TextButton(onClick = { other = !other }) { Text(if (other) "Hide Upload-Post" else "Upload-Post (used only when the Buffer key is empty)") }
+            if (other) AutoPostSetup(app)
         } else if (s.autoPostKey.isBlank()) {
             Hint("Recommended: your Buffer account (Instagram, Facebook Page and TikTok are already connected there).")
             BufferSetup(app)
@@ -887,11 +893,15 @@ private fun BufferUpload(app: App, p: Project, freshProject: () -> Project) {
     val yt = remember { YouTube(s) }
     val ytDirect = yt.configProblem() == null && yt.signedIn
     val ytViaBuffer = chosen.any { it.service == "youtube" }
-    Hint("Uploads this video by itself to " + (listOfNotNull("YouTube".takeIf { ytDirect && !ytViaBuffer }) + chosen.map { com.videostudio.app.upload.BufferPost.label(it) }).joinToString() +
+    // 3.50: no channel connected in Buffer yet: say exactly what to do (the video waits and goes out by itself after that).
+    if (chosen.isEmpty()) Text("⚠️ No channel is connected in your Buffer yet. Open buffer.com, connect TikTok, Instagram and Facebook, " +
+        "then tap Buffer key and channels → 3. Check. Videos you upload now wait and go out by themselves once a channel is connected.",
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+    else Hint("Uploads this video by itself to " + (listOfNotNull("YouTube".takeIf { ytDirect && !ytViaBuffer }) + chosen.map { com.videostudio.app.upload.BufferPost.label(it) }).joinToString() +
         ". Posted through your Buffer account, spaced out per network so TikTok and Facebook never block the channel " +
         "(a post that must wait goes out by itself later); no app opens, and it keeps going if you leave Video Studio.")
     // 3.48: a channel Buffer says must be reconnected (only the owner can do it, in Buffer).
-    if (s.bufferNotice.isNotBlank()) Text("⚠️ " + s.bufferNotice.take(220), fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+    if (s.bufferNotice.isNotBlank() && !(chosen.isEmpty() && s.bufferNotice.startsWith("Buffer: no channel"))) Text("⚠️ " + s.bufferNotice.take(220), fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
     // 3.45 (owner): after a Buffer upload, show every platform: uploaded or not (with the reason).
     val running = app.jobs.isRunning(p.id)
     val last = remember(running) { s.lastAutoPost(p.id) }
@@ -1007,6 +1017,15 @@ private fun AutoPostSetup(app: App) {
         }) { Text("4. Check") }
     }
     if (status.isNotBlank()) Hint(status)
+    // 3.50: a Buffer key pasted into the Upload-Post box answers 401 here: offer to move it to Buffer in one tap.
+    if (status.contains("401") && key.isNotBlank()) {
+        Text("This key was refused by Upload-Post. If it is your Buffer key (from publish.buffer.com → Settings → API), it belongs in the Buffer box.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick = {
+            s.bufferKey = key; s.autoPostKey = ""; key = ""
+            status = "Moved to Buffer. Go back, open this video again and tap 3. Check in the Buffer box."
+        }) { Text("It is my Buffer key: move it to Buffer") }
+    }
     if (s.autoPostPageName.isNotBlank()) Hint("Facebook Page: ${s.autoPostPageName}")
     for (pg in pages) Row(verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = pageId == pg.id, onClick = { pageId = pg.id; s.autoPostPageId = pg.id; s.autoPostPageName = pg.name })

@@ -168,7 +168,7 @@ object BufferQueue {
             val p = app.store.get(pid) ?: run { s.bufferPending = s.bufferPending.filter { !it.startsWith("post|$pid|") }; null } ?: continue
             if (app.jobs.isRunning(p.id)) continue
             val ready = s.bufferPending.filter { it.startsWith("post|$pid|") }.mapNotNull { it.split("|").getOrNull(2) }
-                .any { it in live && heldInBuffer(s.bufferPending, it, now) < ahead(pacer, it) }
+                .any { (it == "any" && live.isNotEmpty() && s.bufferChannels.any { c -> c.id in s.bufferChosen }) || (it in live && heldInBuffer(s.bufferPending, it, now) < ahead(pacer, it)) }
             if (!ready) continue
             val pipeline = Pipeline(context, app.store, app.settings, log = {}, step = { _, _ -> }, cancelled = { false })
             val lines = runCatching { pipeline.postWithBuffer(p, null, synced = true) }.getOrElse { listOf("Buffer: ${it.message?.take(100)}") }

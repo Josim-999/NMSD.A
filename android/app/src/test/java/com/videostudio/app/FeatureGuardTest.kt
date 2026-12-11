@@ -627,4 +627,13 @@ class FeatureGuardTest {
         assertTrue(q.contains("fun syncChannels(") && q.contains("fun remap(") && q.contains("const val SCHEDULE_AHEAD = 8"))
         assertTrue(com.videostudio.app.upload.BufferPacer.rule("instagram").perDay >= 25 && com.videostudio.app.upload.BufferPacer.rule("facebook").perDay >= 25)
     }
+
+    @Test fun bufferBoxNeverDisappears() {
+        // 3.50, owner: "Buffer same issue 401": with no Buffer channel the Buffer box vanished and only Upload-Post (401) showed.
+        val ui = File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText()
+        assertTrue(ui.contains("val bufferReady = s.bufferKey.isNotBlank()") && ui.contains("It is my Buffer key: move it to Buffer"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains("val useBuffer = settings.bufferKey.isNotBlank()") && pl.contains("val anyTag = \"post|\${p.id}|any|\""))
+        assertTrue(File("src/main/java/com/videostudio/app/work/BufferQueue.kt").readText().contains("it == \"any\" && live.isNotEmpty()"))
+    }
 }

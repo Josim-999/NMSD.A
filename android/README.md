@@ -3,6 +3,12 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.50: the Buffer box never disappears
+
+- With a Buffer key set, the Buffer box always shows, even before any channel is connected, and says what to do.
+- Uploads wait for Buffer instead of switching to Upload-Post (which answered 401); a key pasted into the wrong box
+  can be moved to Buffer in one tap.
+
 ## What's new in 3.49: Buffer for 10-25 videos a day
 
 - Each video is uploaded to Buffer once and handed over with an exact publish time, spread evenly through the day
