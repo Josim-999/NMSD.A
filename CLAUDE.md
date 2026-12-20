@@ -82,3 +82,7 @@
 - Buffer box never disappears (3.50): a set Buffer key always routes uploads through Buffer and keeps its box on screen (no
   channel = warning + the video waits as "post|id|any"); Upload-Post only when the Buffer key is empty; a 401 in the
   Upload-Post box offers to move the key to Buffer. Keep FeatureGuard.bufferBoxNeverDisappears passing.
+- Best of 3 (3.51, owner's choice, the one approved change to the locked engine): in the free-AI race the writers already
+  running get BackupAi.BEST_OF_GRACE_MS (20 s) after the first script and the highest ScriptCheck score wins (pickBest; a lone
+  answer is always used, no new writer starts). Same AIs, order and prompts. Scripts ~35-85 s. Keep V351Test +
+  FeatureGuard.bestOfThreeFreeScripts passing; no further rounds without the owner's say.

@@ -42,6 +42,8 @@ class BackupAi(
     private val deadline: Long = Long.MAX_VALUE,
     /** 3.47: the compact prompt for the no-key services (null = the same prompt for all). */
     private val compact: String? = null,
+    /** 3.51: best of 3 — the playbook score of a script reply (null = the first answer wins, as before). */
+    private val bestOf: ((String) -> Int)? = null,
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -84,7 +86,12 @@ class BackupAi(
      * 3.26: asks [width] free services at the same time and keeps the first usable script, then the next group; so
      * putting free AIs first does not make scripts slower. Each service still rotates through its own models.
      */
-    fun race(prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3, lite: String = compact ?: prompt): GeminiReply? {
+    fun race(
+        prompt: String, valid: (String) -> Boolean = { true }, width: Int = 3, lite: String = compact ?: prompt,
+        /** 3.51 (owner's choice): best of 3. With a scorer, the writers already running get [BEST_OF_GRACE_MS] more to
+         *  finish and the highest-scoring script wins; no new writer starts after the first answer, so it never stops a script. */
+        score: ((String) -> Int)? = bestOf,
+    ): GeminiReply? {
         val ready = noKeyOrder(providers.filter { it.usable && !resting(it.id) })
         if (ready.isEmpty()) return null
         val problems = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -102,7 +109,11 @@ class BackupAi(
                 if (left <= 0) break
                 val f = done.poll(minOf(left, 120_000L), TimeUnit.MILLISECONDS) ?: break
                 running--
-                runCatching { f.get() }.getOrNull()?.let { return it }
+                val got = runCatching { f.get() }.getOrNull()
+                if (got != null) {
+                    if (score == null || running == 0) return pickBest(listOfNotNull(got), score)
+                    return pickBest(listOf(got) + waitForOthers(done, running, score), score)
+                }
                 if (queue.isNotEmpty() && System.currentTimeMillis() < deadline) {
                     val p = queue.removeFirst(); done.submit { tryProvider(p, prompt, valid, problems, lite) }; running++
                 }
@@ -110,6 +121,23 @@ class BackupAi(
         } finally { pool.shutdownNow() }
         if (problems.isNotEmpty()) notice("Free AIs could not answer: ${problems.takeLast(8).joinToString("; ")}")
         return null
+    }
+
+    /** 3.51: the other writers still running get a short grace to finish; whatever answers in time joins the vote. */
+    private fun waitForOthers(
+        done: java.util.concurrent.ExecutorCompletionService<GeminiReply?>, running: Int, score: (String) -> Int,
+    ): List<GeminiReply> {
+        val out = ArrayList<GeminiReply>()
+        val end = minOf(deadline, System.currentTimeMillis() + BEST_OF_GRACE_MS)
+        var left = running
+        while (left > 0) {
+            val wait = end - System.currentTimeMillis()
+            if (wait <= 0) break
+            val f = done.poll(wait, TimeUnit.MILLISECONDS) ?: break
+            left--
+            runCatching { f.get() }.getOrNull()?.let { out += it }
+        }
+        return out
     }
 
     /** One service: its best models in turn until one writes a usable answer. */
@@ -211,6 +239,15 @@ class BackupAi(
     }
 
     companion object {
+        /** 3.51: how long the other two writers may still take once the first script is in (best of 3). */
+        const val BEST_OF_GRACE_MS = 20_000L
+
+        /** 3.51: the highest-scoring reply (the first one on a tie, so a lone answer is always used). */
+        fun pickBest(replies: List<GeminiReply>, score: ((String) -> Int)?): GeminiReply? {
+            if (score == null || replies.size < 2) return replies.firstOrNull()
+            return replies.withIndex().maxWithOrNull(compareBy<IndexedValue<GeminiReply>> { runCatching { score(it.value.text) }.getOrDefault(-1) }
+                .thenByDescending { it.index })?.value
+        }
         private val SKIP = listOf("whisper", "tts", "guard", "embed", "vision", "audio", "image", "moderation", "rerank", "ocr", "transcribe")
         private val modelCache = ConcurrentHashMap<String, List<String>>()
         private val restingUntil = ConcurrentHashMap<String, Long>()

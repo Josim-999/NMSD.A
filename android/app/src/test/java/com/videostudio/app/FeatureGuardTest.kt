@@ -605,6 +605,16 @@ class FeatureGuardTest {
         assertTrue(pl.contains(".race(prompt, isScript)") && pl.contains("scriptReply(prompt, litePrompt)"))
     }
 
+    @Test fun bestOfThreeFreeScripts() {
+        // 3.51, owner chose "Best of 3": the free writers already racing get a short grace and the best-scoring script wins.
+        assertTrue(File("../../CLAUDE.md").readText().contains("Best of 3 (3.51"))
+        assertTrue(com.videostudio.app.ai.BackupAi.BEST_OF_GRACE_MS in 5_000L..20_000L)
+        val ai = File("src/main/java/com/videostudio/app/ai/BackupAi.kt").readText()
+        assertTrue(ai.contains("fun pickBest(") && ai.contains("waitForOthers(done, running, score)"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.contains("compact = lite, bestOf = score).race(prompt, isScript)") && pl.contains("bestOfFor = p"))
+    }
+
     @Test fun everyLogoBufferPacingAndNoCartoonPeople() {
         // 3.48, owner: "all company or AI tools logo which you discuss must be shown", "why is my Buffer not uploading",
         // "a human animation which looks like cartoon and very ugly and not relevant": logos for every named tool (also

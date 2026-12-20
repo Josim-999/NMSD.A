@@ -158,7 +158,8 @@ class Pipeline(
         )
         // Never fails: if every free AI is busy, the built-in writer (no AI, no limits) writes it.
         val reply = try {
-            scriptReply(prompt, litePrompt)
+            bestOfFor = p
+            try { scriptReply(prompt, litePrompt) } finally { bestOfFor = null }
         } catch (e: Exception) {
             if (cancelled()) throw e
             // Owner's rule (3.9): no video is ever made from the built-in (non-AI) writer. It only saves a draft
@@ -373,7 +374,17 @@ class Pipeline(
     /** 3.47: the full prompt for Gemini and keyed services, the compact one for the no-key free AIs. */
     private fun scriptReplyBoth(make: (Boolean) -> String): GeminiReply = scriptReply(make(false), make(true))
 
+    /** 3.51: the phone's playbook score (ScriptCheck, 0-100) of a raw AI reply, used to keep the best of 3 free scripts. */
+    private fun scriptScore(p: Project): (String) -> Int = { text ->
+        val scenes = objects(extractJson(text).optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
+        if (scenes.size < 3) -1 else ScriptCheck.check(scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }).score
+    }
+
+    /** 3.51: set while the first draft is written, so the free race keeps the best of 3 for that project. */
+    @Volatile private var bestOfFor: Project? = null
+
     private fun scriptReply(prompt: String, lite: String = prompt): GeminiReply {
+        val score = bestOfFor?.let { scriptScore(it) }
         if (System.currentTimeMillis() > scriptDeadline) throw GeminiQuotaError("The AI services were too slow right now.")
         val isScript = { t: String -> runCatching { extractJson(t).optJSONArray("scenes")?.length() ?: 0 }.getOrDefault(0) >= 3 }
         val all = BackupAi.all(settings.aiKeys())
@@ -390,7 +401,7 @@ class Pipeline(
                 freeGemini(prompt, json = true, search = false)?.let { return it }
                 val freeDeadline = minOf(scriptDeadline - 35_000, System.currentTimeMillis() + 75_000)
                 if (usable.isNotEmpty() && System.currentTimeMillis() < freeDeadline)
-                    BackupAi(usable, notice = log, deadline = freeDeadline, compact = lite).race(prompt, isScript)?.let { log("Script written by ${it.model} (free)."); return it }
+                    BackupAi(usable, notice = log, deadline = freeDeadline, compact = lite, bestOf = score).race(prompt, isScript)?.let { log("Script written by ${it.model} (free${if (score != null) ", best of the free writers" else ""})."); return it }
                 if (settings.geminiKey.isNotBlank()) {
                     log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
                     try {

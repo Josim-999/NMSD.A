@@ -3,6 +3,13 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.51: best of 3 free scripts
+
+When the free AIs write a script, three of them already write at the same time. The app now waits up to 20 seconds for
+the other two after the first one finishes and keeps the script with the best playbook score (hook, specifics, pacing,
+loop ending, facts), not just the fastest one. Same free AIs, same order, same prompts; if only one answers, that one is
+used, so a script never stops.
+
 ## What's new in 3.50: the Buffer box never disappears
 
 - With a Buffer key set, the Buffer box always shows, even before any channel is connected, and says what to do.
