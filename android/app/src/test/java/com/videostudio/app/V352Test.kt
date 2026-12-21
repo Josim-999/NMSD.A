@@ -33,9 +33,11 @@ class V352Test {
         assertEquals("octopuses have three hearts", WebResearch.query("Why octopuses have three hearts?"))
         val rss = """<rss><channel><item><title>OpenAI ships GPT-6 Luna - Reuters</title><link>https://news.google.com/a1</link>
             <pubDate>Sat, 20 Dec 2026 10:00:00 GMT</pubDate><source url="https://reuters.com">Reuters</source></item></channel></rss>"""
+        val two = WebResearch.parseNewsRss(rss.replace("</channel>", "<item><title>Older story - AP</title><link>https://news.google.com/a0</link><pubDate>Mon, 01 Jun 2026 10:00:00 GMT</pubDate><source url=\"https://apnews.com\">AP</source></item></channel>"))
+        assertEquals(listOf("https://reuters.com", "https://apnews.com"), two.map { it.url })  // newest first
         val n = WebResearch.parseNewsRss(rss).single()
         assertEquals("OpenAI ships GPT-6 Luna (Reuters, 20 Dec 2026)", n.text)
-        assertEquals("https://news.google.com/a1", n.url)
+        assertEquals("https://reuters.com", n.url)
     }
 
     @Test fun pageSentencesKeepFactsAndDropMenus() {

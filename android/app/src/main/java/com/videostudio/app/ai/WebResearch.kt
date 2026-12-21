@@ -141,11 +141,14 @@ class WebResearch(
             val item = m.groupValues[1]
             fun tag(t: String) = Regex("<$t[^>]*>(.*?)</$t>", RegexOption.DOT_MATCHES_ALL).find(item)?.groupValues?.get(1)
                 ?.replace("<![CDATA[", "")?.replace("]]>", "")?.let { clean(it) }.orEmpty()
-            val title = tag("title"); val link = tag("link"); val outlet = tag("source")
+            val title = tag("title"); val outlet = tag("source")
+            // The outlet's own site is a short, real source; Google's redirect link (~200 chars) eats the research room.
+            val link = Regex("<source[^>]*url=\"([^\"]+)\"").find(item)?.groupValues?.get(1)?.takeIf { it.startsWith("http") } ?: tag("link")
             val date = tag("pubDate").split(" ").drop(1).take(3).joinToString(" ")
+            val time = runCatching { java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(tag("pubDate"))?.time }.getOrNull() ?: 0L
             if (title.isBlank() || link.isBlank()) null
-            else Note("${title.removeSuffix(" - $outlet").trim()} (${listOf(outlet, date).filter { it.isNotBlank() }.joinToString(", ")})", link, outlet.ifBlank { "Google News" })
-        }.take(8).toList()
+            else time to Note("${title.removeSuffix(" - $outlet").trim()} (${listOf(outlet, date).filter { it.isNotBlank() }.joinToString(", ")})", link, outlet.ifBlank { "Google News" })
+        }.take(12).toList().sortedByDescending { it.first }.map { it.second }.take(8)  // the most relevant 12, newest first
 
         fun sentences(text: String): List<String> = clean(text).split(Regex("(?<=[.!?])\\s+"))
             .map { it.trim() }.filter { it.length in 30..260 }
