@@ -1,0 +1,7 @@
+# SearXNG for Video Studio: JSON answers on (the app asks for format=json).
+use_default_settings: true
+server:
+  secret_key: "change-me-to-any-long-random-text"
+  limiter: false
+search:
+  formats: [html, json]

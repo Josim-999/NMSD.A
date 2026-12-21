@@ -1,0 +1,25 @@
+# Video Studio 3.52 — optional own AI + search server (Open WebUI + Ollama + SearXNG).
+# Runs on any PC with Docker (8 GB RAM or more; a GPU makes scripts fast). Start: docker compose up -d
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    ports: ["11434:11434"]
+    restart: unless-stopped
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - ENABLE_API_KEY=true
+    volumes: [open-webui:/app/backend/data]
+    ports: ["3000:8080"]
+    depends_on: [ollama]
+    restart: unless-stopped
+  searxng:
+    image: searxng/searxng:latest
+    volumes: ["./searxng:/etc/searxng"]
+    ports: ["8888:8080"]
+    restart: unless-stopped
+volumes:
+  ollama:
+  open-webui:

@@ -3,6 +3,13 @@
 Turns a topic into a finished vertical Short on the phone: Gemini researches and writes the
 script, a Microsoft neural voice reads it, the app animates and renders the video, then posts it.
 
+## What's new in 3.52: live internet research and your own AI server
+
+- When Gemini can't research, the app now reads the live internet itself, free and with no key: today's Google News
+  headlines, Wikipedia, Hacker News and the top pages, so scripts use up-to-date facts with their sources.
+- Optional: your own AI server (Open WebUI, Harbor, Ollama, LiteLLM) writes every script first; if it is off or slow,
+  the free AIs write it as before. Optional SearXNG search server. Setup kit in `server/`. The APK ships no model.
+
 ## What's new in 3.51: best of 3 free scripts
 
 When the free AIs write a script, three of them already write at the same time. The app now waits up to 20 seconds for

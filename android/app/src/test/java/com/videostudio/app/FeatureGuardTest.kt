@@ -646,4 +646,13 @@ class FeatureGuardTest {
         assertTrue(pl.contains("val useBuffer = settings.bufferKey.isNotBlank()") && pl.contains("val anyTag = \"post|\${p.id}|any|\""))
         assertTrue(File("src/main/java/com/videostudio/app/work/BufferQueue.kt").readText().contains("it == \"any\" && live.isNotEmpty()"))
     }
+
+    @Test fun ownAiServerFirstAndLiveResearchWithNoKey() {
+        // 3.52, owner: "use my GitHub repos (Open WebUI, Harbor, Perplexica, SearXNG…), free AI with up-to-date internet data".
+        assertTrue(File("../../CLAUDE.md").readText().contains("Own AI server + live research (3.52"))
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.indexOf("MyServer.provider(settings.myAiUrl") in 1 until pl.indexOf("freeGemini(prompt, json = true, search = false)"))
+        assertTrue(pl.contains("WebResearch(settings.searchServerUrl).notes(p.topic)"))
+        assertTrue(com.videostudio.app.ai.WebResearch.BUDGET_MS <= 15_000L && com.videostudio.app.ai.MyServer.WAIT_MS <= 75_000L)
+    }
 }

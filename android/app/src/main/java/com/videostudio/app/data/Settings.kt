@@ -261,6 +261,24 @@ class Settings(context: Context) {
     var nvidiaKey: String
         get() = str("nvidia_key", "")
         set(v) = put("nvidia_key", v.trim())
+    /** 3.52: the owner's own OpenAI-compatible AI server (Open WebUI, Ollama, LiteLLM…); it writes first when set. */
+    var myAiUrl: String
+        get() = str("my_ai_url", "")
+        set(v) = put("my_ai_url", v.trim())
+    var myAiKey: String
+        get() = str("my_ai_key", "")
+        set(v) = put("my_ai_key", v.trim())
+    var myAiModel: String
+        get() = str("my_ai_model", "")
+        set(v) = put("my_ai_model", v.trim())
+    /** 3.52: the owner's own SearXNG server (optional) for live research. */
+    var searchServerUrl: String
+        get() = str("search_server_url", "")
+        set(v) = put("search_server_url", v.trim())
+    /** 3.52: live internet research with no key (Google News, Wikipedia, Hacker News, page reader). On by default. */
+    var liveResearch: Boolean
+        get() = p.getBoolean("live_research", true)
+        set(v) = p.edit().putBoolean("live_research", v).apply()
     /** A keyless public AI as the very last resort. */
     var keylessBackup: Boolean
         get() = p.getBoolean("keyless_backup", true)

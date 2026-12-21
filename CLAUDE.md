@@ -86,3 +86,9 @@
   running get BackupAi.BEST_OF_GRACE_MS (20 s) after the first script and the highest ScriptCheck score wins (pickBest; a lone
   answer is always used, no new writer starts). Same AIs, order and prompts. Scripts ~35-85 s. Keep V351Test +
   FeatureGuard.bestOfThreeFreeScripts passing; no further rounds without the owner's say.
+- Own AI server + live research (3.52, owner's order): MyServer (any OpenAI-compatible server: Open WebUI, Harbor, Ollama,
+  LiteLLM) writes FIRST when Settings has its address, for at most MyServer.WAIT_MS (75 s), full prompt; then the locked
+  engine runs unchanged. When Gemini can't research, WebResearch (keyless: Google News RSS, Wikipedia, Hacker News, the owner's
+  optional SearXNG, top pages via r.jina.ai) fills researchNotes in ≤ BUDGET_MS (15 s), no AI round. Optional server kit in
+  server/ (docker-compose, no secrets). No free server needs no account: never claim one. Keep V352Test +
+  FeatureGuard.ownAiServerFirstAndLiveResearchWithNoKey passing.

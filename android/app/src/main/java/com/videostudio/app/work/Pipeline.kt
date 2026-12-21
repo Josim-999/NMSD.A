@@ -10,6 +10,8 @@ import com.videostudio.app.ai.ContentGate
 import com.videostudio.app.ai.JudgeMode
 import com.videostudio.app.ai.BackupAi
 import com.videostudio.app.ai.BuiltInWriter
+import com.videostudio.app.ai.MyServer
+import com.videostudio.app.ai.WebResearch
 import com.videostudio.app.ai.ScriptCheck
 import com.videostudio.app.ai.GeminiReply
 import com.videostudio.app.render.AnimatedEmoji
@@ -126,9 +128,15 @@ class Pipeline(
                 (if (freeFirstOn()) freeGemini(Prompts.research(p), json = false, search = true) else null)
                     ?: gemini().generate(Prompts.research(p), settings.researchModel, search = true, fallbacks = listOf(settings.scriptModel), thinking = "low")
             } catch (e: GeminiError) {
+                // 3.52: live internet research with no key (Google News, Wikipedia, Hacker News, the owner's SearXNG, pages read).
+                val live = if (settings.liveResearch) runCatching { WebResearch(settings.searchServerUrl).notes(p.topic) }.getOrDefault("") else ""
                 // Free, keyless research instead: facts from Wikipedia with their sources.
-                val facts = runCatching { BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())
-                if (facts.isNotEmpty()) {
+                val facts = if (live.isNotBlank()) emptyList() else runCatching { BuiltInWriter().facts(p.topic) }.getOrDefault(emptyList())
+                if (live.isNotBlank()) {
+                    p.researchNotes = live
+                    store.save(p)
+                    log("Live web research: ${live.lines().size - 1} fresh facts and headlines with sources (no key needed).")
+                } else if (facts.isNotEmpty()) {
                     p.researchNotes = facts.joinToString("\n") { "${it.text} — ${it.url}" }
                     store.save(p)
                     log("Gemini research is used up; using ${facts.size} facts from Wikipedia instead.")
@@ -394,6 +402,14 @@ class Pipeline(
         // Fastest first (3.15): Gemini on the user's key (the newest Flash from Settings first, like the original app),
         // then the big free services, then the rest. A used-up Gemini moves on at once.
         var quota: GeminiQuotaError? = null
+        // 3.52, owner's order: the owner's own AI server writes first; off, slow or not set → the engine below, unchanged.
+        MyServer.provider(settings.myAiUrl, settings.myAiKey, settings.myAiModel)?.let { mine ->
+            val until = minOf(scriptDeadline - 40_000, System.currentTimeMillis() + MyServer.WAIT_MS)
+            if (System.currentTimeMillis() < until) {
+                BackupAi(listOf(mine), notice = log, deadline = until).generate(prompt, isScript)?.let { log("Script written by your own AI server (${it.model})."); return it }
+                log("Your own AI server did not write it in time; using the free AIs.")
+            }
+        }
         if (freeFirstOn()) {
             // 3.26, the owner's rule: 1) free Gemini keys (same quality), 2) every free AI, three at a time (a race, so it is
             // not slower), 3) the owner's Gemini key (its free tier) only when all free ones failed: scripts never stop.

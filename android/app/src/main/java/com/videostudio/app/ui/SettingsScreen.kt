@@ -317,6 +317,20 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 ) { auto = it; s.autoSwitchModels = it }
             }
 
+            // 3.52: thin app + your own server (Open WebUI / Ollama / LiteLLM) and live web research with no key.
+            Section("Live research and your own AI server") {
+                var live by remember { mutableStateOf(s.liveResearch) }
+                ToggleRow(
+                    "Live web research (free, no key)",
+                    "When Gemini can't research, the app reads today's Google News headlines, Wikipedia, Hacker News and the top pages itself, so scripts use up-to-date facts with sources. About 15 seconds.",
+                    live,
+                ) { live = it; s.liveResearch = it }
+                PlainField("Your SearXNG server (optional), e.g. https://search.example.com", s.searchServerUrl) { s.searchServerUrl = it }
+                Hint("Your own AI server writes every script first (Open WebUI, Harbor, Ollama, LiteLLM — any OpenAI-compatible address). If it is off or takes over 75 s, the free AIs write it as before. Leave empty to skip.")
+                PlainField("Server address, e.g. https://ai.example.com or http://100.64.0.5:11434", s.myAiUrl) { s.myAiUrl = it }
+                SecretField("Server API key (Open WebUI: Settings → Account → API key)", s.myAiKey) { s.myAiKey = it }
+                PlainField("Model (optional), e.g. qwen3:8b", s.myAiModel) { s.myAiModel = it }
+            }
             Section("Backup AI for scripts (free)") {
                 Hint("Scripts never stop: the app tries every free AI below and switches instantly when one runs out. Each key is free (sign in, create a key, paste it). Add as many as you can; Z.ai and NVIDIA have the most free room.")
                 Spacer(Modifier.height(6.dp))
