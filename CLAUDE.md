@@ -92,3 +92,6 @@
   optional SearXNG, top pages via r.jina.ai) fills researchNotes in ≤ BUDGET_MS (15 s), no AI round. Optional server kit in
   server/ (docker-compose, no secrets). No free server needs no account: never claim one. Keep V352Test +
   FeatureGuard.ownAiServerFirstAndLiveResearchWithNoKey passing.
+- No dead ends (3.53): "Make the video" on a built-in (no-AI) draft first has the locked engine write it (Jobs.needsAiScript),
+  waiting by itself if every AI is busy; after MAX_RESUMES background kills a job rests (REST_AFTER_KILLS_MS) and goes on,
+  only a week-old job ends. Keep FeatureGuard.noAiDraftIsWrittenByAiBeforeTheVideoAndKilledJobsRest passing.

@@ -84,6 +84,13 @@ class V332Test {
         j.pending.put(PendingJobs.Entry("v3", Jobs.KIND_RENDER, "", System.currentTimeMillis(), Jobs.MAX_RESUMES))
         j.pending.put(PendingJobs.Entry("gone", Jobs.KIND_RENDER, "", System.currentTimeMillis(), 0))
         assertEquals(0, j.resumePending())
+        // 3.53: after MAX_RESUMES kills the job rests and goes on by itself (it no longer gives up); a week-old job ends.
+        val e = j.pending.get("v3")!!
+        assertEquals("rest", e.waitFor); assertEquals(0, e.resumes); assertTrue(e.notBefore > System.currentTimeMillis())
+        assertTrue(store.get("v3")!!.error.contains("goes on by itself"))
+        assertNull(j.pending.get("gone"))
+        j.pending.put(PendingJobs.Entry("v3", Jobs.KIND_RENDER, "", System.currentTimeMillis() - Jobs.MAX_AGE_MS - 1, 0))
+        assertEquals(0, j.resumePending())
         assertTrue(j.pending.all().isEmpty())
         assertTrue(store.get("v3")!!.error.contains("tap the button again"))
     }

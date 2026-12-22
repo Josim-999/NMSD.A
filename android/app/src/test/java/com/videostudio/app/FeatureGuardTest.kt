@@ -655,4 +655,15 @@ class FeatureGuardTest {
         assertTrue(pl.contains("WebResearch(settings.searchServerUrl).notes(p.topic)"))
         assertTrue(com.videostudio.app.ai.WebResearch.BUDGET_MS <= 15_000L && com.videostudio.app.ai.MyServer.WAIT_MS <= 75_000L)
     }
+
+    @Test fun noAiDraftIsWrittenByAiBeforeTheVideoAndKilledJobsRest() {
+        // 3.53, owner screenshot: "What Is Facebook" stuck on "Needs attention": "Android stopped this job 25 times"
+        // and a built-in draft whose "Make the video" could never work.
+        val j = File("src/main/java/com/videostudio/app/work/Jobs.kt").readText()
+        assertTrue(j.contains("if (needsAiScript(q)) {") && j.contains("pl.writeScript(q, \"\")"))
+        assertTrue(j.contains("waitFor = \"rest\"") && !j.contains("|| e.resumes >= MAX_RESUMES) {"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("Text(\"Allow background work\")"))
+        val p = com.videostudio.app.data.Project(id = "x", topic = "t")
+        assertTrue(com.videostudio.app.work.Jobs.needsAiScript(p))
+    }
 }

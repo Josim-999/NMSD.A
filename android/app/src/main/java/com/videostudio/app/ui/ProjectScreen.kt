@@ -127,8 +127,19 @@ fun ProjectScreen(app: App, id: String, onBack: () -> Unit, onSettings: () -> Un
             ) {
                 if (job != null) JobCard(app, job)
                 if (job?.running != true && p.error.isNotBlank()) {
+                    val ctx = LocalContext.current
                     Section("Something went wrong") {
                         SelectionContainer { Text(p.error, color = Danger) }
+                        // 3.53: the phone keeps stopping the app in the background -> one tap to allow background work.
+                        if (p.error.contains("stopped Video Studio", true) && !com.videostudio.app.work.BatteryHelp.exempt(ctx)) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            }) { Text("Allow background work") }
+                        }
                         if (p.error.contains("Settings", true)) {
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = onSettings) { Text("Open Settings") }
@@ -208,7 +219,7 @@ private fun ScriptTab(app: App, p: Project, job: JobState?, toVideo: () -> Unit)
     Hint("${p.scenes.size} scenes · $words words · about ${(words / 2.9).toInt()} s")
     if (p.writer == com.videostudio.app.work.Pipeline.BUILT_IN) {
         Section("Written by the built-in writer") {
-            Hint("Every AI was busy, so this is only a draft from Wikipedia facts; it is never made into a video. The AI writes it again by itself. To never see this: add free Gemini keys and a few free AI keys in Settings (they are used before your paid key).")
+            Hint("Every AI was busy, so this is only a draft from Wikipedia facts; it is never made into a video as it is. Tap \"Make the video\": the AI writes the script first, then the video is made (if every AI is still busy it waits and goes on by itself). To never see this: add free Gemini keys and a few free AI keys in Settings (they are used before your paid key).")
         }
     } else if (p.writer.isNotBlank()) Hint("Written by ${p.writer}" + if (p.scriptScore >= 0) " · playbook score ${p.scriptScore}/100" else "", Muted)
     if (p.hookOptions.isNotEmpty() && !busy) {

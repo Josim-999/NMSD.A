@@ -142,10 +142,19 @@ class Jobs(
                 }
             }
             KIND_RENDER -> {
+                // 3.53: a no-AI draft (every AI was busy) is never made into a video, so "Make the video" on it used to
+                // fail again and again until the job gave up. Now the AI writes it first (the same locked script
+                // engine, unchanged); if every AI is still busy it waits and tries again by itself.
+                var q = p
+                if (needsAiScript(q)) {
+                    pl.writeScript(q, "")
+                    q = store.get(projectId) ?: throw IllegalStateException("This video was deleted.")
+                    if (needsAiScript(q)) throw GeminiQuotaError("No AI could write a checked script yet; it is written again by itself, then the video is made.")
+                }
                 // 3.32: the same video is also made on a free cloud phone; whichever finishes first wins.
                 com.videostudio.app.cloud.CloudMake.sendInBackground(context, settings, store, projectId)
                 com.videostudio.app.cloud.FreeCloud.submitInBackground(context, projectId) // 3.35: zero-setup free cloud
-                pl.render(p)
+                pl.render(q)
             }
             KIND_UPLOAD -> if (extra == SCHEDULED) pl.uploadScheduled(p) else pl.uploadYouTube(p, extra.ifBlank { "public" })
             KIND_AUTOPOST -> pl.autoPostAll(p)
@@ -175,9 +184,20 @@ class Jobs(
         for (e in all) {
             if (isRunning(e.projectId)) continue
             val p = store.get(e.projectId)
-            if (p == null || now - e.since > MAX_AGE_MS || e.resumes >= MAX_RESUMES) {
+            if (p == null || now - e.since > MAX_AGE_MS) {
                 pending.remove(e.projectId)
-                if (p != null) { p.error = "Android stopped this job ${e.resumes} times; tap the button again to finish it."; store.save(p) }
+                if (p != null) { p.error = "This job tried for a week without finishing; tap the button again to start it fresh."; store.save(p) }
+                continue
+            }
+            // 3.53: the phone stopped the app MAX_RESUMES times in the middle of this job (battery saver, phone-maker
+            // app killers, a call). It used to give up here ("tap the button again"); now it rests and goes on by
+            // itself, like every other passing problem (3.32/3.33: a job finishes by itself).
+            if (e.resumes >= MAX_RESUMES) {
+                pending.put(e.copy(resumes = 0, waitFor = "rest", notBefore = now + REST_AFTER_KILLS_MS, tried = now))
+                p.error = "Your phone stopped Video Studio ${e.resumes} times in the background. It goes on by itself at " +
+                    "${BackgroundJob.localTime(now + REST_AFTER_KILLS_MS)} (your time), or right away when you open it. " +
+                    "So it is not stopped again, allow background work (button below)."
+                store.save(p)
                 continue
             }
             if (!net) continue // waits for the connection; scheduled below
@@ -313,6 +333,12 @@ class Jobs(
         const val MAX_RESUMES = 25
         /** 3.33: a job keeps trying for a week (was 36 hours): free AI quotas reset daily. */
         const val MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
+        /** 3.53: after MAX_RESUMES kills the job rests this long, then goes on by itself (it no longer gives up). */
+        const val REST_AFTER_KILLS_MS = 20 * 60_000L
+
+        /** 3.53: a script that must still be written by an AI before any video is made from it. */
+        fun needsAiScript(p: com.videostudio.app.data.Project): Boolean =
+            p.scenes.isEmpty() || p.writer == com.videostudio.app.work.Pipeline.BUILT_IN
         /** Unexplained errors: tries again after 2, 5, 15, 30, then every 60 minutes, this many times. */
         const val MAX_ATTEMPTS = 12
         val RETRY_WAIT_MIN = longArrayOf(2, 5, 15, 30, 60)
