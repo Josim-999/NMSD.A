@@ -33,7 +33,8 @@ class Settings(context: Context) {
         set(v) = put("script_model", v.trim())
 
     var researchModel: String
-        get() = str("research_model", "gemini-3.8-flash")
+        // 3.54: Gemini Hydrogen is the main model; the old default (3.8 Flash) saved on a phone moves with it.
+        get() = str("research_model", com.videostudio.app.ai.Gemini.MAIN_MODEL).let { if (it == com.videostudio.app.ai.Gemini.PREVIOUS_MAIN) com.videostudio.app.ai.Gemini.MAIN_MODEL else it }
         set(v) = put("research_model", v.trim())
 
     var pexelsKey: String

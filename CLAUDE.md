@@ -95,3 +95,6 @@
 - No dead ends (3.53): "Make the video" on a built-in (no-AI) draft first has the locked engine write it (Jobs.needsAiScript),
   waiting by itself if every AI is busy; after MAX_RESUMES background kills a job rests (REST_AFTER_KILLS_MS) and goes on,
   only a week-old job ends. Keep FeatureGuard.noAiDraftIsWrittenByAiBeforeTheVideoAndKilledJobsRest passing.
+- Gemini Hydrogen (3.54, owner's order): Gemini.MAIN_MODEL = gemini-4-hydrogen is the main research/script/translate model,
+  gemini-3.8-flash (PREVIOUS_MAIN) right behind it; named fast families rank with Flash (isFast), never with Pro; no
+  Gemini 2.x in any list. Engine order, prompts and voice unchanged. Keep FeatureGuard.geminiHydrogenIsTheMainModel passing.

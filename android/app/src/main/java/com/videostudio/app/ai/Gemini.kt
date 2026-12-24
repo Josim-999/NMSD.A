@@ -272,7 +272,19 @@ class Gemini(
          * Tried after the chosen model, cheapest-first among the widely available ones. Unknown names
          * are skipped automatically, so this list can stay as it is when Google renames models.
          */
-        val FALLBACK_MODELS = listOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        val FALLBACK_MODELS = listOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.1-flash-lite")
+
+        /**
+         * 3.54 (owner's order, Google AI Studio "migrate to Gemini Hydrogen"): the main model for research and scripts.
+         * gemini-3.8-flash (the 3.12 model) stays right behind it, so a key without Hydrogen loses no time. Gemini 2.x
+         * models are retired by Google and left out of every list.
+         */
+        const val MAIN_MODEL = "gemini-4-hydrogen"
+        const val PREVIOUS_MAIN = "gemini-3.8-flash"
+
+        /** Named fast general-purpose families (no "flash" in the name) that rank with Flash, never with the slow Pro group. */
+        private val FAST_FAMILIES = listOf("hydrogen", "helium")
+        fun isFast(name: String) = name.contains("flash") || FAST_FAMILIES.any { name.contains(it) }
 
         /** Gemma models on the same key have their own, much larger free daily quota: the last safety net. */
         val GEMMA_FALLBACKS = listOf("gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemma-3-27b-it", "gemma-3-12b-it")
@@ -304,13 +316,14 @@ class Gemini(
 
         fun premiumChain(names: List<String>, preferred: List<String> = emptyList()): List<String> {
             val usable = names.map { it.removePrefix("models/") }.filter { n ->
-                n.startsWith("gemini-") && SKIP.none { n.contains(it) } && (n.contains("pro") || n.contains("flash")) && !n.contains("lite")
+                n.startsWith("gemini-") && SKIP.none { n.contains(it) } && (n.contains("pro") || isFast(n)) && !n.contains("lite")
             }
             // 3.25 (owner's choice, speed lock): fast Flash models before any Pro, so a briefly unavailable 3.8 Flash
             // falls back to 3.7/3.6 Flash in seconds instead of a slow Pro (measured: 347 s vs ~35 s). Within Flash and
             // within Pro: newest generation first, stable before preview; named families (omni) after the numbered ones.
             val ranked = usable.sortedWith(
-                compareByDescending<String> { it.contains("flash") }
+                compareByDescending<String> { isFast(it) }
+                    .thenByDescending { it == MAIN_MODEL }
                     .thenByDescending { it == "gemini-pro-latest" }
                     .thenBy { Regex("^gemini-\\d").containsMatchIn(it).not() && !it.endsWith("-latest") }
                     .thenByDescending { version(it) }
@@ -319,7 +332,7 @@ class Gemini(
             )
             // The models chosen in Settings (the original app's gemini-3.8-flash) come first when the key has them.
             val chosen = preferred.map { it.trim().removePrefix("models/") }.filter { it.isNotBlank() && !it.contains("lite") && (names.isEmpty() || it in usable) }
-            return (chosen + ranked).distinct().ifEmpty { listOf("gemini-3.8-flash", "gemini-2.5-flash", "gemini-pro-latest", "gemini-2.5-pro") }
+            return (chosen + ranked).distinct().ifEmpty { listOf(MAIN_MODEL, PREVIOUS_MAIN, "gemini-pro-latest") }
         }
 
         /** Fast models for picture checks (Flash-Lite first). */
@@ -356,7 +369,7 @@ class Gemini(
             fun group(n: String): Int = when {
                 n.startsWith("gemma") -> 3
                 n.contains("flash-lite") -> 1
-                n.contains("flash") -> 0
+                isFast(n) -> 0
                 else -> 2
             }
             return usable.sortedWith(

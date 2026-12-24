@@ -149,9 +149,9 @@ class GeminiQuotaTest {
 
     @Test
     fun unknownModelIsSkipped() {
-        serve(mapOf("gemini-2.5-flash" to ArrayDeque(listOf(MockResponse().setBody(ok("fallback"))))))
+        serve(mapOf("gemini-3.8-flash" to ArrayDeque(listOf(MockResponse().setBody(ok("fallback"))))))
         val r = gemini().generate("p", "gemini-99-imaginary")
-        assertEquals("gemini-2.5-flash", r.model)
+        assertEquals("gemini-3.8-flash", r.model)
     }
 
     @Test

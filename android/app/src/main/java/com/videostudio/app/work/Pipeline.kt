@@ -83,7 +83,7 @@ class Pipeline(
             try {
                 val g = Gemini(key, notice = log, autoSwitch = false, strict = true, maxWaitMs = 0, scope = "free${i + 1}", callTimeoutSec = 60)
                 val r = g.generate(prompt, settings.researchModel, json = json, search = search,
-                    fallbacks = listOf("gemini-3.7-flash", "gemini-flash-latest", "gemini-2.5-flash", settings.scriptModel), thinking = "low")
+                    fallbacks = listOf(Gemini.PREVIOUS_MAIN, "gemini-3.7-flash", "gemini-flash-latest", settings.scriptModel), thinking = "low")
                 log("Free Gemini key ${i + 1} answered (${r.model}).")
                 return r
             } catch (e: GeminiError) { log("Free Gemini key ${i + 1}: ${e.message?.take(70)}; next…") }
@@ -422,7 +422,7 @@ class Pipeline(
                     log("Every free AI is busy or used up; using the paid Gemini key for this one (last resort).")
                     try {
                         return Gemini(settings.geminiKey, notice = log, autoSwitch = settings.autoSwitchModels, maxWaitMs = 30_000)
-                            .generate(prompt, settings.researchModel, json = true, fallbacks = listOf("gemini-3.7-flash", settings.scriptModel), thinking = "low", retryMarked = true)
+                            .generate(prompt, settings.researchModel, json = true, fallbacks = listOf(Gemini.PREVIOUS_MAIN, "gemini-3.7-flash", settings.scriptModel), thinking = "low", retryMarked = true)
                     } catch (e: GeminiQuotaError) { quota = e } catch (e: GeminiError) { log("Your Gemini key could not write it (${e.message?.take(60)}).") }
                 }
                 return null

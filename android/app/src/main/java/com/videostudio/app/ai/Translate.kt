@@ -96,7 +96,7 @@ ${lines.mapIndexed { i, l -> "${i + 1}. ${l.trim()}" }.joinToString("\n")}
         val keys = freeKeys.mapIndexed { i, k -> Gemini(k, notice = {}, strict = true, maxWaitMs = 0, scope = "free${i + 1}") } +
             listOfNotNull(paidKey.takeIf { it.isNotBlank() }?.let { Gemini(it, notice = {}, strict = true, maxWaitMs = 8_000) })
         for (g in keys) {
-            val r = runCatching { g.generate(prompt, "gemini-3.8-flash", json = true, fallbacks = listOf("gemini-flash-latest", "gemini-2.5-flash"), thinking = "low") }
+            val r = runCatching { g.generate(prompt, Gemini.MAIN_MODEL, json = true, fallbacks = listOf(Gemini.PREVIOUS_MAIN, "gemini-flash-latest"), thinking = "low") }
                 .onFailure { log("Translation: ${it.message?.take(60)}; next…") }.getOrNull() ?: continue
             val out = parse(r.text, langs, lines.size)
             if (out.isNotEmpty()) return out

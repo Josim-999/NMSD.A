@@ -203,10 +203,22 @@ class FeatureGuardTest {
     }
 
     @Test fun originalAppGeminiModelsFirst() {
-        // 3.12: scripts use the same Gemini API models as the owner's original app (research + script on gemini-3.8-flash).
-        assertEquals("gemini-3.8-flash", settings.researchModel)
+        // 3.12: scripts use the same Gemini API models as the owner's original app; 3.54 (owner's order): Gemini Hydrogen
+        // is the main model and gemini-3.8-flash stays right behind it.
+        assertEquals("gemini-4-hydrogen", settings.researchModel)
         val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
         assertTrue(pipeline.contains("preferred = listOf(settings.researchModel, settings.scriptModel)"))
+    }
+
+    @Test fun geminiHydrogenIsTheMainModel() {
+        // 3.54 (owner: "Migrate this project to gemini-4-hydrogen", Google AI Studio's own migration prompt).
+        assertEquals("gemini-4-hydrogen", com.videostudio.app.ai.Gemini.MAIN_MODEL)
+        val chain = com.videostudio.app.ai.Gemini.premiumChain(listOf("models/gemini-3.8-flash", "models/gemini-4-hydrogen", "models/gemini-pro-latest", "models/gemini-3.7-flash"))
+        assertEquals("Hydrogen first, 3.8 Flash next, Pro last", listOf("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-pro-latest"), chain)
+        val pipeline = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue("3.8 Flash stays right behind Hydrogen", pipeline.contains("fallbacks = listOf(Gemini.PREVIOUS_MAIN, \"gemini-3.7-flash\""))
+        assertTrue("retired Gemini 2.x models left out", com.videostudio.app.ai.Gemini.FALLBACK_MODELS.none { it.startsWith("gemini-2") })
+        assertEquals("low", com.videostudio.app.ai.Gemini.thinkingConfig("gemini-4-hydrogen", "low")!!.getString("thinkingLevel"))
     }
 
     @Test fun accurateLogosAndMorePictures() {
