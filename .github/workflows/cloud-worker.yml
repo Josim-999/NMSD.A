@@ -29,7 +29,18 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
       - name: Build the app (same code as the phone)
-        run: cd android && ./gradlew -q :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../app.apk
+        env:
+          # Maven Central sometimes answers 429 to GitHub's machines (that stopped the cloud on 2026-12-14): mirror first, then retry.
+          CENTRAL_MIRROR: "1"
+        run: |
+          cd android
+          for n in 1 2 3 4; do
+            if ./gradlew -q :app:assembleDebug; then break; fi
+            if [ "$n" = 4 ]; then exit 1; fi
+            echo "Build try $n failed; trying again in $((n * 60)) s"
+            sleep $((n * 60))
+          done
+          cp app/build/outputs/apk/debug/app-debug.apk ../app.apk
       - name: Tools
         run: |
           pip install --quiet cryptography
@@ -58,3 +69,15 @@ jobs:
       - name: Tidy up
         if: always()
         run: rm -f ~/.vs_oidc_url ~/.vs_oidc_tok
+      # worker.py queues the next worker when it starts. If this run failed before that, queue it here, so one bad
+      # run never stops the cloud. Six failures in a row do stop it: then something is really broken.
+      - name: Keep the cloud going after a failed run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f android/cloud/worker.off ]; then echo "worker.off present: stopping"; exit 0; fi
+          LAST=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cloud-worker.yml/runs?status=completed&per_page=5" --jq '[.workflow_runs[].conclusion] | map(select(. == "failure")) | length')
+          if [ "$LAST" -ge 5 ]; then echo "::error::Six failed runs in a row: the cloud is stopped."; exit 0; fi
+          sleep 600
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/cloud-worker.yml/dispatches" -f ref="$GITHUB_REF_NAME"
