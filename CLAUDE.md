@@ -98,3 +98,5 @@
 - Gemini Hydrogen (3.54, owner's order): Gemini.MAIN_MODEL = gemini-4-hydrogen is the main research/script/translate model,
   gemini-3.8-flash (PREVIOUS_MAIN) right behind it; named fast families rank with Flash (isFast), never with Pro; no
   Gemini 2.x in any list. Engine order, prompts and voice unchanged. Keep FeatureGuard.geminiHydrogenIsTheMainModel passing.
+- Card help (3.55): CardHelp decides waiting (yellow) vs stuck (red), the Bangla reason and the one fix button; never let that
+  button post or re-make a finished video. Keep V355Test passing.

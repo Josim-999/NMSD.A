@@ -1,6 +1,7 @@
 package com.videostudio.app.ui
 
 import android.app.Activity
+import com.videostudio.app.work.CardHelp
 import com.videostudio.app.upload.Schedule
 import com.videostudio.app.compliance.YouTubeCheck
 import android.content.Intent
@@ -128,7 +129,13 @@ fun ProjectScreen(app: App, id: String, onBack: () -> Unit, onSettings: () -> Un
                 if (job != null) JobCard(app, job)
                 if (job?.running != true && p.error.isNotBlank()) {
                     val ctx = LocalContext.current
-                    Section("Something went wrong") {
+                    val help = rememberHelp(app, p, job)
+                    Section(if (help?.waiting == true) CardHelp.WAITING else "Something went wrong") {
+                        if (help != null) {
+                            Text(help.reason)
+                            if (help.fix != CardHelp.Fix.OPEN) HelpButton(app, p, help) {}
+                            Spacer(Modifier.height(8.dp))
+                        }
                         SelectionContainer { Text(p.error, color = Danger) }
                         // 3.53: the phone keeps stopping the app in the background -> one tap to allow background work.
                         if (p.error.contains("stopped Video Studio", true) && !com.videostudio.app.work.BatteryHelp.exempt(ctx)) {
@@ -889,7 +896,7 @@ private fun YouTubeDirect(app: App, busy: Boolean, onUpload: (String) -> Unit) {
     }
 }
 
-private fun toast(ctx: android.content.Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+internal fun toast(ctx: android.content.Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
 
 /**
  * 3.29: the one-time automatic-upload setup, right on the video screen: free Upload-Post account, its key, one-click

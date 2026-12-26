@@ -213,6 +213,16 @@ class Jobs(
         return n
     }
 
+    /** 3.55: the card's "run it now": starts a parked job at once, at the owner's tap. False when offline or nothing is parked. */
+    @Synchronized
+    fun tryNow(projectId: String): Boolean {
+        val e = pending.get(projectId) ?: return false
+        if (isRunning(projectId) || store.get(projectId) == null || !runCatching { online() }.getOrDefault(true)) return false
+        pending.put(e.copy(waitFor = "", notBefore = 0L, tried = System.currentTimeMillis()))
+        start(projectId, e.kind, work(projectId, e.kind, e.extra), resumed = false)
+        return true
+    }
+
     /** Books the next wake-up: soon while anything runs, at the earliest waiting job otherwise, and on the connection. */
     fun wakeLater() {
         val left = pending.all()
@@ -379,6 +389,12 @@ object BatteryHelp {
     fun askOnce(context: Context, settings: Settings) {
         if (!com.videostudio.app.App.visible || settings.askedBattery || exempt(context)) return
         settings.askedBattery = true
+        ask(context)
+    }
+
+    /** 3.55: Android's own "allow background work" question; nothing when it is allowed already. */
+    fun ask(context: Context) {
+        if (exempt(context)) return
         runCatching {
             context.startActivity(
                 Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName))

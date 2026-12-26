@@ -678,4 +678,11 @@ class FeatureGuardTest {
         val p = com.videostudio.app.data.Project(id = "x", topic = "t")
         assertTrue(com.videostudio.app.work.Jobs.needsAiScript(p))
     }
+
+    @Test fun cardsSayWhyAndHaveOneFixButton() {
+        // 3.55, owner screenshot: three videos on "Needs attention" with no reason.
+        val h = File("src/main/java/com/videostudio/app/ui/HomeScreen.kt").readText()
+        assertTrue(h.contains("Pill(CardHelp.WAITING, Accent)") && h.contains("Hint(help.reason)") && h.contains("HelpButton(app, p, help"))
+        assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("HelpButton(app, p, help)"))
+    }
 }

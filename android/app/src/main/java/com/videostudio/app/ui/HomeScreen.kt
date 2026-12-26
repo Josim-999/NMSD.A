@@ -29,16 +29,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +50,10 @@ import com.videostudio.app.App
 import com.videostudio.app.data.Project
 import com.videostudio.app.data.Status
 import com.videostudio.app.upload.Share
+import com.videostudio.app.work.BatteryHelp
+import com.videostudio.app.work.CardHelp
 import com.videostudio.app.work.JobState
+import com.videostudio.app.work.Jobs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +118,7 @@ fun HomeScreen(app: App, onNew: () -> Unit, onOpen: (String) -> Unit, onSettings
 @Composable
 private fun ProjectRow(app: App, p: Project, job: JobState?, onClick: () -> Unit) {
     val thumb = rememberImage(p.thumb(app.store.root), 200)
+    val help = rememberHelp(app, p, job)
     Row(
         Modifier
             .fillMaxWidth()
@@ -138,6 +145,7 @@ private fun ProjectRow(app: App, p: Project, job: JobState?, onClick: () -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when {
                     job?.running == true -> Pill(job.step, Accent2)
+                    help?.waiting == true -> Pill(CardHelp.WAITING, Accent)
                     p.error.isNotBlank() -> Pill("Needs attention", Danger)
                     p.status == Status.POSTED -> Pill("Posted", Good)
                     p.status == Status.RENDERED -> Pill("Video ready", Accent)
@@ -154,6 +162,11 @@ private fun ProjectRow(app: App, p: Project, job: JobState?, onClick: () -> Unit
                     Hint(posted.joinToString(" · ") { Share.name(it) }, Good)
                 }
             }
+            if (help != null) {
+                Spacer(Modifier.height(6.dp))
+                Hint(help.reason)
+                HelpButton(app, p, help, onOpen = onClick)
+            }
             if (job?.running == true) {
                 Spacer(Modifier.height(8.dp))
                 val prog = job.progress
@@ -162,4 +175,27 @@ private fun ProjectRow(app: App, p: Project, job: JobState?, onClick: () -> Unit
             }
         }
     }
+}
+
+/** 3.55: why this video did not finish, or null while it runs or when nothing is wrong. */
+@Composable
+fun rememberHelp(app: App, p: Project, job: JobState?): CardHelp? {
+    val running = job?.running == true
+    return remember(p.id, p.error, p.status, running, job?.step) { if (running) null else CardHelp.of(p, app.jobs.pending.get(p.id)) }
+}
+
+/** 3.55: the one button that fixes it. */
+@Composable
+fun HelpButton(app: App, p: Project, help: CardHelp, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    OutlinedButton(onClick = {
+        fun now() { if (!app.jobs.tryNow(p.id) && !app.jobs.isRunning(p.id)) toast(ctx, "এখন চালানো গেল না। ইন্টারনেট দেখে আবার চাপুন।") }
+        when (help.fix) {
+            CardHelp.Fix.NOW -> now()
+            CardHelp.Fix.BATTERY -> { BatteryHelp.ask(ctx); now() }
+            CardHelp.Fix.REWRITE -> app.jobs.run(p.id, Jobs.KIND_SCRIPT, Jobs.AUTO)
+            CardHelp.Fix.RENDER -> app.jobs.run(p.id, Jobs.KIND_RENDER)
+            CardHelp.Fix.OPEN -> onOpen()
+        }
+    }) { Text(help.button, color = Accent, fontWeight = FontWeight.Bold) }
 }
