@@ -34,8 +34,15 @@ fun signingValue(name: String): String? =
 
 val requireReleaseKey = System.getenv("REQUIRE_RELEASE_KEY") == "1"
 
+/**
+ * 3.56: -PsideBySide=true builds "Video Studio 2", a separate app that installs next to the original. For when the original
+ * signing key is lost: it has its own id and its own key, so the original app and its videos are never touched.
+ */
+val sideBySide = providers.gradleProperty("sideBySide").orNull == "true"
+
 /** Fails the build when the key is missing or is not the app's own key. */
 fun checkReleaseKey() {
+    if (sideBySide) return // its own key, never an update of the original
     val path = signingValue("store.file")
     if (path == null) {
         if (requireReleaseKey) throw GradleException(
@@ -88,6 +95,8 @@ android {
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
         versionName = "3.56"
+        if (sideBySide) applicationIdSuffix = ".two"
+        resValue("string", "launcher_name", if (sideBySide) "Video Studio 2" else "Video Studio")
     }
 
     signingConfigs {

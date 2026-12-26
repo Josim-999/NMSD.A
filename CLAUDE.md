@@ -101,4 +101,7 @@
 - Card help (3.55): CardHelp decides waiting (yellow) vs stuck (red), the Bangla reason and the one fix button; never let that
   button post or re-make a finished video. Keep V355Test passing.
 - Small slips (3.56): ContentGate.tidy (no AI) runs at the end of applyScript and before the gate in render; it never invents
-  words and never loosens the gate. Keep V356Test passing.
+  words and never loosens the gate; dropUnsourced removes unproven number scenes only after the AI fixes failed. Keep V356Test passing.
+- Video Studio 2 (3.56): the owner could not find the original signing key, so `-PsideBySide=true` builds a separate app
+  (com.videostudio.app.two, alias videostudio2, own key sent to the owner in chat, never committed; signer SHA-256
+  cc73da50521b511c801de93b7d239ae531c3cdead639a744a85d3b378705e056). Updates of it need that key.

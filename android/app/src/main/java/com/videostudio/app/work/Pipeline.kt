@@ -530,6 +530,14 @@ class Pipeline(
             gate = ContentGate.check(p, p.writer, BUILT_IN)
             if (gate.isEmpty()) log("Script fixed and checked; making the video.")
         }
+        if (gate.isNotEmpty() && p.writer != BUILT_IN && !cancelled()) {
+            val dropped = ContentGate.dropUnsourced(p)
+            if (dropped > 0) {
+                log("Took out $dropped scene(s) with numbers no source confirms.")
+                store.save(p)
+                gate = ContentGate.check(p, p.writer, BUILT_IN)
+            }
+        }
         if (gate.isNotEmpty()) {
             gate.forEach { log("Not ready: $it") }
             if (Gemini.keyOnFreeTier == true) log(Gemini.BILLING_HELP)

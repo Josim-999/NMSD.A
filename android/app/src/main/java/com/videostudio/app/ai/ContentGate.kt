@@ -113,6 +113,23 @@ object ContentGate {
         return changed
     }
 
+    /**
+     * 3.56: the last resort when no AI could source a number: the scenes that claim it are taken out, so the video is
+     * made without the unproven claim instead of not at all. Never the hook, the last scene or the poll, and only
+     * while at least 5 scenes and 60% of the script stay; otherwise nothing changes and the check still stops the video.
+     */
+    fun dropUnsourced(p: Project): Int {
+        val evidence = (p.researchNotes + " " + p.sources.joinToString(" ") { it.claim + " " + it.url }).replace(",", "")
+        fun bad(s: Scene) = ScriptCheck.numbers(listOf(s)).any { evidence.isBlank() || !evidence.contains(it.replace(",", "").removeSuffix("%")) }
+        val scenes = p.scenes
+        val out = scenes.indices.filter { bad(scenes[it]) }
+        if (out.isEmpty() || out.any { it == 0 || it == scenes.lastIndex || (scenes[it].type == "question" && scenes[it].items.size >= 2) }) return 0
+        val left = scenes.size - out.size
+        if (left < 5 || left < scenes.size * 0.6) return 0
+        p.scenes = scenes.filterIndexed { i, _ -> i !in out }.toMutableList()
+        return out.size
+    }
+
     private fun finish(line: String, question: Boolean): String {
         val t = line.trim()
         // The mark may sit inside closing quotes or brackets: that line is finished already.

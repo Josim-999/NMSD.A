@@ -36,4 +36,18 @@ class V356Test {
         val issues = ContentGate.check(p).joinToString()
         assertTrue(issues.contains("last line is cut off") && issues.contains("Numbers without any research"))
     }
+
+    @Test fun unprovenNumbersAreTakenOutNotTheVideo() {
+        // The live run on the owner's topic: "CV vs Resume" stopped on 70 and 50, which no source had.
+        fun script() = p(Scene(say = "Facebook Pages hide this."), Scene(say = "It launched in 2004."), Scene(say = "Beats it 70 percent of the time."),
+            Scene(say = "Admins miss one setting."), Scene(say = "Check who can post."), Scene(say = "Then look at your reach."), Scene(say = "Open your Page now."))
+            .also { it.researchNotes = "Facebook launched in 2004" }
+        val p = script()
+        assertEquals(1, ContentGate.dropUnsourced(p))
+        assertEquals(6, p.scenes.size); assertTrue(p.scenes.any { it.say.contains("2004") })
+        assertEquals(emptyList<String>(), ContentGate.check(p))
+        val hook = script().also { it.scenes[0].say = "Facebook hides 85 things." }
+        assertEquals("an unproven hook still stops the video", 0, ContentGate.dropUnsourced(hook))
+        assertTrue(ContentGate.check(hook).isNotEmpty())
+    }
 }
