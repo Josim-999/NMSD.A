@@ -685,4 +685,10 @@ class FeatureGuardTest {
         assertTrue(h.contains("Pill(CardHelp.WAITING, Accent)") && h.contains("Hint(help.reason)") && h.contains("HelpButton(app, p, help"))
         assertTrue(File("src/main/java/com/videostudio/app/ui/ProjectScreen.kt").readText().contains("HelpButton(app, p, help)"))
     }
+
+    @Test fun smallSlipsNeverStopAVideo() {
+        // 3.56, owner screenshots: a missing full stop on the last line kept the video from being made.
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.split("ContentGate.tidy(p)").size == 3)
+    }
 }

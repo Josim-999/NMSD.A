@@ -509,12 +509,15 @@ class Pipeline(
         // 3.17: the audience is the judge in every video (mid-video A/B poll + A/B verdict), even when the AI forgot one.
         JudgeMode.ensure(p).takeIf { it.isNotEmpty() }?.let { log("Viewer as judge: added the ${it.joinToString(" and ")} from the script's own question.") }
         if (JudgeMode.distinctEnding(p)) log("The ending's question repeated the poll card; it now asks for the final verdict.")
+        ContentGate.tidy(p) // 3.56: full stops and cut-off cards, no AI needed
     }
 
     fun render(p: Project) {
         val makeStart = System.currentTimeMillis()
         // Content gate: nothing that breaks the accuracy and craft rules is ever made into a video.
-        if (ContentGate.dropRepeats(p) > 0) store.save(p)
+        val tidied = ContentGate.tidy(p)
+        if (tidied > 0) log("Fixed small slips in $tidied scene(s) without AI.")
+        if (ContentGate.dropRepeats(p) + tidied > 0) store.save(p)
         var gate = ContentGate.check(p, p.writer, BUILT_IN)
         // Self-repair: the AI fixes what the check found (up to twice) before anything is given up.
         var round = 0

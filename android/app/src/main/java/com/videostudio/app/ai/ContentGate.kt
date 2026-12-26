@@ -90,6 +90,48 @@ object ContentGate {
         return removed
     }
 
+    /** Words that are safe to cut from the end of a card ("Reach is falling and"); never "on", "in", "up" ("Turn it on"). */
+    private val CUT_END = setOf("the", "a", "an", "of", "and", "or", "but", "nor", "is", "are", "was", "were", "because", "including", "than", "its", "their", "your", "our", "my")
+
+    /**
+     * 3.56: small slips are put right on the spot, with no AI: a spoken line with no full stop (the free writers often
+     * leave it out, and one such last line used to stop the whole video), a card ending on "and" or ":", a card
+     * whose first clause already says it. Only wording that is complete is touched; a line that really is cut off still goes to
+     * the AI. Returns how many scenes changed.
+     */
+    fun tidy(p: Project): Int {
+        var changed = 0
+        for (s in p.scenes) {
+            val before = Triple(s.say, s.text, s.items)
+            s.say = finish(s.say, question = s.type == "question" && s.text.trimEnd().endsWith("?"))
+            if (s.type != "quote" && s.type != "document") {
+                s.text = card(s.text)
+                s.items = s.items.map { card(it) }
+            }
+            if (before != Triple(s.say, s.text, s.items)) changed++
+        }
+        return changed
+    }
+
+    private fun finish(line: String, question: Boolean): String {
+        val t = line.trim()
+        // The mark may sit inside closing quotes or brackets: that line is finished already.
+        if (t.isEmpty() || t.trimEnd('"', '\'', '”', '’', ')').lastOrNull() in setOf('.', '!', '?', '…')) return t
+        val core = t.trimEnd(',', ';', ':', '-', '–', '—', ' ')
+        val last = words(core).lastOrNull()?.lowercase(Locale.ROOT) ?: return t
+        if (last in DANGLING || DANGLING_END.containsMatchIn(core)) return t
+        return core + if (question) "?" else "."
+    }
+
+    private fun card(text: String): String {
+        var t = text.trim()
+        if (t.isEmpty() || t.last() in ".!?") return text
+        if (words(t).size > 9) t.split(Regex("[,;:—–]\\s+")).first().trim().takeIf { it != t && words(it).size in 3..9 }?.let { t = it }
+        t = t.trimEnd(':', ',', ';', ' ')
+        while (words(t).size > 2 && words(t).last().lowercase(Locale.ROOT) in CUT_END) t = t.substringBeforeLast(' ').trimEnd(':', ',', ';', ' ')
+        return if (words(t).lastOrNull()?.lowercase(Locale.ROOT) in DANGLING) text else t
+    }
+
     /** Every rule the script breaks, in plain words (empty = ready to make). */
     fun check(p: Project, writer: String = p.writer, builtIn: String = "built-in writer"): List<String> {
         val issues = ArrayList<String>()

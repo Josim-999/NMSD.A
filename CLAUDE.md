@@ -100,3 +100,5 @@
   Gemini 2.x in any list. Engine order, prompts and voice unchanged. Keep FeatureGuard.geminiHydrogenIsTheMainModel passing.
 - Card help (3.55): CardHelp decides waiting (yellow) vs stuck (red), the Bangla reason and the one fix button; never let that
   button post or re-make a finished video. Keep V355Test passing.
+- Small slips (3.56): ContentGate.tidy (no AI) runs at the end of applyScript and before the gate in render; it never invents
+  words and never loosens the gate. Keep V356Test passing.
