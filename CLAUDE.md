@@ -105,3 +105,6 @@
 - Video Studio 2 (3.56): the owner could not find the original signing key, so `-PsideBySide=true` builds a separate app
   (com.videostudio.app.two, alias videostudio2, own key sent to the owner in chat, never committed; signer SHA-256
   cc73da50521b511c801de93b7d239ae531c3cdead639a744a85d3b378705e056). Updates of it need that key.
+- One topic per video (3.57, owner's order; "the AI works, don't touch it"): ai/TopicFocus filters WebResearch to the topic and cuts side
+  stories from the finished script, word matching only, outside the locked engine. Picture searches match whole words
+  (MediaFinder.relevance) and Pexels photos are checked too. Keep V357Test + FeatureGuard.oneVideoOneTopic passing.

@@ -47,17 +47,21 @@ class WebResearch(
         try {
             val jobs = listOf(
                 pool.submit(Callable { runCatching { googleNews(q) }.getOrDefault(emptyList()) }),
-                pool.submit(Callable { runCatching { wikipedia(q) }.getOrDefault(emptyList()) }),
+                pool.submit(Callable { runCatching { wikipedia(q, topic) }.getOrDefault(emptyList()) }),
                 pool.submit(Callable { runCatching { hackerNews(q) }.getOrDefault(emptyList()) }),
                 pool.submit(Callable { runCatching { searx(q) }.getOrDefault(emptyList()) }),
             )
             val end = System.currentTimeMillis() + SEARCH_MS
             val found = jobs.map { f -> runCatching { f.get((end - System.currentTimeMillis()).coerceAtLeast(1), TimeUnit.MILLISECONDS) }.getOrDefault(emptyList()) }
-            val (newsNotes, wiki, hnLinks, searxLinks) = found
+            val (newsAll, wiki, hnAll, searxAll) = found
+            // 3.57: only what is about this topic goes on; other stories the search returned made videos with 2-3 topics.
+            val newsNotes = TopicFocus.best(newsAll, topic) { it.text }
+            val hnLinks = TopicFocus.best(hnAll, topic) { it.text }
+            val searxLinks = searxAll.filter { TopicFocus.about(it.text, topic) }
             // Read the best linked pages (SearXNG results first, then Hacker News links) at the same time.
             val links = (searxLinks + hnLinks).map { it.url }.filter { it.startsWith("http") && !it.contains("wikipedia.org") }.distinct().take(READ_PAGES)
             val readEnd = System.currentTimeMillis() + READ_MS
-            val pages = links.map { u -> pool.submit(Callable { runCatching { readPage(u, q) }.getOrDefault(emptyList()) }) }
+            val pages = links.map { u -> pool.submit(Callable { runCatching { readPage(u, q).filter { TopicFocus.coverage(it.text, TopicFocus.subject(topic)) > 0 } }.getOrDefault(emptyList()) }) }
                 .flatMap { f -> runCatching { f.get((readEnd - System.currentTimeMillis()).coerceAtLeast(1), TimeUnit.MILLISECONDS) }.getOrDefault(emptyList()) }
             return (newsNotes.take(6) + searxLinks.filter { it.text.isNotBlank() }.take(4) + pages.take(8) + hnLinks.filter { it.text.isNotBlank() }.take(3) + wiki.take(8))
                 .distinctBy { it.text.lowercase(Locale.ROOT).take(80) }.take(MAX_NOTES)
@@ -78,15 +82,19 @@ class WebResearch(
         return parseNewsRss(get(url, "application/rss+xml") ?: return emptyList())
     }
 
-    private fun wikipedia(q: String): List<Note> {
-        val search = get(wikiSearch.toHttpUrl().newBuilder().addQueryParameter("q", q).addQueryParameter("limit", "2").build().toString()) ?: return emptyList()
-        val pages = JSONObject(search).optJSONArray("pages") ?: return emptyList()
+    private fun wikipedia(q: String, topic: String): List<Note> {
+        fun find(words: String) = get(wikiSearch.toHttpUrl().newBuilder().addQueryParameter("q", words).addQueryParameter("limit", "2").build().toString())
+            ?.let { JSONObject(it).optJSONArray("pages") }?.takeIf { it.length() > 0 }
+        // 3.57: a long title ("CV vs Resume: The Shocking Difference") finds no article; its subject words do.
+        val core = TopicFocus.subjectWords(topic).joinToString(" ")
+        val pages = find(q) ?: core.takeIf { it.isNotBlank() && !it.equals(q, true) }?.let { find(it) } ?: return emptyList()
         val out = ArrayList<Note>()
         for (i in 0 until minOf(2, pages.length())) {
             val key = pages.optJSONObject(i)?.optString("key").orEmpty()
             if (key.isBlank()) continue
             val o = runCatching { JSONObject(get(wikiSummary + java.net.URLEncoder.encode(key, "UTF-8").replace("+", "_")) ?: "{}") }.getOrNull() ?: continue
             if (o.optString("type") == "disambiguation") continue
+            if (!TopicFocus.about(o.optString("title") + " " + key.replace('_', ' ') + " " + o.optString("extract") + ".", topic)) continue
             val url = o.optJSONObject("content_urls")?.optJSONObject("desktop")?.optString("page").orEmpty()
             sentences(o.optString("extract")).forEach { out += Note(it, url, "Wikipedia") }
         }

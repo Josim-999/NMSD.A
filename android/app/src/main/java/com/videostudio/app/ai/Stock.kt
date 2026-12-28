@@ -15,18 +15,25 @@ object Stock {
         .build()
 
     /** Downloads the best portrait photo for [query] into [out]. Returns the credit line, or null. */
-    fun pexelsPhoto(key: String, query: String, out: File): String? {
+    fun pexelsPhoto(key: String, query: String, out: File, used: MutableSet<String> = HashSet()): String? {
         if (key.isBlank() || query.isBlank()) return null
         val url = "https://api.pexels.com/v1/search".toHttpUrl().newBuilder()
             .addQueryParameter("query", query.take(80))
             .addQueryParameter("orientation", "portrait")
-            .addQueryParameter("per_page", "5")
+            .addQueryParameter("per_page", "15")
             .build()
         val json = http.newCall(Request.Builder().url(url).header("Authorization", key).build()).execute().use {
             if (!it.isSuccessful) return null
             JSONObject(it.body?.string() ?: return null)
         }
-        val photo = json.optJSONArray("photos")?.optJSONObject(0) ?: return null
+        // 3.57: the photo whose own description matches the search best, never one that does not match, never the same
+        // photo twice (it used to be simply the first result, whatever it showed).
+        val photos = json.optJSONArray("photos") ?: return null
+        val photo = (0 until photos.length()).mapNotNull { photos.optJSONObject(it) }
+            .map { it to com.videostudio.app.ai.MediaFinder.relevance(query, it.optString("alt") + " " + it.optString("url").substringAfter("/photo/", "").replace('-', ' ')) }
+            .filter { it.second >= com.videostudio.app.ai.MediaFinder.minRelevance(query) }
+            .sortedByDescending { it.second }
+            .firstOrNull { used.add("pexels:${it.first.optLong("id")}") }?.first ?: return null
         val src = photo.optJSONObject("src") ?: return null
         val image = src.optString("portrait").ifBlank { src.optString("large") }.ifBlank { return null }
         http.newCall(Request.Builder().url(image).build()).execute().use { resp ->

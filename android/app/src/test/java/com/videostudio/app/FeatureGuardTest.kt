@@ -691,4 +691,12 @@ class FeatureGuardTest {
         val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
         assertTrue(pl.split("ContentGate.tidy(p)").size == 3)
     }
+
+    @Test fun oneVideoOneTopic() {
+        // 3.57, owner: "a video must have only one topic".
+        val pl = File("src/main/java/com/videostudio/app/work/Pipeline.kt").readText()
+        assertTrue(pl.split("oneTopic(p)").size == 5 && pl.contains("TopicFocus.dropSideStories(p)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/WebResearch.kt").readText().contains("TopicFocus.best(newsAll, topic)"))
+        assertTrue(File("src/main/java/com/videostudio/app/ai/Stock.kt").readText().contains("MediaFinder.minRelevance(query)"))
+    }
 }

@@ -216,6 +216,7 @@ class Pipeline(
         ensureLength(p, reply.model != BUILT_IN)
         // Content gate: anything that would embarrass the channel goes back to the AI once more.
         ContentGate.dropRepeats(p).takeIf { it > 0 }?.let { log("Removed $it repeated scene(s) instantly.") }
+        oneTopic(p)
         val gate = ContentGate.check(p, reply.model, BUILT_IN)
         if (gate.isNotEmpty()) {
             log("Checking accuracy and craft: ${gate.size} point(s); fixing them…")
@@ -323,6 +324,7 @@ class Pipeline(
         // a used-up editor hands over to the next AI.
         for (round in 1..1) {
             ContentGate.dropRepeats(p).takeIf { it > 0 }?.let { log("Removed $it repeated scene(s) instantly.") }
+            oneTopic(p)
             val gate = ContentGate.check(p, "studio", BUILT_IN)
             if (gate.isEmpty() || cancelled()) break
             val tf = System.currentTimeMillis()
@@ -469,6 +471,14 @@ class Pipeline(
         )
     }
 
+    /** 3.57, owner: one video, one topic. A side story in the finished script is cut on the phone (no AI). */
+    private fun oneTopic(p: Project): Int {
+        if (p.writer == BUILT_IN) return 0
+        val cut = com.videostudio.app.ai.TopicFocus.dropSideStories(p)
+        cut.forEach { log("Not about \"${p.topic.take(40)}\", taken out: ${it.take(80)}") }
+        return cut.size
+    }
+
     private fun applyScript(p: Project, o: JSONObject) {
         val scenes = objects(o.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
         if (scenes.size < 3) throw IllegalStateException("The script came back with only ${scenes.size} scenes. Try again.")
@@ -517,7 +527,7 @@ class Pipeline(
         // Content gate: nothing that breaks the accuracy and craft rules is ever made into a video.
         val tidied = ContentGate.tidy(p)
         if (tidied > 0) log("Fixed small slips in $tidied scene(s) without AI.")
-        if (ContentGate.dropRepeats(p) + tidied > 0) store.save(p)
+        if (ContentGate.dropRepeats(p) + tidied + oneTopic(p) > 0) store.save(p)
         var gate = ContentGate.check(p, p.writer, BUILT_IN)
         // Self-repair: the AI fixes what the check found (up to twice) before anything is given up.
         var round = 0
@@ -530,6 +540,7 @@ class Pipeline(
             gate = ContentGate.check(p, p.writer, BUILT_IN)
             if (gate.isEmpty()) log("Script fixed and checked; making the video.")
         }
+        if (round > 0 && oneTopic(p) > 0) { store.save(p); gate = ContentGate.check(p, p.writer, BUILT_IN) }
         if (gate.isNotEmpty() && p.writer != BUILT_IN && !cancelled()) {
             val dropped = ContentGate.dropUnsourced(p)
             if (dropped > 0) {

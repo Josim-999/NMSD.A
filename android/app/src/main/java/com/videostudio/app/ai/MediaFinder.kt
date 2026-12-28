@@ -316,7 +316,7 @@ class MediaFinder(
         if (library == "nasa" && q.isNotBlank()) nasa(q, out)?.let { return it }
         if (library == "museum" && q.isNotBlank()) met(q, out)?.let { return it }
         if (pexelsKey.isNotBlank() && query.isNotBlank()) {
-            runCatching { Stock.pexelsPhoto(pexelsKey, query, out) }.getOrNull()?.let { return Found(out, it) }
+            runCatching { Stock.pexelsPhoto(pexelsKey, query, out, used) }.getOrNull()?.let { return Found(out, it) }
         }
         if (wiki.isNotBlank()) wikipedia(wiki, out)?.let { return it }
         // 3.30 (15-20 pictures): the article's other pictures (10-30 for a company, product or person), so extra
@@ -654,8 +654,9 @@ class MediaFinder(
 
         /** How many of the search's words a picture's title/tags contain. */
         fun relevance(q: String, text: String): Int {
-            val t = text.lowercase(Locale.ROOT)
-            return keywords(q).count { t.contains(it) }
+            // 3.57: a word only counts from its start ("arm" finds "arms", but "car" no longer finds "scarf").
+            val t = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
+            return keywords(q).count { k -> t.any { it.startsWith(k) } }
         }
 
         /** One word must match for a short search, half of them for a long one. */
