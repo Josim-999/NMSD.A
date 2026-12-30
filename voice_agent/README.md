@@ -10,7 +10,7 @@ from a dashboard in your browser.
 2. Put `voice_agent.py` in its own folder and run `python voice_agent.py` there (`python3` on Mac and Linux).
    The first run installs what it needs, downloads about 550 MB of voice models and creates the settings file
    `.env`. It then prints your dashboard address and password.
-3. Get a free key at <https://console.groq.com/keys>. Open `.env` in this folder, paste it after `LLM_API_KEY=`,
+3. Get a free key at <https://aistudio.google.com/apikey>. Open `.env` in this folder, paste it after `LLM_API_KEY=`,
    save, and start the program again.
 4. In the dashboard, fill in **My business**, then open **Test call** and talk to her. This is free.
 
@@ -32,12 +32,13 @@ Your computer must stay on during calls.
 | Part | Runs on | Cost |
 |---|---|---|
 | Her voice (Piper), her hearing (Parakeet), turn-taking (Silero) | Your computer | Free, no limits |
-| Her brain | Groq or Gemini free plan | Free, with daily limits |
+| Her brain | Google Gemini free plan | Free, with daily limits |
 | Her brain, alternative | Your computer, with [Ollama](https://ollama.com) (`LLM_PROVIDER=ollama`, `ollama pull qwen3:4b`) | Free, no limits, slower without a graphics card |
 | Phone line | Twilio | Paid per minute, by country |
 
 Each thing she says uses one LLM request, plus one per call for the summary: roughly 10 per call.
-Free limits change, so check yours in your Groq console.
+Free limits change, so check yours in Google AI Studio. On Gemini's free plan, Google may use the conversations to
+improve its products. If that is a problem for your clients, use Ollama or a paid Gemini plan.
 
 ## What she does by herself
 

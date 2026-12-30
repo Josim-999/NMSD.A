@@ -99,3 +99,8 @@ def test_twilio_signature(monkeypatch):
     assert not va.signature_ok("/p", {"B": "3", "A": "1"}, sig)
     monkeypatch.setattr(va, "TWILIO_AUTH_TOKEN", "")
     assert not va.signature_ok("/p", {}, "")
+
+
+def test_removed_provider_is_explained(monkeypatch):
+    monkeypatch.setattr(va, "LLM_PROVIDER", "groq")  # an .env file from an older version
+    assert "gemini" in va.llm_problem()

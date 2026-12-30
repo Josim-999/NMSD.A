@@ -7,7 +7,7 @@ The first run installs what it needs, downloads the voice models and writes a se
 called .env next to this script. After that it opens a dashboard in your browser, where you
 describe your business, talk to her for free, add clients and start calls.
 
-Hearing and speaking run on this computer. The conversation uses a free Groq or Gemini key,
+Hearing and speaking run on this computer. The conversation uses a free Google Gemini key,
 or Ollama. Phone calls go through your own Twilio account.
 """
 import asyncio
@@ -62,11 +62,10 @@ ENV_TEMPLATE = """\
 # ---- Dashboard login (username: admin). the script generates a password. ----
 DASHBOARD_PASSWORD=
 
-# ---- Brain (LLM). groq | gemini | ollama | custom ----
-# groq:   free key at https://console.groq.com/keys (daily free limits apply)
-# gemini: free key at https://aistudio.google.com/apikey
+# ---- Brain (LLM). gemini | ollama | custom ----
+# gemini: free key at https://aistudio.google.com/apikey (daily free limits apply)
 # ollama: runs on your own computer, no key and no limits (https://ollama.com)
-LLM_PROVIDER=groq
+LLM_PROVIDER=gemini
 LLM_API_KEY=
 # Leave blank for the provider's default model
 LLM_MODEL=
@@ -157,8 +156,8 @@ def _b(name, default):
 
 # base URL, default model, needs a key
 LLM_PRESETS = {
-    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-20b", True),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-latest", True),
+    # Flash-Lite: the quickest to answer, with a far larger free daily limit than Flash
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", True),
     "ollama": ("http://localhost:11434/v1", "qwen3:4b", False),
     "custom": ("", "", False),
 }
@@ -167,7 +166,7 @@ DATA_DIR = Path(_s("DATA_DIR", str(ROOT / "data")))
 MODELS_DIR = Path(_s("MODELS_DIR", str(ROOT / "models")))
 DASHBOARD_PASSWORD = _s("DASHBOARD_PASSWORD")
 
-LLM_PROVIDER = _s("LLM_PROVIDER", "groq").lower()
+LLM_PROVIDER = _s("LLM_PROVIDER", "gemini").lower()
 _base, _model, LLM_NEEDS_KEY = LLM_PRESETS.get(LLM_PROVIDER, LLM_PRESETS["custom"])
 LLM_BASE_URL = _s("LLM_BASE_URL", _base).rstrip("/") if LLM_PROVIDER in ("custom", "ollama") else _base
 LLM_MODEL = _s("LLM_MODEL", _model)
@@ -193,6 +192,8 @@ RETRY_HOURS = float(_s("HOURS_BETWEEN_ATTEMPTS", "24"))
 
 
 def llm_problem():
+    if LLM_PROVIDER not in LLM_PRESETS:
+        return f"LLM_PROVIDER={LLM_PROVIDER} in .env is not supported. Use one of: {', '.join(LLM_PRESETS)}."
     if not LLM_BASE_URL or not LLM_MODEL:
         return "Set LLM_BASE_URL and LLM_MODEL in .env."
     if LLM_NEEDS_KEY and not LLM_API_KEY:
@@ -330,10 +331,8 @@ class LLM:
     def _request(self, messages, stream, max_tokens):
         body = {"model": LLM_MODEL, "messages": messages, "stream": stream,
                 "max_tokens": max_tokens, "temperature": 0.6}
-        if "gpt-oss" in LLM_MODEL:
-            body["reasoning_effort"] = "low"  # it thinks before talking: keep that short
-        elif LLM_PROVIDER in ("gemini", "ollama"):
-            body["reasoning_effort"] = "low" if LLM_PROVIDER == "gemini" else "none"
+        if LLM_PROVIDER == "ollama":
+            body["reasoning_effort"] = "none"  # thinking first would leave the client in silence
         headers = {"Authorization": f"Bearer {LLM_API_KEY}"} if LLM_API_KEY else {}
         return self._http.build_request("POST", f"{LLM_BASE_URL}/chat/completions",
                                         json=body, headers=headers)
