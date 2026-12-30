@@ -1,11 +1,21 @@
 """Whole calls against the real app and real speech models, with a fake Twilio and a fake LLM.
 
-A synthetic client speaks in real time through 8 kHz phone audio. Needs the models that start.py
+A synthetic client speaks in real time through 8 kHz phone audio. Needs the models that voice_agent.py
 downloads, plus the 'amy' voice for the client; skipped without them.
 """
-import asyncio, base64, hashlib, hmac, json, os, re, socket, subprocess, sys, threading, time
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
-from urllib.parse import urlencode
 
 import httpx
 import numpy as np
@@ -19,11 +29,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["VOICE"] = "amy"  # the client's voice in this process; the app process uses jenny
-from app import config, speech
-from app.audio import ulaw_decode, ulaw_encode
+import voice_agent as va
+from voice_agent import ulaw_decode, ulaw_encode
 
-need = [speech.STT_DIR, speech.VOICES["amy"], speech.VOICES["jenny"], "silero_vad.onnx"]
-pytestmark = pytest.mark.skipif(not all((config.MODELS_DIR / n).exists() for n in need), reason="models missing")
+need = [va.STT_DIR, va.VOICES["amy"], va.VOICES["jenny"], "silero_vad.onnx"]
+pytestmark = pytest.mark.skipif(not all((va.MODELS_DIR / n).exists() for n in need), reason="models missing")
 PUBLIC = "https://agent.test"
 
 
@@ -85,7 +95,7 @@ def world(tmp_path_factory):
            "TWILIO_ACCOUNT_SID": "AC1", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM_NUMBER": "+12025550123",
            "TWILIO_API_BASE": f"http://127.0.0.1:{fp}", "PUBLIC_URL": PUBLIC, "CALL_HOUR_START": "0",
            "CALL_HOUR_END": "24", "CALL_WEEKENDS": "true", "NO_PROXY": "*"}
-    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(ap), "--log-level", "warning"], cwd=ROOT, env=env)
+    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "voice_agent:app", "--port", str(ap), "--log-level", "warning"], cwd=ROOT, env=env)
     api = httpx.Client(base_url=f"http://127.0.0.1:{ap}", auth=("admin", "pw"), headers={"x-dashboard": "1"}, trust_env=False)
     for _ in range(150):
         try:
@@ -97,7 +107,7 @@ def world(tmp_path_factory):
         p.kill()
         raise RuntimeError("app did not start")
     api.put("/api/business", json={"company": "Bright Web", "services": "Websites for small shops"}).raise_for_status()
-    engine = speech.SpeechEngine()
+    engine = va.SpeechEngine()
     yield api, seen, engine, ap
     p.terminate()
     p.wait(10)
@@ -337,3 +347,28 @@ def test_campaign_calls_one_at_a_time_and_skips_blocked(world):
     dialled = [d["To"] for d in seen["dials"][before:]]
     assert {"+442079460970", "+442079460971"} <= set(dialled) and "+442079460972" not in dialled
     assert len(dialled) == len(set(dialled))
+
+
+def test_first_word_is_not_clipped():
+    """A lost "Stop" turns an opt-out into nonsense. Runs faster than real time."""
+    engine = va.SpeechEngine()
+
+    class Line:
+        rate = 8000
+
+        def clear(self):
+            pass
+
+    async def heard(n):
+        s = va.Session(Line(), engine, None, {}, {})
+        speech = soxr.resample(await engine.speak("Stop calling me."), 16000, 8000)
+        rng = np.random.default_rng(n)
+        for part in (np.zeros(9000 + 37 * n), speech, np.zeros(9000), speech, np.zeros(9000)):
+            line = ulaw_decode(ulaw_encode(part + rng.normal(0, 0.002, len(part))))
+            for i in range(0, len(line), 160):
+                s.feed(line[i:i + 160])
+        return [await engine.transcribe(s.segments.get_nowait()[0]) for _ in range(s.segments.qsize())]
+
+    for n in range(10):
+        texts = asyncio.run(heard(n))
+        assert len(texts) == 2 and all(va.wants_no_calls(t) for t in texts), texts

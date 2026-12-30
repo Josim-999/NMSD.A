@@ -1,13 +1,15 @@
 # AI voice sales agent
 
 A female AI voice agent that phones your clients, talks with them live, presents your services,
-answers objections and books the next step. You run it from a dashboard in your browser.
+answers objections and books the next step. Everything is in one Python script, `voice_agent.py`, and you run it
+from a dashboard in your browser.
 
 ## Start (about 10 minutes the first time)
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/). On Windows, tick "Add Python to PATH".
-2. In this folder, run `python start.py` (`python3 start.py` on Mac and Linux). The first run downloads
-   about 550 MB of voice models. It then prints your dashboard address and password.
+2. Put `voice_agent.py` in its own folder and run `python voice_agent.py` there (`python3` on Mac and Linux).
+   The first run installs what it needs, downloads about 550 MB of voice models and creates the settings file
+   `.env`. It then prints your dashboard address and password.
 3. Get a free key at <https://console.groq.com/keys>. Open `.env` in this folder, paste it after `LLM_API_KEY=`,
    save, and start the program again.
 4. In the dashboard, fill in **My business**, then open **Test call** and talk to her. This is free.
@@ -63,6 +65,6 @@ each country before you call, and record how each client agreed.
 
 ## For developers
 
-`app/session.py` runs the live conversation, `app/prompts.py` holds her script, `app/telephony.py` is Twilio,
-`app/rules.py` decides who may be called. Run the tests with `pip install pytest`, then `pytest`. The call tests also
-need the `amy` voice in `models/`; they are skipped without it.
+`voice_agent.py` is split into titled sections: her script is under "What the agent says and how she behaves".
+Run the tests with `.venv/bin/pip install pytest`, then `.venv/bin/pytest`. The call tests also need the `amy` voice
+in `models/`; they are skipped without it.
