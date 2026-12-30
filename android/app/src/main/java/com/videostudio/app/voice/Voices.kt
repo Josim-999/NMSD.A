@@ -25,8 +25,13 @@ object Voices {
         VoiceOption("en-GB-SoniaNeural", "Sonia — UK female", "English", Locale.UK),
         VoiceOption("en-IN-PrabhatNeural", "Prabhat — India male", "English", Locale("en", "IN")),
         VoiceOption("en-IN-NeerjaNeural", "Neerja — India female", "English", Locale("en", "IN")),
-        VoiceOption("bn-BD-PradeepNeural", "Pradeep — Bangla male", "Bangla", Locale("bn", "BD")),
-        VoiceOption("bn-BD-NabanitaNeural", "Nabanita — Bangla female", "Bangla", Locale("bn", "BD")),
+        VoiceOption("bn-BD-PradeepNeural", "Pradeep — Dhaka male", "Bangla", Locale("bn", "BD")),
+        VoiceOption("bn-BD-NabanitaNeural", "Nabanita — Dhaka female", "Bangla", Locale("bn", "BD")),
+        // 3.58: Microsoft's most human international voices also speak Bangla; the owner picks by ear.
+        VoiceOption("en-US-BrianMultilingualNeural", "Brian — international male, casual", "Bangla", Locale("bn", "BD")),
+        VoiceOption("en-US-EmmaMultilingualNeural", "Emma — international female", "Bangla", Locale("bn", "BD")),
+        VoiceOption("bn-IN-BashkarNeural", "Bashkar — Kolkata male", "Bangla", Locale("bn", "IN")),
+        VoiceOption("bn-IN-TanishaaNeural", "Tanishaa — Kolkata female", "Bangla", Locale("bn", "IN")),
         VoiceOption("hi-IN-MadhurNeural", "Madhur — Hindi male", "Hindi", Locale("hi", "IN")),
         VoiceOption("hi-IN-SwaraNeural", "Swara — Hindi female", "Hindi", Locale("hi", "IN")),
         VoiceOption("ur-PK-AsadNeural", "Asad — Urdu male", "Urdu", Locale("ur", "PK")),
@@ -47,8 +52,14 @@ object Voices {
     fun natural(id: String): List<String> {
         val ml = mapOf("en-US-AndrewNeural" to "en-US-AndrewMultilingualNeural", "en-US-BrianNeural" to "en-US-BrianMultilingualNeural",
             "en-US-AvaNeural" to "en-US-AvaMultilingualNeural", "en-US-EmmaNeural" to "en-US-EmmaMultilingualNeural")
-        return listOfNotNull(ml[id], id)
+        // 3.58: when one Dhaka voice cannot be reached, a voice of the same gender that also speaks Bangla.
+        val spare = mapOf("bn-BD-PradeepNeural" to "en-US-BrianMultilingualNeural", "bn-BD-NabanitaNeural" to "en-US-EmmaMultilingualNeural")
+        return listOfNotNull(ml[id], id, spare[id])
     }
+
+    /** 3.58: the voice for a video: the chosen one when it speaks the video's language, else that language's first voice. */
+    fun forVideo(id: String, language: String): String =
+        if (language != "Bangla" || find(id).let { it.id == id && it.language == language }) id else forLanguage(language).first().id
 
     fun find(id: String): VoiceOption = all.firstOrNull { it.id == id } ?: all.first()
 

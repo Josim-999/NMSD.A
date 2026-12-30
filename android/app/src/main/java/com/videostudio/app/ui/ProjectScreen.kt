@@ -1067,11 +1067,11 @@ private fun AutoPostSetup(app: App) {
 private fun VoiceLanguages(app: com.videostudio.app.App, p: com.videostudio.app.data.Project) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val dir = p.dir(app.store.root)
-    val names = com.videostudio.app.ai.Translate.FIVE.associateWith { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }
+    val names = com.videostudio.app.ai.Translate.five(p.language).associateWith { com.videostudio.app.ai.Translate.nameOf(it) }
     var dubs by remember { mutableStateOf(names.keys.filter { java.io.File(dir, "dub_$it.m4a").exists() }) }
     val ytId = runCatching { java.io.File(dir, "yt_languages.txt").readText().trim() }.getOrNull()?.takeIf { it.isNotBlank() }
         ?: p.uploads.lastOrNull { it.platform == "youtube" }?.url?.let { com.videostudio.app.upload.YouTube.idFromUrl(it) }
-    Hint(if (ytId != null && java.io.File(dir, "yt_languages.txt").exists()) "✅ YouTube: title, description and subtitles in Hindi, Bangla, Spanish, French, Portuguese and more."
+    Hint(if (ytId != null && java.io.File(dir, "yt_languages.txt").exists()) "✅ YouTube: title, description and subtitles in ${names.values.joinToString()} and more."
         else "YouTube gets the title, description and subtitles in the 5 languages when it is posted (through Buffer too, once you sign in to YouTube in Settings).")
     Hint(if (dubs.isEmpty()) "Voice: not made yet. It is made by itself after posting, or tap below."
         else "Voice ready in: ${dubs.joinToString { names[it] ?: it }}. On YouTube: open Languages → Add language → Add dub → pick the file for that language. Viewers then choose the audio language (⚙ → Audio track), and YouTube keeps their choice for the next videos.")

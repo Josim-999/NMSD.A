@@ -6,6 +6,7 @@ import com.videostudio.app.ai.ClaudeStudio
 import com.videostudio.app.ai.VisionCheck
 import com.videostudio.app.ai.ScriptStudio
 import com.videostudio.app.ai.GeminiStudio
+import com.videostudio.app.ai.Bangla
 import com.videostudio.app.ai.ContentGate
 import com.videostudio.app.ai.JudgeMode
 import com.videostudio.app.ai.BackupAi
@@ -49,6 +50,7 @@ import com.videostudio.app.render.ScenePainter
 import com.videostudio.app.render.Timeline
 import com.videostudio.app.render.VideoRenderer
 import com.videostudio.app.upload.YouTube
+import com.videostudio.app.voice.BanglaVoice
 import com.videostudio.app.voice.DeviceTts
 import com.videostudio.app.voice.EdgeTts
 import com.videostudio.app.voice.Speech
@@ -192,7 +194,7 @@ class Pipeline(
         p.writer = reply.model
         applyScript(p, extractJson(reply.text))
         // Quality gate: score against the playbook; below the bar, one targeted rewrite fixes exactly what is wrong.
-        var check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url })
+        var check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }, language = p.language)
         log("Script score: ${check.score}/100${if (check.issues.isNotEmpty()) " (" + check.issues.size + " things to fix)" else ""}.")
         if (reply.model != BUILT_IN && !check.good) {
             log("Improving it: ${check.issues.joinToString(" ").take(220)}")
@@ -201,11 +203,11 @@ class Pipeline(
                 val better = scriptReplyBoth { lite -> Prompts.script(
                     p, settings.seriesName, settings.seriesPromise, settings.defaultHashtags,
                     "Rewrite to pass the playbook. Fix ALL of these: " + check.issues.joinToString(" ") +
-                        " Keep what already works, keep it about ${(p.lengthSec * Prompts.WORDS_PER_SECOND).toInt()} words.",
+                        " Keep what already works, keep it about ${(p.lengthSec * Prompts.wordsPerSecond(p.language)).toInt()} words.",
                     current2, stockFootage = settings.pexelsKey.isNotBlank() || settings.pixabayKey.isNotBlank(), take = p.take, lite = lite) }
                 val o = extractJson(better.text)
                 val candidate = objects(o.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
-                val c2 = ScriptCheck.check(candidate, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url })
+                val c2 = ScriptCheck.check(candidate, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }, language = p.language)
                 if (candidate.size >= 3 && c2.score > check.score) {
                     applyScript(p, o)
                     check = c2
@@ -222,7 +224,7 @@ class Pipeline(
             log("Checking accuracy and craft: ${gate.size} point(s); fixing them…")
             fixScript(p, gate + ContentGate.advice(p))
         }
-        check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url })
+        check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }, language = p.language)
         p.scriptScore = check.score
         p.status = Status.SCRIPTED
         p.error = ""
@@ -248,7 +250,7 @@ class Pipeline(
             .put("sources", JSONArray(p.sources.map { JSONObject().put("claim", it.claim).put("url", it.url) }))
         for (e in editors) {
             val ok = runCatching {
-                val fixed = extractJson(e.edit(json.toString(1), p.researchNotes, issues, Prompts.wordRange(p.lengthSec)).text)
+                val fixed = extractJson(e.edit(json.toString(1), p.researchNotes, issues, Prompts.wordRange(p.lengthSec, p.language)).text)
                 if (objects(fixed.optJSONArray("scenes")).size >= 3) { applyScript(p, fixed); true } else false
             }.onFailure { log("${e.name} could not fix it (${it.message?.take(70)}).") }.getOrDefault(false)
             if (ok) return true
@@ -296,7 +298,7 @@ class Pipeline(
         if (objects(draft.optJSONArray("scenes")).size < 3) throw IllegalStateException("the draft had no scenes")
         applyScript(p, draft)
         val src = { p.sources.map { it.claim + " " + it.url } }
-        var check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src())
+        var check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src(), language = p.language)
         log("Draft score: ${check.score}/100.")
         if (cancelled()) return false
         // The editor pass runs only when the checks find something (unsourced numbers, craft problems, a low
@@ -310,11 +312,11 @@ class Pipeline(
         if (needsEdit) step("Editing and fact-checking (premium)", null)
         val te = System.currentTimeMillis()
         if (needsEdit) runCatching {
-            val edited = extractJson(studio.edit(draft.toString(1), p.researchNotes, check.issues + hard + ContentGate.advice(p), Prompts.wordRange(p.lengthSec)).text)
+            val edited = extractJson(studio.edit(draft.toString(1), p.researchNotes, check.issues + hard + ContentGate.advice(p), Prompts.wordRange(p.lengthSec, p.language)).text)
             val scenes = objects(edited.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
             if (scenes.size >= 3) {
                 applyScript(p, edited)
-                check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src())
+                check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src(), language = p.language)
                 log("Edited and fact-checked: ${check.score}/100.")
             } else log("The editor's version was incomplete; keeping the draft.")
         }.onFailure { log("Editing pass failed (${it.message?.take(80)}); keeping the draft.") }
@@ -335,7 +337,7 @@ class Pipeline(
         }
         val name = studio.name
         p.writer = "$name studio"
-        check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src())
+        check = ScriptCheck.check(p.scenes, p.lengthSec, research = p.researchNotes, sources = src(), language = p.language)
         p.scriptScore = check.score
         p.status = Status.SCRIPTED
         p.error = ""
@@ -352,7 +354,7 @@ class Pipeline(
      * pasted Wikipedia sentences (3.9).
      */
     private fun ensureLength(p: Project, ai: Boolean) {
-        val range = Prompts.wordRange(p.lengthSec)
+        val range = Prompts.wordRange(p.lengthSec, p.language)
         // 3.19: a few words short is fine (the voice is a second shorter); only a clearly short script costs an AI round.
         if (words(p) >= (range.first * LENGTH_TOLERANCE).toInt()) return
         if (ai) runCatching {
@@ -387,7 +389,7 @@ class Pipeline(
     /** 3.51: the phone's playbook score (ScriptCheck, 0-100) of a raw AI reply, used to keep the best of 3 free scripts. */
     private fun scriptScore(p: Project): (String) -> Int = { text ->
         val scenes = objects(extractJson(text).optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
-        if (scenes.size < 3) -1 else ScriptCheck.check(scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }).score
+        if (scenes.size < 3) -1 else ScriptCheck.check(scenes, p.lengthSec, research = p.researchNotes, sources = p.sources.map { it.claim + " " + it.url }, language = p.language).score
     }
 
     /** 3.51: set while the first draft is written, so the free race keeps the best of 3 for that project. */
@@ -483,6 +485,7 @@ class Pipeline(
         val scenes = objects(o.optJSONArray("scenes")).map { Scene.fromJson(it) }.filter { it.say.isNotBlank() }
         if (scenes.size < 3) throw IllegalStateException("The script came back with only ${scenes.size} scenes. Try again.")
         p.scenes = scenes.toMutableList()
+        Bangla.prepare(p) // 3.58: one spelling of every Bangla letter, plain digits for charts
         if (p.scenes.first().type != "hook" && p.scenes.first().text.isBlank()) p.scenes.first().type = "hook"
         p.title = o.optString("title").ifBlank { p.topic }
         settings.addUsedTopic(p.title) // 3.31: the made title joins the no-repeat history too
@@ -498,7 +501,7 @@ class Pipeline(
             if (q.isNotBlank() && p.commentQuestion.isBlank()) p.commentQuestion = q
             val outro = p.scenes.lastOrNull()?.takeIf { it.type == "outro" }
             if (outro != null && va.isNotBlank() && vb.isNotBlank()) {
-                outro.items = listOf(va.take(28), vb.take(28))
+                outro.items = if (Bangla.has(va + vb)) listOf(Bangla.cut(va, 28), Bangla.cut(vb, 28)) else listOf(va.take(28), vb.take(28))
                 if (q.isNotBlank()) outro.text = q
             }
         }
@@ -564,7 +567,7 @@ class Pipeline(
         val gatherStart = System.currentTimeMillis()
         step("Getting the voice, pictures, clips and logos", null)
         // Scene lengths estimated from the words (the voice is recorded at the same time).
-        val est = p.scenes.map { sc -> sc.say.split(Regex("\\s+")).count { it.isNotBlank() } / Prompts.WORDS_PER_SECOND + ScenePainter.TRANSITION + 0.3 }
+        val est = p.scenes.map { sc -> sc.say.split(Regex("\\s+")).count { it.isNotBlank() } / Prompts.wordsPerSecond(p.language) + ScenePainter.TRANSITION + 0.3 }
         // Pictures and logos, matched to the script. Free sources first need no key at all.
         val finder = MediaFinder(File(context.cacheDir, "media"), settings.pexelsKey, log, pixabayKey = settings.pixabayKey, pollinationsKey = settings.pollinationsKey)
         val found = java.util.concurrent.ConcurrentHashMap<Int, SceneMedia.Lazy>()
@@ -575,7 +578,9 @@ class Pipeline(
         if (autoBrands > 0) { log("Found $autoBrands brand name(s) in the script without a logo; adding them."); store.save(p) }
         val photoScenes = p.scenes.withIndex().filter { it.value.type == "photo" }
         // The main subject of the video, for scenes that need a picture but have no search of their own.
-        val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().take(3).joinToString(" ")
+        val topicQuery = (ContentGate.topicWords(p.topic) + ContentGate.topicWords(p.title)).distinct().filterNot { Bangla.has(it) }.take(3).joinToString(" ")
+            // 3.58: a Bangla topic searches with the English words the script itself gave for its pictures.
+            .ifBlank { if (Bangla.has(p.topic + p.title)) banglaTopicQuery(p) else "" }
         val brandScenes = p.scenes.withIndex().filter { it.value.type == "logo" || it.value.brand.isNotBlank() || it.value.brands.isNotEmpty() }
         val extraLogos = java.util.concurrent.ConcurrentHashMap<Int, MutableList<Logo>>()
         // Text scenes get a relevant picture or clip behind the words (darkened so the text stays readable).
@@ -667,7 +672,7 @@ class Pipeline(
         }
         for ((i, scene) in photoScenes) jobs += pool.submit {
             if (cancelled()) return@submit
-            val query = scene.query.ifBlank { scene.text }
+            val query = scene.query.ifBlank { if (Bangla.has(scene.text)) Bangla.hints(scene.say + " " + scene.text).take(3).joinToString(" ").ifBlank { topicQuery } else scene.text }
             if (stock && scene.library.isBlank() && clipFor(i, query, est[i], scene.say)) { clips.incrementAndGet(); return@submit }
             fill(i, scene, query)
         }
@@ -758,10 +763,12 @@ class Pipeline(
         step("Recording the voice", null)
         // 3.35: a job cut off by Android keeps its voice (same script, same voice settings), so the render can go on
         // from its saved pieces instead of starting again.
-        val voiceKey = sha1("$script|${p.voice}|${settings.voiceRate}|${settings.expressiveVoice}|${settings.expressiveVoiceName}")
+        val voiceId = Voices.forVideo(p.voice, p.language)
+        val bangla = Bangla.isOn(p)
+        val voiceKey = sha1("$script|${if (bangla) "lively|$voiceId" else p.voice}|${settings.voiceRate}|${settings.expressiveVoice}|${settings.expressiveVoiceName}")
         val reused = savedVoice(dir, voiceKey)
         if (reused != null) log("Voice: using the one recorded before this job was cut off (${reused.voice}).")
-        val expressive: VoiceResult? = reused ?: if (settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
+        val expressive: VoiceResult? = reused ?: (if (bangla && settings.expressiveVoice) banglaGemini(script, dir) else null) ?: if (!bangla && settings.expressiveVoice && settings.geminiKey.isNotBlank()) runCatching {
             log("Voice: expressive Gemini voice (${settings.expressiveVoiceName})…")
             GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
         }.onFailure { log("The expressive voice is not available right now (${it.message?.take(80)}); using the Microsoft voice.") }.getOrNull() else null
@@ -770,21 +777,24 @@ class Pipeline(
         // if no natural voice answers, the video is recorded again by itself in a few minutes.
         val voice: VoiceResult = expressive ?: run {
             var lastErr = ""
-            for (attempt in 0..1) for (id in Voices.natural(p.voice)) {
+            for (attempt in 0..1) for (id in Voices.natural(voiceId)) {
                 if (cancelled()) throw IllegalStateException("Stopped")
                 try {
-                    log("Voice: ${Voices.find(p.voice).label} (Microsoft natural voice ${id.removePrefix("en-US-")})…")
-                    val first = EdgeTts.speak(script, id, settings.voiceRate, File(dir, "voice.mp3"))
+                    log("Voice: ${Voices.find(voiceId).label} (Microsoft natural voice ${id.removePrefix("en-US-")})…")
+                    // 3.58: Bangla is recorded sentence by sentence, each with its own pace and tone (BanglaVoice).
+                    fun record(rate: String) = if (bangla) BanglaVoice.speak(script, id, rate, File(dir, "voice.mp3")) else EdgeTts.speak(script, id, rate, File(dir, "voice.mp3"))
+                    val first = record(settings.voiceRate)
                     // Fit the chosen length (60 s by default): re-record slightly slower or faster, at most 12%.
                     val fit = fitRate(settings.voiceRate, first.seconds)
                     return@run if (fit != null) {
                         log(String.format("Voice is %.0f s; re-recording at %s to land in 50-60 s.", first.seconds, fit))
-                        runCatching { EdgeTts.speak(script, id, fit, File(dir, "voice.mp3")) }.getOrDefault(first)
+                        runCatching { record(fit) }.getOrDefault(first)
                     } else first
                 } catch (e: Exception) { lastErr = e.message?.take(80) ?: e.toString() }
                 if (attempt == 1) Thread.sleep(3000)
             }
-            if (settings.geminiKey.isNotBlank()) runCatching {
+            if (bangla) banglaGemini(script, dir)?.let { return@run it }
+            else if (settings.geminiKey.isNotBlank()) runCatching {
                 log("Trying the natural Gemini voice once more…")
                 return@run GeminiTts.speak(settings.geminiKey, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
             }
@@ -855,6 +865,8 @@ class Pipeline(
         val emphasisTimes = p.scenes.withIndex().mapNotNull { (i, sc) ->
             val k = MediaFinder.key(sc.emphasis)
             if (k.isEmpty()) null else timeline.words.firstOrNull { it.scene == i && MediaFinder.key(it.text) == k }?.start
+                // "ব্যাটারি" is spoken as "ব্যাটারির": the word with its ending counts too.
+                ?: if (Bangla.has(k)) timeline.words.firstOrNull { it.scene == i && MediaFinder.key(it.text).startsWith(k) }?.start else null
         }
         // Sound design cues from the scenes.
         val pops = ArrayList<Double>()
@@ -1063,15 +1075,16 @@ class Pipeline(
      * the project so a retry never asks again. Empty when it is off or no AI answers (the upload goes on in English).
      */
     private fun translations(p: Project): Map<String, com.videostudio.app.ai.Translate.Version> {
-        if (!settings.multiLanguage || settings.languages.isEmpty()) return emptyMap()
+        val languages = com.videostudio.app.ai.Translate.forVideo(p.language, settings.languages)
+        if (!settings.multiLanguage || languages.isEmpty()) return emptyMap()
         val file = File(p.dir(store.root), "translations.json")
         val title = p.ytTitle.ifBlank { p.displayTitle() }
         val lines = p.scenes.map { it.say }
-        runCatching { if (file.exists()) return com.videostudio.app.ai.Translate.parse(file.readText(), settings.languages, lines.size).takeIf { it.isNotEmpty() } ?: throw IllegalStateException() }
+        runCatching { if (file.exists()) return com.videostudio.app.ai.Translate.parse(file.readText(), languages, lines.size).takeIf { it.isNotEmpty() } ?: throw IllegalStateException() }
         step("Translating title and subtitles", null)
         val description = publishText(p, settings, forYouTube = true, credits = emptyList())
-        val out = com.videostudio.app.ai.Translate.run(settings.geminiFreeKeys, settings.geminiKey, title, description, lines, settings.languages, log)
-        if (out.isEmpty()) { log("Translations are not available right now; posting in English only."); return out }
+        val out = com.videostudio.app.ai.Translate.run(settings.geminiFreeKeys, settings.geminiKey, title, description, lines, languages, log)
+        if (out.isEmpty()) { log("Translations are not available right now; posting in ${if (Bangla.isOn(p)) "Bangla" else "English"} only."); return out }
         runCatching {
             file.writeText(org.json.JSONObject().apply {
                 out.forEach { (k, v) -> put(k, org.json.JSONObject().put("title", v.title).put("description", v.description).put("lines", JSONArray(v.lines))) }
@@ -1097,7 +1110,7 @@ class Pipeline(
         val done = ArrayList<String>()
         val female = Voices.find(p.voice).label.contains("female")
         val renderer = VideoRenderer(16, 16)
-        for (code in com.videostudio.app.ai.Translate.FIVE) {
+        for (code in com.videostudio.app.ai.Translate.five(p.language)) {
             if (cancelled()) break
             val out = File(dir, "dub_$code.m4a")
             val lines = localized[code]?.lines.orEmpty()
@@ -1105,7 +1118,7 @@ class Pipeline(
             val keyFile = File(dir, "dub_$code.key")
             if (out.exists() && runCatching { keyFile.readText() }.getOrNull() == key) { done += code; continue }
             if (lines.isEmpty()) continue
-            val name = com.videostudio.app.ai.Translate.LANGUAGES[code] ?: code
+            val name = com.videostudio.app.ai.Translate.nameOf(code)
             step("Voice in $name", null)
             val text = Speech.forVoice(lines.joinToString(" ") { it.trim() })
             val result = runCatching { dubVoice(code, text, female, plan.durationSec, File(dir, "dub_voice_$code")) }
@@ -1118,8 +1131,36 @@ class Pipeline(
             }.onFailure { log("Voice in $name: ${it.message?.take(80)}") }
             result.audio.delete()
         }
-        if (done.isNotEmpty()) log("Voice languages ready: ${done.joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }}.")
+        if (done.isNotEmpty()) log("Voice languages ready: ${done.joinToString { com.videostudio.app.ai.Translate.nameOf(it) }}.")
         return done
+    }
+
+    /** 3.58: the language the video itself speaks, for YouTube (anything but Bangla stays "en", as before). */
+    private fun original(p: Project) = if (Bangla.isOn(p)) Bangla.CODE else "en"
+
+    /** English picture words for a video with a Bangla topic: the search or article its scenes name most. */
+    private fun banglaTopicQuery(p: Project): String =
+        (p.scenes.map { it.wiki.trim() }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            ?: p.scenes.firstOrNull { it.query.isNotBlank() }?.query ?: Bangla.hints(p.topic + " " + p.title).take(3).joinToString(" ")).take(60)
+
+    /**
+     * 3.58: Gemini's voice in Bangla (independent tests put it among the two most human Bangla voices): the free keys first, the paid one last. A take
+     * that is far too short or too long for its words (a known slip with Bangla) is thrown away.
+     */
+    private fun banglaGemini(script: String, dir: File): VoiceResult? {
+        val keys = (settings.geminiFreeKeys + settings.geminiKey).filter { it.isNotBlank() }.distinct()
+        for (k in keys) {
+            if (cancelled()) return null
+            val r = runCatching {
+                log("Voice: expressive Gemini voice in Bangla (${settings.expressiveVoiceName})…")
+                GeminiTts.speak(k, script, settings.expressiveVoiceName, File(dir, "voice.wav"))
+            }.onFailure { log("The Gemini voice is not available right now (${it.message?.take(80)}).") }.getOrNull() ?: continue
+            val words = script.split(Regex("\\s+")).count { it.isNotBlank() }
+            if (r.seconds > 0 && words / r.seconds in 1.7..3.6) return r
+            log(String.format("The Gemini voice read %d words in %.0f s, which is not right; using another voice.", words, r.seconds))
+            return null
+        }
+        return null
     }
 
     /** One language's voice, fitted to the video: Gemini's natural voice first (free keys, then paid), Microsoft's next. */
@@ -1168,11 +1209,11 @@ class Pipeline(
         if (id == null) return "YouTube languages: the video is not on the channel yet; added by itself later."
         val localized = translations(p)
         if (localized.isEmpty()) return "YouTube languages: translations not available right now; tried again later."
-        val err = yt.setLocalizations(id, localized.mapValues { it.value.title to it.value.description })
+        val err = yt.setLocalizations(id, localized.mapValues { it.value.title to it.value.description }, language = original(p))
         if (err != null) return "YouTube languages: $err"
         addSubtitles(p, id, localized)
         mark.writeText(id)
-        val line = "YouTube: title, description and subtitles in ${localized.size} more languages (${localized.keys.take(5).joinToString { com.videostudio.app.ai.Translate.LANGUAGES[it] ?: it }}…)."
+        val line = "YouTube: title, description and subtitles in ${localized.size} more languages (${localized.keys.take(5).joinToString { com.videostudio.app.ai.Translate.nameOf(it) }}…)."
         log(line)
         return line
     }
@@ -1183,10 +1224,10 @@ class Pipeline(
         val spans = runCatching { com.videostudio.app.ai.Translate.readSpans(File(p.dir(store.root), "spans.json").readText()) }.getOrDefault(emptyList())
         if (spans.size != p.scenes.size) { log("Subtitles: render the video again to add subtitle tracks."); return }
         val yt = YouTube(settings)
-        val tracks = listOf("en" to p.scenes.map { it.say }) + localized.filter { it.value.lines.isNotEmpty() }.map { it.key to it.value.lines }.take(settings.subtitleTracks)
+        val tracks = listOf(original(p) to p.scenes.map { it.say }) + localized.filter { it.value.lines.isNotEmpty() }.map { it.key to it.value.lines }.take(settings.subtitleTracks)
         var added = 0
         for ((code, lines) in tracks) {
-            val name = if (code == "en") "English" else com.videostudio.app.ai.Translate.LANGUAGES[code] ?: code
+            val name = com.videostudio.app.ai.Translate.nameOf(code)
             val err = yt.addCaption(videoId, code, name, com.videostudio.app.ai.Translate.srt(lines, spans))
             if (err == null) added++ else { log("Subtitles ($name): $err"); if (err == YouTube.NEEDS_SIGN_IN) break }
         }
@@ -1376,7 +1417,7 @@ class Pipeline(
         val result = YouTube(settings).upload(
             video, p.ytTitle.ifBlank { p.displayTitle() }, publishText(p, settings, forYouTube = true, credits = credits(p.dir(store.root))),
             p.hashtags, visibility, settings.aiLabel, p.madeForKids, p.paidPromotion,
-            localizations = localized.mapValues { it.value.title to it.value.description },
+            language = original(p), localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Uploading to YouTube", it) }
         addSubtitles(p, result.id, localized)
         if (localized.isNotEmpty()) runCatching { File(p.dir(store.root), "yt_languages.txt").writeText(result.id) }
@@ -1401,7 +1442,7 @@ class Pipeline(
             video, p.ytTitle.ifBlank { p.displayTitle() }, publishText(p, settings, forYouTube = true, credits = credits(p.dir(store.root))),
             p.hashtags, "private", settings.aiLabel, p.madeForKids, p.paidPromotion,
             publishAt = java.time.Instant.ofEpochMilli(p.scheduledAt),
-            localizations = localized.mapValues { it.value.title to it.value.description },
+            language = original(p), localizations = localized.mapValues { it.value.title to it.value.description },
         ) { step("Scheduling on YouTube", it) }
         addSubtitles(p, result.id, localized)
         if (localized.isNotEmpty()) runCatching { File(p.dir(store.root), "yt_languages.txt").writeText(result.id) }
@@ -1454,25 +1495,26 @@ class Pipeline(
         /** Caption / description text. YouTube also gets the sources; everything gets the hashtags. */
         fun publishText(p: Project, s: Settings, forYouTube: Boolean = false, credits: List<String> = emptyList()): String {
             val sb = StringBuilder()
+            val bn = Bangla.isOn(p)
             if (!forYouTube) sb.append(p.ytTitle.ifBlank { p.displayTitle() }).append("\n\n")
             if (p.description.isNotBlank()) sb.append(p.description.trim()).append("\n\n")
             if (p.commentQuestion.isNotBlank()) sb.append(p.commentQuestion.trim()).append("\n\n")
             if (forYouTube && p.sources.isNotEmpty()) {
-                sb.append("Sources:\n")
+                sb.append(if (bn) "তথ্যসূত্র:\n" else "Sources:\n")
                 for (src in p.sources.take(8)) sb.append("• ").append(src.claim.take(80)).append(" — ").append(src.url).append("\n")
                 sb.append("\n")
             }
-            if (p.sensitive == "health") sb.append("For information only, not medical advice.\n\n")
-            if (p.sensitive == "finance") sb.append("For information only, not financial advice.\n\n")
-            if (p.paidPromotion) sb.append("Includes paid promotion.\n\n")
+            if (p.sensitive == "health") sb.append((if (bn) Bangla.NOT_MEDICAL else "For information only, not medical advice.") + "\n\n")
+            if (p.sensitive == "finance") sb.append((if (bn) Bangla.NOT_FINANCIAL else "For information only, not financial advice.") + "\n\n")
+            if (p.paidPromotion) sb.append((if (bn) Bangla.PAID else "Includes paid promotion.") + "\n\n")
             if (credits.isNotEmpty()) {
                 if (forYouTube) {
-                    sb.append("Picture credits:\n")
+                    sb.append(if (bn) "ছবির সূত্র:\n" else "Picture credits:\n")
                     for (c in credits.distinct().take(12)) sb.append("• ").append(c).append("\n")
                     sb.append("\n")
-                } else sb.append(YouTubeCheck.shortCredits(credits)).append("\n\n")
+                } else sb.append(YouTubeCheck.shortCredits(credits).let { if (bn) Bangla.credits(it) else it }).append("\n\n")
             }
-            if (s.aiLabel && s.aiLabelText.isNotBlank()) sb.append(s.aiLabelText.trim()).append("\n\n")
+            if (s.aiLabel && s.aiLabelText.isNotBlank()) sb.append(if (bn) Bangla.aiLabel(s.aiLabelText) else s.aiLabelText.trim()).append("\n\n")
             sb.append((p.hashtags + if (forYouTube) listOf("shorts") else emptyList()).distinct().joinToString(" ") { "#$it" })
             return sb.toString().trim()
         }

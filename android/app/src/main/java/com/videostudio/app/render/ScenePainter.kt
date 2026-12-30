@@ -21,6 +21,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import com.videostudio.app.ai.Logo
+import com.videostudio.app.ai.Bangla
 import com.videostudio.app.data.Scene
 import java.util.Locale
 import kotlin.math.PI
@@ -113,14 +114,28 @@ class ScenePainter(
     /** The time of the frame being drawn, for animated emoji. */
     private var now = 0.0
 
-    private val black: Typeface = runCatching { Typeface.createFromAsset(context.assets, "fonts/Inter-Black.otf") }
+    /** 3.58: a Bangla video: Bengali lettering, digits and fixed words everywhere on screen. Other videos are untouched. */
+    private val bn: Boolean = Bangla.line(scenes.joinToString(" ") { it.say })
+    private fun tr(s: String): String = if (bn) Bangla.label(s) else s
+    /** Counted-up amounts: "১২ লাখ" and "৩ কোটি", the way Bangladesh reads them. */
+    private fun amount(v: Double): String = when {
+        bn && kotlin.math.abs(v) >= 1e5 -> Bangla.money(v, "")
+        v % 1.0 == 0.0 -> String.format(Locale.US, "%,d", v.toLong())
+        else -> String.format(Locale.US, "%.1f", v)
+    }
+    private fun font(context: Context, name: String): Typeface = Typeface.createFromAsset(context.assets, "fonts/$name")
+
+    private val black: Typeface = runCatching { if (bn) font(context, "AnekBangla-ExtraBold.ttf") else Typeface.createFromAsset(context.assets, "fonts/Inter-Black.otf") }
         .getOrElse { Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
     /** Headline and caption lettering: a different free (OFL) display font for each caption style. */
     private val display: Typeface = runCatching {
-        Typeface.createFromAsset(context.assets, "fonts/" + if (look.paper) "PermanentMarker-Regular.ttf" else DISPLAY_FONTS[look.captions % DISPLAY_FONTS.size])
+        if (bn) font(context, if (look.paper) "BalooDa2-ExtraBold.ttf" else BANGLA_FONTS[look.captions % BANGLA_FONTS.size])
+        else Typeface.createFromAsset(context.assets, "fonts/" + if (look.paper) "PermanentMarker-Regular.ttf" else DISPLAY_FONTS[look.captions % DISPLAY_FONTS.size])
     }.getOrElse { black }
-    private val bold: Typeface = runCatching { Typeface.createFromAsset(context.assets, "fonts/Inter-ExtraBold.otf") }
+    private val bold: Typeface = runCatching { if (bn) font(context, "HindSiliguri-Bold.ttf") else Typeface.createFromAsset(context.assets, "fonts/Inter-ExtraBold.otf") }
         .getOrElse { Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+
+    init { if (bn) scene3d.speakBangla(bold) }
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -198,13 +213,14 @@ class ScenePainter(
     /** A text block that fits [maxWidth] x [maxHeight], shrinking the font until it does. */
     private fun block(
         key: String,
-        text: CharSequence,
+        raw: CharSequence,
         face: Typeface,
         startSize: Float,
         maxWidth: Float,
         maxHeight: Float,
         color: Int = palette.text,
     ): StaticLayout {
+        val text: CharSequence = if (raw is String) tr(raw) else raw
         val cacheKey = "$key|$text|$startSize|$maxWidth|$maxHeight|$color"
         layouts[cacheKey]?.let { return it }
         var size = startSize
@@ -296,7 +312,8 @@ class ScenePainter(
         c.restore()
     }
 
-    private fun highlighted(text: String, word: String, base: Int, hi: Int): CharSequence {
+    private fun highlighted(rawText: String, rawWord: String, base: Int, hi: Int): CharSequence {
+        val text = tr(rawText); val word = tr(rawWord)
         val s = SpannableString(text)
         s.setSpan(ForegroundColorSpan(base), 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
         if (word.isNotBlank()) {
@@ -735,7 +752,7 @@ class ScenePainter(
         c.translate(W / 2, 230f)
         c.scale(s, s)
         card(c, -w / 2, -38f, w / 2, 38f, palette.accent, 38f)
-        c.drawText(label, -w / 2 + 32f, 14f, tp)
+        c.drawText(tr(label), -w / 2 + 32f, 14f, tp)
         c.restore()
     }
 
@@ -751,7 +768,7 @@ class ScenePainter(
         val pop = outBack((t - g.start) / 0.18).toFloat()
         tp.typeface = display
         tp.textSize = if (style == 1) 86f else 82f
-        val texts = g.words.map { upper(it.text.trim()) }
+        val texts = g.words.map { tr(upper(it.text.trim())) }
         val space = tp.measureText(" ")
         var widths = texts.map { tp.measureText(it) }
         var total = widths.sum() + (texts.size - 1) * space
@@ -967,7 +984,7 @@ class ScenePainter(
             tp.color = Color.BLACK
             tp.alpha = alpha
             tp.textAlign = Paint.Align.CENTER
-            c.drawText(if (numbered) "${i + 1}" else "✓", 170f, cy + 18f, tp)
+            c.drawText(tr(if (numbered) "${i + 1}" else "✓"), 170f, cy + 18f, tp)
             tp.textAlign = Paint.Align.LEFT
             val text = block("item$i", item, bold, 60f, 700f, rowH - 40f)
             c.save()
@@ -1019,7 +1036,7 @@ class ScenePainter(
         tp.textSize = 54f
         tp.color = color
         tp.textAlign = Paint.Align.LEFT
-        c.drawText("$mark  ${upper(title)}", 140f, top + 90f, tp)
+        c.drawText(tr("$mark  ${upper(tr(title))}"), 140f, top + 90f, tp)
         drawBlock(c, block("cmp$title", body, bold, 70f, zoneW - 100f, h - 160f), W / 2, top + 110f + (h - 110f) / 2)
         // Cross out the myth once the fact appears.
         if (strike && lt > second + 0.2) {
@@ -1277,8 +1294,8 @@ class ScenePainter(
         // 3.34, owner: "Zack D. Films style everywhere in the 3D half" (the top half keeps its pictures): every built-in
         // shot now stands in the bright studio sky too, with solid, real-looking surfaces (no neon tunnels or wireframes).
         val insideView = clip == null
-        scene3d.stage = look.stage; scene3d.labels = englishVideo
-        scene3d.words = listOf(sc.say, sc.text, sc.value).joinToString(" "); scene3d.person = index + sc.say.length
+        scene3d.stage = look.stage; scene3d.labels = englishVideo || bn
+        scene3d.words = Bangla.forMatching(listOf(sc.say, sc.text, sc.value).joinToString(" ")); scene3d.person = index + sc.say.length
         if (insideView) scene3d.studioSky(c, r, shots.getOrElse(index) { 10 }, lt) else stageBackdrop(c, r, look.stage, lt)
         if (clip != null) {
             // 3.22: a real 3D-rendered animation (Zach D Films-style), cover-cropped with a slow cinematic push-in.
@@ -1413,7 +1430,7 @@ class ScenePainter(
                 for (col in 0 until 30) { val x = 18f + col * 36f; val speed = 120f + (col * 37) % 160; val head = r.top + ((t * speed + col * 211) % (r.height() + 300f)) - 150f
                     for (k in 0 until 14) { val y = head - k * 28f; if (y < r.top || y > r.bottom) continue
                         tp.color = if (k == 0) Color.argb(230, 220, 255, 230) else withAlpha(Color.rgb(57, 255, 122), (200 * (1 - k / 14f)).toInt())
-                        c.drawText(((col * 7 + k * 13 + (t * 8).toInt()) % 36).let { if (it < 10) ('0' + it).toString() else ('A' + it - 10).toString() }, x, y, tp) } }
+                        c.drawText(tr(((col * 7 + k * 13 + (t * 8).toInt()) % 36).let { if (it < 10) ('0' + it).toString() else ('A' + it - 10).toString() }), x, y, tp) } }
                 tp.textAlign = Paint.Align.LEFT; tp.typeface = bold
             }
             10 -> { // data tunnel: frames rushing towards the viewer
@@ -1520,7 +1537,7 @@ class ScenePainter(
     private fun label3d(s: Scene): String = when (s.type.lowercase(Locale.ROOT)) {
         "question" -> "?"
         "stat" -> Regex("[$€£]?\\d[\\d.,]*\\s?[%KMBkmb+x]?").find(s.value.ifBlank { s.text })?.value?.trim() ?: "?"
-        else -> (s.highlight.ifBlank { s.text.split(" ").maxByOrNull { it.length } ?: "" }).uppercase(Locale.ROOT).filter { it.isLetterOrDigit() || it in "%$+" }.ifBlank { "?" }
+        else -> (s.highlight.ifBlank { s.text.split(" ").maxByOrNull { it.length } ?: "" }).uppercase(Locale.ROOT).filter { it.isLetterOrDigit() || it in "%$+" || bn && !it.isWhitespace() && it.category.code.startsWith("M") }.ifBlank { "?" }
     }
 
     /** The viewer is the judge: the verdict question and two answer cards (A / B) to comment. */
@@ -1532,25 +1549,26 @@ class ScenePainter(
         emoji(c, e, W / 2, 430f + (sin(4 * lt) * 8).toFloat(), outBack(lt / 0.45).toFloat() * 170f)
         drawBlock(c, block(key, upper(s.text.ifBlank { s.say }), display, 96f, zoneW, 300f), W / 2, 680f, clamp((lt - 0.1) / 0.3).toFloat())
         val cols = listOf(palette.accent, palette.accent2)
+        val up = if (bn && split3d) 50f else if (bn) 24f else 0f // Bengali letters are taller: the note stays clear of the caption
         for (k in 0..1) {
             val a = clamp((lt - 0.45 - k * 0.2) / 0.3).toFloat()
             if (a <= 0f) continue
             val pop = spring((lt - 0.45 - k * 0.2) / 0.5).toFloat()
-            val top = 860f + k * 150f
+            val top = 860f - up + k * (if (bn) 138f else 150f)
             c.save(); c.scale(pop, pop, W / 2, top + 55f)
             card(c, SIDE, top, W - SIDE, top + 116f, withAlpha(Color.rgb(20, 20, 28), (210 * a).toInt()), 30f)
             fill.shader = null; fill.color = withAlpha(cols[k], (255 * a).toInt())
             c.drawCircle(SIDE + 62f, top + 58f, 40f, fill)
             tp.typeface = black; tp.textSize = 52f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(Color.BLACK, (255 * a).toInt())
-            c.drawText(if (k == 0) "A" else "B", SIDE + 62f, top + 76f, tp)
+            c.drawText(tr(if (k == 0) "A" else "B"), SIDE + 62f, top + 76f, tp)
             tp.typeface = bold; tp.textSize = 50f; tp.textAlign = Paint.Align.LEFT; tp.color = withAlpha(Color.WHITE, (255 * a).toInt())
-            c.drawText(TextUtils.ellipsize(s.items[k], tp, zoneW - 150f, TextUtils.TruncateAt.END).toString(), SIDE + 130f, top + 76f, tp)
+            c.drawText(tr(TextUtils.ellipsize(s.items[k], tp, zoneW - 150f, TextUtils.TruncateAt.END).toString()), SIDE + 130f, top + 76f, tp)
             c.restore()
         }
         val b = clamp((lt - 1.0) / 0.3).toFloat()
         if (b > 0f) {
             tp.typeface = bold; tp.textSize = 44f; tp.textAlign = Paint.Align.CENTER; tp.color = withAlpha(readable(palette.text), (255 * b).toInt())
-            c.drawText(footer, W / 2, if (split3d) 1158f else 1210f, tp)
+            c.drawText(tr(footer), W / 2, (if (split3d) 1158f else 1210f) - up - (if (bn) 12f else 0f), tp)
             tp.textAlign = Paint.Align.LEFT
         }
     }
@@ -1612,7 +1630,7 @@ class ScenePainter(
         drawLogoTile(c, logo, W / 2 - w / 2 + h / 2 + 6f, cy, h - 20f, -1f)
         tp.color = Color.WHITE
         tp.textAlign = Paint.Align.LEFT
-        c.drawText(name, W / 2 - w / 2 + h + 20f, cy + 18f, tp)
+        c.drawText(tr(name), W / 2 - w / 2 + h + 20f, cy + 18f, tp)
         c.restore()
     }
 
@@ -1643,7 +1661,7 @@ class ScenePainter(
         fun norm(t: String) = t.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
         return DoubleArray(row.size) { k ->
             val parts = row[k].title.split(' ', '-', '.').map(::norm).filter { it.length >= 2 }
-            val hit = words.firstOrNull { w -> val n = norm(w.text); n.isNotEmpty() && parts.any { it == n || (n.length >= 4 && it.startsWith(n)) } }
+            val hit = words.firstOrNull { w -> if (bn && Bangla.names(w.text, row[k].title)) return@firstOrNull true; val n = norm(w.text); n.isNotEmpty() && parts.any { it == n || (n.length >= 4 && it.startsWith(n)) } }
             if (hit == null) -1.0 else (hit.start - span.start - 0.08).coerceAtLeast(0.0)
         }
     }
@@ -1654,6 +1672,7 @@ class ScenePainter(
     private fun parseItem(item: String): Pair<String, Double?> {
         val i = item.lastIndexOf(':')
         if (i <= 0) return item to null
+        if (bn) return item.substring(0, i).trim() to Bangla.amount(item.substring(i + 1)) // "70 লাখ" against "2 কোটি"
         val num = Regex("-?[0-9][0-9,]*\\.?[0-9]*").find(item.substring(i + 1))?.value?.replace(",", "")?.toDoubleOrNull()
         return item.substring(0, i).trim() to num
     }
@@ -1683,9 +1702,9 @@ class ScenePainter(
             val y = top + i * rowH
             tp.typeface = bold
             tp.textSize = 56f
-            tp.color = withAlpha(Color.WHITE, (255 * min(1f, grow * 2)).toInt())
+            tp.color = withAlpha(readable(Color.WHITE), (255 * min(1f, grow * 2)).toInt()) // white on paper could not be read
             tp.textAlign = Paint.Align.LEFT
-            c.drawText(label.take(26), barLeft, y + 54f, tp)
+            c.drawText(tr((if (bn) Bangla.cut(label, 26) else label.take(26))), barLeft, y + 54f, tp)
             val frac = ((v ?: 0.0) / maxV).toFloat().coerceIn(0.03f, 1f)
             val bw = barMax * frac * grow
             val by = y + 76f
@@ -1696,14 +1715,14 @@ class ScenePainter(
             c.drawRoundRect(rect, 18f, 18f, fill)
             fill.shader = null
             val shown = (v ?: 0.0) * grow
-            val txt = if ((v ?: 0.0) % 1.0 == 0.0) String.format(Locale.US, "%,d", shown.toLong()) else String.format(Locale.US, "%.1f", shown)
+            val txt = tr(if ((v ?: 0.0) % 1.0 == 0.0) amount(kotlin.math.floor(shown)) else amount(shown).let { if (it.contains('.') || bn) it else "$it.0" })
             tp.typeface = black
             tp.textSize = 58f
             tp.color = Color.WHITE
             val tw = tp.measureText(txt)
             val inside = bw > tw + 40f
             tp.color = if (inside) Color.BLACK else Color.WHITE
-            c.drawText(txt, if (inside) barLeft + bw - tw - 20f else barLeft + bw + 16f, by + bh / 2 + 20f, tp)
+            c.drawText(tr(txt), if (inside) barLeft + bw - tw - 20f else barLeft + bw + 16f, by + bh / 2 + 20f, tp)
         }
     }
 
@@ -1741,7 +1760,7 @@ class ScenePainter(
             tp.textSize = 70f
             tp.color = palette.accent
             tp.textAlign = Paint.Align.LEFT
-            c.drawText(when_.take(16), lineX + 60f, y + 24f, tp)
+            c.drawText(tr((if (bn) Bangla.cut(when_, 16) else when_.take(16))), lineX + 60f, y + 24f, tp)
             if (what.isNotBlank()) {
                 val body = block("tl$i", what, bold, 62f, W - lineX - 60f - SIDE, step - 90f)
                 c.save()
@@ -1783,7 +1802,7 @@ class ScenePainter(
         tp.textSize = 260f
         tp.color = withAlpha(palette.accent, 90)
         tp.textAlign = Paint.Align.CENTER
-        c.drawText("\u201C", W / 2, cy - 40f, tp)
+        c.drawText(tr("\u201C"), W / 2, cy - 40f, tp)
         tp.textAlign = Paint.Align.LEFT
         val a = clamp((lt - 0.15) / 0.35).toFloat()
         val textCy = if (m != null) cy + 160f else cy + 60f
@@ -1805,7 +1824,7 @@ class ScenePainter(
         )
         val a = clamp((lt - 0.5) / 0.3).toFloat()
         if (a > 0f) {
-            val label = "COMMENT BELOW 👇"
+            val label = tr("COMMENT BELOW 👇")
             tp.typeface = bold
             tp.textSize = 52f
             val half = (tp.measureText(label) + 80f) / 2
@@ -1817,7 +1836,7 @@ class ScenePainter(
             tp.color = Color.BLACK
             tp.alpha = alpha
             tp.textAlign = Paint.Align.CENTER
-            c.drawText(label, W / 2, 1168f, tp)
+            c.drawText(tr(label), W / 2, 1168f, tp)
             tp.textAlign = Paint.Align.LEFT
             c.restore()
         }
@@ -1837,13 +1856,13 @@ class ScenePainter(
     /** When the hook's key word is spoken (its emphasis word, else its last word). */
     private val hookWordAt: Double = run {
         val end = timeline.spans.firstOrNull()?.end ?: 0.0
-        emphasisTimes.firstOrNull { it < end } ?: timeline.words.lastOrNull { it.scene == 0 }?.start ?: 0.6
+        emphasisTimes.firstOrNull { it < end } ?: timeline.words.filter { it.scene == 0 }.let { w -> if (bn) w.dropLast(1).ifEmpty { w }.maxByOrNull { if (Bangla.nfc(it.text).startsWith("আপন")) 0 else it.text.length } else w.lastOrNull() }?.start ?: 0.6 // a Bangla line ends on its verb
     }
 
     private val hookWord: String = run {
         val w = timeline.words.firstOrNull { it.scene == 0 && kotlin.math.abs(it.start - hookWordAt) < 1e-6 }?.text
             ?: scenes.firstOrNull()?.emphasis ?: ""
-        upper(w.trim(',', '.', '!', '?', ';', ':', '"'))
+        upper(w.trim(',', '.', '!', '?', ';', ':', '"', '।'))
     }
 
     private data class Bit(val angle: Double, val speed: Double, val size: Float, val color: Int, val shape: Int, val spin: Double)
@@ -1971,7 +1990,7 @@ class ScenePainter(
             c.drawRoundRect(rect, 26f, 26f, stroke)
             tp.color = Color.rgb(20, 20, 20)
             tp.textAlign = Paint.Align.CENTER
-            c.drawText(hookWord, 0f, 34f, tp)
+            c.drawText(tr(hookWord), 0f, 34f, tp)
             tp.textAlign = Paint.Align.LEFT
             c.restore()
         }
@@ -2314,7 +2333,7 @@ class ScenePainter(
             fill.shader = null; fill.color = withAlpha(colors[i % colors.size], (255 * a).toInt())
             c.drawRoundRect(SIDE, y - 34f, SIDE + 44f, y + 10f, 10f, 10f, fill)
             tp.typeface = bold; tp.textSize = 46f; tp.color = withAlpha(palette.text, (255 * a).toInt()); tp.textAlign = Paint.Align.LEFT
-            c.drawText(TextUtils.ellipsize("$label  ${String.format(Locale.US, "%.0f%%", v ?: 0.0)}", tp, zoneW - 70f, TextUtils.TruncateAt.END).toString(), SIDE + 66f, y, tp)
+            c.drawText(tr(TextUtils.ellipsize("$label  ${String.format(Locale.US, "%.0f%%", v ?: 0.0)}", tp, zoneW - 70f, TextUtils.TruncateAt.END).toString()), SIDE + 66f, y, tp)
             y += 64f
         }
     }
@@ -2340,13 +2359,13 @@ class ScenePainter(
             if (prog < i - 0.05f) return@forEachIndexed
             fill.shader = null; fill.color = palette.accent2; c.drawCircle(p[0], p[1], 16f, fill)
             tp.color = palette.text
-            c.drawText(Regex("\\b(1[5-9]|20)\\d\\d\\b").find(parsed[i].first)?.value ?: parsed[i].first.take(6), p[0], b + 56f, tp)
+            c.drawText(tr(Regex("\\b(1[5-9]|20)\\d\\d\\b").find(parsed[i].first)?.value ?: (if (bn) Bangla.cut(parsed[i].first, 6) else parsed[i].first.take(6))), p[0], b + 56f, tp)
         }
         if (prog >= pts.size - 1.05f) {
             val last = pts.last(); val v = values.last()
-            val txt = if (v % 1.0 == 0.0) String.format(Locale.US, "%,d", v.toLong()) else String.format(Locale.US, "%.1f", v)
+            val txt = amount(v)
             tp.textSize = 64f; tp.color = palette.accent2; tp.typeface = black
-            c.drawText(txt, last[0] - 40f, last[1] - 40f, tp)
+            c.drawText(tr(txt), last[0] - 40f, last[1] - 40f, tp)
         }
         tp.textAlign = Paint.Align.LEFT
     }
@@ -2433,7 +2452,7 @@ class ScenePainter(
     /** Marker captions: ink words; the spoken word gets a yellow highlighter swipe, punch words go red. */
     private fun markerCaptions(c: Canvas, t: Double) {
         val g = timeline.captionAt(t) ?: return
-        val texts = g.words.map { it.text.trim() }
+        val texts = g.words.map { tr(it.text.trim()) }
         tp.typeface = display
         tp.textSize = 80f
         tp.style = Paint.Style.FILL
@@ -2505,7 +2524,7 @@ class ScenePainter(
         tp.textAlign = Paint.Align.CENTER
         val layout = lines.mapIndexed { i, line ->
             val emph = line.any { w -> emphasisTimes.any { kotlin.math.abs(it - w.start) < 1e-6 } }
-            val text = upper(line.joinToString(" ") { it.text.trim(',', '.', '!', '?', ';', ':') })
+            val text = upper(line.joinToString(" ") { it.text.trim(',', '.', '!', '?', ';', ':', '।') })
             var size = if (emph) 230f else if (i % 2 == 0) 170f else 130f
             tp.textSize = size
             val w = tp.measureText(text)
@@ -2533,7 +2552,7 @@ class ScenePainter(
             val sc = if (isNew) 1.45f - 0.45f * k else 1f
             c.scale(sc, sc)
             if (isNew) c.rotate((1 - k) * -4f)
-            c.drawText(text, 0f, size * 0.35f, tp)
+            c.drawText(tr(text), 0f, size * 0.35f, tp)
             c.restore()
         }
         tp.textAlign = Paint.Align.LEFT
@@ -2580,7 +2599,7 @@ class ScenePainter(
         fill.color = palette.accent
         c.drawRect(l + 60f, t + 56f, l + 72f, t + 120f, fill)
         tp.typeface = bold; tp.textSize = 40f; tp.color = Color.rgb(60, 60, 70); tp.textAlign = Paint.Align.LEFT
-        c.drawText(TextUtils.ellipsize(s.label.ifBlank { "Source" }.uppercase(Locale.ROOT), tp, cw - 160f, TextUtils.TruncateAt.END).toString(), l + 96f, t + 102f, tp)
+        c.drawText(tr(TextUtils.ellipsize(s.label.ifBlank { tr("Source") }.uppercase(Locale.ROOT), tp, cw - 160f, TextUtils.TruncateAt.END).toString()), l + 96f, t + 102f, tp)
         // Grey "other text" lines around the quote.
         fill.color = Color.rgb(222, 222, 226)
         for (i in 0 until 2) c.drawRoundRect(l + 60f, t + 160f + i * 34f, l + cw - 60f - i * 140f, t + 176f + i * 34f, 8f, 8f, fill)
@@ -2721,7 +2740,7 @@ class ScenePainter(
             c.drawRoundRect(rect, 24f, 24f, fill)
             tp.typeface = black; tp.textSize = rowH * 0.55f; tp.color = withAlpha(Color.rgb(20, 20, 20), (255 * a).toInt())
             tp.textAlign = Paint.Align.CENTER
-            c.drawText(t, SIDE - 40f + rowH / 2, y + rowH / 2 + rowH * 0.2f, tp)
+            c.drawText(tr(t), SIDE - 40f + rowH / 2, y + rowH / 2 + rowH * 0.2f, tp)
             tp.textAlign = Paint.Align.LEFT
             used[t] = SIDE - 40f + rowH + 20f
         }
@@ -2744,7 +2763,7 @@ class ScenePainter(
             rect.set(x, y + 18f, x + w, y + rowH - 18f)
             c.drawRoundRect(rect, 20f, 20f, fill)
             tp.color = palette.text
-            c.drawText(label, x + 22f, y + rowH / 2 + tp.textSize * 0.35f, tp)
+            c.drawText(tr(label), x + 22f, y + rowH / 2 + tp.textSize * 0.35f, tp)
             c.restore()
         }
     }
@@ -2922,11 +2941,11 @@ class ScenePainter(
             fill.shader = null
             emoji(c, "💬", 145f, top + 85f, 54f)
             tp.typeface = bold; tp.textSize = 42f; tp.color = palette.text; tp.textAlign = Paint.Align.LEFT
-            c.drawText("New comment", 220f, top + 78f, tp)
+            c.drawText(tr("New comment"), 220f, top + 78f, tp)
             tp.typeface = bold; tp.textSize = 34f; tp.color = palette.muted
-            c.drawText("now", W - 170f, top + 78f, tp)
+            c.drawText(tr("now"), W - 170f, top + 78f, tp)
             tp.textSize = 38f; tp.color = palette.text
-            c.drawText(TextUtils.ellipsize(s.text.ifBlank { s.say }, tp, W - 320f, TextUtils.TruncateAt.END).toString(), 220f, top + 128f, tp)
+            c.drawText(tr(TextUtils.ellipsize(s.text.ifBlank { s.say }, tp, W - 320f, TextUtils.TruncateAt.END).toString()), 220f, top + 128f, tp)
         }
         // Comment box with the cursor tapping send.
         val a = clamp((lt - 0.5) / 0.3).toFloat()
@@ -2934,7 +2953,7 @@ class ScenePainter(
             val top = 1070f
             glassCard(c, SIDE - 20f, top, W - SIDE + 20f, top + 110f, 55f, a)
             tp.typeface = bold; tp.textSize = 44f; tp.color = withAlpha(palette.muted, (Color.alpha(palette.muted) * a).toInt())
-            c.drawText("Add a comment…", SIDE + 30f, top + 70f, tp)
+            c.drawText(tr("Add a comment…"), SIDE + 30f, top + 70f, tp)
             val bx = W - SIDE - 30f; val by = top + 55f
             fill.color = withAlpha(palette.accent, (255 * a).toInt())
             c.drawCircle(bx, by, 38f, fill)
@@ -2948,7 +2967,7 @@ class ScenePainter(
     /** Blur-in kinetic captions on a glass pill: words slide up out of a blur; punch words get a gradient. */
     private fun glassCaptions(c: Canvas, t: Double) {
         val g = timeline.captionAt(t) ?: return
-        val texts = g.words.map { it.text.trim() }
+        val texts = g.words.map { tr(it.text.trim()) }
         tp.typeface = bold
         tp.textSize = 76f
         tp.style = Paint.Style.FILL
@@ -3037,6 +3056,8 @@ class ScenePainter(
         const val OUTRO_BANNER = 0.35
         const val OUTRO_CLICK = 1.25
 
+        /** 3.58: the Bangla display letters (all free, OFL). */
+        val BANGLA_FONTS = listOf("AnekBangla-ExtraBold.ttf", "BalooDa2-ExtraBold.ttf", "HindSiliguri-Bold.ttf")
         val DISPLAY_FONTS = listOf("Poppins-ExtraBold.ttf", "Anton-Regular.ttf", "ArchivoBlack-Regular.ttf", "BebasNeue-Regular.ttf")
 
         fun itemDelays(n: Int, dur: Double): List<Double> {

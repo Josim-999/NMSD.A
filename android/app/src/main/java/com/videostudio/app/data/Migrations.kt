@@ -12,7 +12,16 @@ import android.content.Context
  */
 object Migrations {
     /** Version of the stored data this app writes. 1 = Video Studio 1.0 to 1.3. */
-    const val CURRENT = 2
+    const val CURRENT = 3
+
+    /**
+     * 3.58, owner: "everything should be in Bengali language": new videos are in Bangla from now on, with a Dhaka voice.
+     * Once only (English stays one tap away), and videos already made keep their own language.
+     */
+    fun toBangla(prefs: android.content.SharedPreferences) {
+        prefs.edit().putString("language", "Bangla").putString("voice", "bn-BD-PradeepNeural").putBoolean(BANGLA_FLAG, true).apply()
+    }
+    const val BANGLA_FLAG = "bangla_v358"
 
     fun run(context: Context, store: ProjectStore) {
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -29,7 +38,8 @@ object Migrations {
             // 3.1: every video gets a different look and colour palette: all looks and Auto palette.
             prefs.edit().putString("look_mode", "mix").putString("palette", "auto").apply()
         }
-        // Future steps go here: if (from < 3) { ... }
+        if (from < 3) toBangla(prefs)
+        // Future steps go here: if (from < 4) { ... }
         store.reload()
         prefs.edit().putInt("data_version", CURRENT).apply()
     }

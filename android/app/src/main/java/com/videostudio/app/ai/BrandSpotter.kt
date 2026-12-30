@@ -102,7 +102,9 @@ object BrandSpotter {
         val tech = TECH.containsMatchIn(context + " " + scenes.joinToString(" ") { it.say })
         for (s in scenes) {
             if (s.type == "logo") continue
-            val found = (findAll(s.text, tech) + findAll(s.say, tech)).distinctBy { it.first }
+            // 3.58: names written in Bangla letters ("ফেসবুকের") count too; the everyday-word ones follow the same rule below.
+            val bangla = (Bangla.brandsIn(s.say) + Bangla.brandsIn(s.text)).mapNotNull { (_, n) -> BRANDS[n]?.let { n to it } }
+            val found = (findAll(s.text, tech) + findAll(s.say, tech) + bangla).distinctBy { it.first }
                 // Names that are also everyday words (Apple, Amazon, Meta...) only when the video is about that brand,
                 // or (AI tools like Gemini, Claude) when the video is about tech.
                 .filter { (name, _) -> name !in AMBIGUOUS || context.contains(name, ignoreCase = true) || (tech && name in TECH_AMBIGUOUS) }

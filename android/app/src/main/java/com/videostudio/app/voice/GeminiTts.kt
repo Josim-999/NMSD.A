@@ -52,6 +52,10 @@ object GeminiTts {
     /** How the narrator should sound: a real person, never an announcer or an assistant. */
     const val STYLE = "A warm, natural human storyteller talking to one friend: relaxed and conversational, real emphasis on the key words, " +
         "varied pace, short natural pauses between sentences, genuine curiosity. Not an announcer, not robotic."
+    /** 3.58: the same person speaking Bangla. */
+    const val STYLE_BANGLA = "A young Bangladeshi creator from Dhaka telling one friend something surprising, in natural spoken Bangla with a standard " +
+        "Bangladeshi accent (never an Indian or foreign accent): relaxed and conversational, real emphasis on the key words, questions that rise, varied pace, " +
+        "short natural pauses and breaths. Not a newsreader, not an announcer, not robotic."
 
     /**
      * The request for one model. Gemini 3.x voices take the style as speechMetadata on the text (measured: an
@@ -59,8 +63,9 @@ object GeminiTts {
      * stays word for word; 2.5 voices read a style line before the text, as before.
      */
     fun body(model: String, text: String, voiceName: String): JSONObject {
-        val part = if (model.startsWith("gemini-3")) JSONObject().put("text", text).put("speechMetadata", JSONObject().put("style", STYLE))
-            else JSONObject().put("text", "$STYLE Read the text exactly, word for word:\n\n$text")
+        val style = if (com.videostudio.app.ai.Bangla.has(text)) STYLE_BANGLA else STYLE
+        val part = if (model.startsWith("gemini-3")) JSONObject().put("text", text).put("speechMetadata", JSONObject().put("style", style))
+            else JSONObject().put("text", "$style Read the text exactly, word for word:\n\n$text")
         return JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(part))))
             .put("generationConfig", JSONObject()
@@ -135,7 +140,7 @@ object GeminiTts {
         val speech = BooleanArray(n) { energy[it] > peak * 0.04 }
         val speechTimes = (0 until n).filter { speech[it] }.map { it * 0.01 }
         if (speechTimes.isEmpty()) return emptyList()
-        val weights = tokens.map { t -> t.length.toDouble() + if (t.last() in ".!?") 6.0 else if (t.last() in ",;:—") 3.0 else 1.0 }
+        val weights = tokens.map { t -> t.length.toDouble() + if (t.last() in ".!?।") 6.0 else if (t.last() in ",;:—") 3.0 else 1.0 }
         val total = weights.sum()
         var acc = 0.0
         return tokens.mapIndexed { i, t ->

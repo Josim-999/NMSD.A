@@ -16,6 +16,7 @@ object JudgeMode {
 
     /** Two opposite 1-4 word answers for [question]. */
     fun answers(question: String): Pair<String, String> {
+        if (Bangla.has(question)) return banglaAnswers(question)
         val q = question.trim().trimEnd('?', '!', '.', ' ')
         val parts = q.split(Regex("\\s+or\\s+", RegexOption.IGNORE_CASE))
         if (parts.size == 2) {
@@ -26,13 +27,24 @@ object JudgeMode {
         return "Yes" to "No"
     }
 
+    /** "এটা কি বুদ্ধিমানের কাজ, নাকি বোকামি?" -> "বুদ্ধিমানের কাজ" / "বোকামি"; otherwise হ্যাঁ / না. */
+    private fun banglaAnswers(question: String): Pair<String, String> {
+        val parts = question.trim().trimEnd('?', '!', '।', '.', ' ').split(Regex("[,\\s]+(?:নাকি|না কি|অথবা|কিংবা)\\s+"))
+        if (parts.size == 2) {
+            val left = parts[0].split(Regex("[,।]\\s*|\\s+(?:কি|কী)\\s+")).last().trim().split(Regex("\\s+")).filter { it.isNotBlank() }.takeLast(3).joinToString(" ")
+            val right = parts[1].split(Regex("\\s+")).filter { it.isNotBlank() }.take(4).joinToString(" ")
+            if (left.isNotBlank() && right.isNotBlank() && left != right) return Bangla.cut(left, 28) to Bangla.cut(right, 28)
+        }
+        return "হ্যাঁ" to "না"
+    }
+
     private fun cap(s: String) = s.trim().replaceFirstChar { it.uppercaseChar() }.take(28)
     private fun words(s: String) = s.trim().split(Regex("\\s+")).count { it.isNotBlank() }
 
     /** The on-screen question of a scene: its text if that is a question, else its last spoken question (both <= 9 words). */
     private fun questionOf(s: Scene): String? {
         if (s.text.trim().endsWith("?") && words(s.text) <= 9) return s.text.trim()
-        val last = Regex("[^.!?]*\\?").findAll(s.say).lastOrNull()?.value?.trim() ?: return null
+        val last = Regex("[^.!?।]*\\?").findAll(s.say).lastOrNull()?.value?.trim() ?: return null
         return last.takeIf { words(it) in 2..9 }
     }
 
@@ -76,9 +88,9 @@ object JudgeMode {
      */
     fun distinctEnding(p: Project): Boolean {
         val last = p.scenes.lastOrNull()?.takeIf { it.type == "outro" } ?: return false
-        fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
+        fun norm(s: String) = s.lowercase().replace(if (Bangla.has(s)) Regex("[^\\p{L}\\p{M}\\p{N} ]") else Regex("[^a-z0-9 ]"), "").trim()
         if (last.text.isBlank() || p.scenes.dropLast(1).none { norm(it.text) == norm(last.text) }) return false
-        last.text = "Your final verdict?"
+        last.text = if (Bangla.isOn(p)) "আপনার শেষ রায় কী?" else "Your final verdict?"
         return true
     }
 

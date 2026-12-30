@@ -120,7 +120,8 @@ object TopicFocus {
     }
 
     /** A line that goes on about whoever the line before named. */
-    private fun carriesOn(say: String) = Regex("(?i)^\\W*(?:(?:and|but|so|then|now)\\s+)?(?:he|she|it|they|his|her|their|its|this|that|these|those)\\b").containsMatchIn(say)
+    private val CARRIES_BN = Regex("^\\W*(?:(?:আর|কিন্তু|তাই|তখন|এবার|তবে|এবং)\\s+)?(?:এটা|এটি|এগুলো|এরা|এর|এতে|এই|সে|সেটা|সেটি|সেই|ও|তিনি|তার|তাঁর|তারা|তাদের|তাকে|ওটা|এখানে|সেখানে)(?![\\p{L}\\p{M}])")
+    private fun carriesOn(say: String) = CARRIES_BN.containsMatchIn(say) || Regex("(?i)^\\W*(?:(?:and|but|so|then|now)\\s+)?(?:he|she|it|they|his|her|their|its|this|that|these|those)\\b").containsMatchIn(say)
 
     /** Names in a scene: its company, its Wikipedia subject, and capitalised words that do not start a sentence. */
     private fun names(s: Scene): List<String> = (listOf(s.brand, s.wiki) +

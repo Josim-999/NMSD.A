@@ -28,6 +28,9 @@ class WebResearch(
     private val wikiSummary: String = "https://en.wikipedia.org/api/rest_v1/page/summary/",
     private val hn: String = "https://hn.algolia.com/api/v1/search",
     private val reader: String = "https://r.jina.ai/",
+    private val wikiSearchBn: String = "https://bn.wikipedia.org/w/rest.php/v1/search/page",
+    private val wikiSummaryBn: String = "https://bn.wikipedia.org/api/rest_v1/page/summary/",
+    private val wikiApiBn: String = "https://bn.wikipedia.org/w/api.php",
 ) {
     data class Note(val text: String, val url: String, val source: String)
 
@@ -43,6 +46,7 @@ class WebResearch(
     fun research(topic: String): List<Note> {
         val q = query(topic)
         if (q.isBlank()) return emptyList()
+        if (Bangla.has(q)) return bangla(topic, q)
         val pool = Executors.newFixedThreadPool(4)
         try {
             val jobs = listOf(
@@ -76,9 +80,48 @@ class WebResearch(
             found.joinToString("\n") { "${it.text} — ${it.url}" }
     }
 
-    private fun googleNews(q: String): List<Note> {
-        val url = news.toHttpUrl().newBuilder().addQueryParameter("q", q).addQueryParameter("hl", "en-US")
-            .addQueryParameter("gl", "US").addQueryParameter("ceid", "US:en").build().toString()
+    /**
+     * 3.58: a topic typed in Bangla: Bangladesh's news and the Bangla Wikipedia, plus the same article in English (it is
+     * usually much longer). Same time limit as the English research, no AI round.
+     */
+    private fun bangla(topic: String, q: String): List<Note> {
+        val stems = Bangla.topicWords(topic)
+        fun about(t: String) = stems.isEmpty() || Bangla.nfc(t).let { n -> stems.any { n.contains(it) } }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val newsJob = pool.submit(Callable { runCatching { googleNews(q, bn = true).filter { about(it.text) } }.getOrDefault(emptyList()) })
+            val wikiJob = pool.submit(Callable { runCatching { banglaWiki(q, stems) }.getOrDefault(emptyList()) })
+            val end = System.currentTimeMillis() + BUDGET_MS
+            fun left() = (end - System.currentTimeMillis()).coerceAtLeast(1)
+            val wiki = runCatching { wikiJob.get(left(), TimeUnit.MILLISECONDS) }.getOrDefault(emptyList())
+            val fresh = runCatching { newsJob.get(left(), TimeUnit.MILLISECONDS) }.getOrDefault(emptyList())
+            return (fresh.take(6) + wiki).distinctBy { it.text.take(80) }.take(MAX_NOTES)
+        } finally { pool.shutdownNow() }
+    }
+
+    private fun banglaWiki(q: String, stems: List<String>): List<Note> {
+        fun search(words: String) = get(wikiSearchBn.toHttpUrl().newBuilder().addQueryParameter("q", words).addQueryParameter("limit", "1").build().toString())
+            ?.let { JSONObject(it).optJSONArray("pages")?.optJSONObject(0)?.optString("key") }?.takeIf { it.isNotBlank() }
+        val key = search(q) ?: stems.takeIf { it.isNotEmpty() }?.let { search(it.joinToString(" ")) } ?: return emptyList()
+        if (stems.isNotEmpty() && stems.none { Bangla.nfc(key).contains(it) }) return emptyList()
+        fun summary(base: String, k: String): List<Note> {
+            val o = JSONObject(get(base + java.net.URLEncoder.encode(k, "UTF-8").replace("+", "_")) ?: return emptyList())
+            if (o.optString("type") == "disambiguation") return emptyList()
+            return sentences(o.optString("extract")).map { Note(it, o.optJSONObject("content_urls")?.optJSONObject("desktop")?.optString("page").orEmpty(), "Wikipedia") }
+        }
+        val own = runCatching { summary(wikiSummaryBn, key) }.getOrDefault(emptyList())
+        val pages = runCatching {
+            JSONObject(get(wikiApiBn.toHttpUrl().newBuilder().addQueryParameter("action", "query").addQueryParameter("prop", "langlinks")
+                .addQueryParameter("lllang", "en").addQueryParameter("format", "json").addQueryParameter("redirects", "1").addQueryParameter("titles", key.replace('_', ' ')).build().toString())!!)
+                .getJSONObject("query").getJSONObject("pages")
+        }.getOrNull()
+        val english = pages?.keys()?.asSequence()?.mapNotNull { pages.optJSONObject(it)?.optJSONArray("langlinks")?.optJSONObject(0)?.optString("*") }?.firstOrNull { it.isNotBlank() }
+        return own.take(5) + (english?.let { runCatching { summary(wikiSummary, it.replace(' ', '_')) }.getOrDefault(emptyList()) } ?: emptyList()).take(10)
+    }
+
+    private fun googleNews(q: String, bn: Boolean = false): List<Note> {
+        val url = news.toHttpUrl().newBuilder().addQueryParameter("q", q).addQueryParameter("hl", if (bn) "bn" else "en-US")
+            .addQueryParameter("gl", if (bn) "BD" else "US").addQueryParameter("ceid", if (bn) "BD:bn" else "US:en").build().toString()
         return parseNewsRss(get(url, "application/rss+xml") ?: return emptyList())
     }
 
@@ -138,7 +181,7 @@ class WebResearch(
         private val STOP = setOf("why", "how", "what", "the", "a", "an", "is", "are", "of", "to", "in", "and", "for", "does", "do", "with", "on", "this", "that", "your", "you", "it", "its", "make", "makes")
 
         /** The search words of a topic ("why octopuses have three hearts" → "octopuses have three hearts"). */
-        fun query(topic: String): String = topic.replace(Regex("[^\\p{L}\\p{N} .'-]"), " ").split(Regex("\\s+"))
+        fun query(topic: String): String = topic.replace(Regex("[^\\p{L}\\p{M}\\p{N}\\u200C\\u200D .'-]"), " ").split(Regex("\\s+"))
             .filter { it.isNotBlank() }.dropWhile { it.lowercase(Locale.ROOT) in STOP }.joinToString(" ").take(120).trim()
 
         fun clean(s: String): String = s.replace(Regex("<[^>]+>"), " ").replace("&amp;", "&").replace("&quot;", "\"")
@@ -158,7 +201,7 @@ class WebResearch(
             else time to Note("${title.removeSuffix(" - $outlet").trim()} (${listOf(outlet, date).filter { it.isNotBlank() }.joinToString(", ")})", link, outlet.ifBlank { "Google News" })
         }.take(12).toList().sortedByDescending { it.first }.map { it.second }.take(8)  // the most relevant 12, newest first
 
-        fun sentences(text: String): List<String> = clean(text).split(Regex("(?<=[.!?])\\s+"))
+        fun sentences(text: String): List<String> = clean(text).split(Regex("(?<=[.!?।])\\s+"))
             .map { it.trim() }.filter { it.length in 30..260 }
 
         /** Sentences from a page that are worth a script: a number or two topic words, no menus or cookie banners. */

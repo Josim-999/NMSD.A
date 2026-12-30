@@ -57,11 +57,12 @@ object Captions {
             p.commentQuestion.isNotBlank() -> parts += p.commentQuestion.trim()
         }
         val notes = ArrayList<String>()
-        if (p.sensitive == "health") notes += "For information only, not medical advice."
-        if (p.sensitive == "finance") notes += "For information only, not financial advice."
-        if (p.paidPromotion) notes += "Includes paid promotion."
-        if (r.long && credits.isNotEmpty()) notes += YouTubeCheck.shortCredits(credits, 300)
-        if (r.long && s.aiLabel && s.aiLabelText.isNotBlank()) notes += s.aiLabelText.trim()
+        val bn = com.videostudio.app.ai.Bangla.isOn(p)
+        if (p.sensitive == "health") notes += if (bn) com.videostudio.app.ai.Bangla.NOT_MEDICAL else "For information only, not medical advice."
+        if (p.sensitive == "finance") notes += if (bn) com.videostudio.app.ai.Bangla.NOT_FINANCIAL else "For information only, not financial advice."
+        if (p.paidPromotion) notes += if (bn) com.videostudio.app.ai.Bangla.PAID else "Includes paid promotion."
+        if (r.long && credits.isNotEmpty()) notes += YouTubeCheck.shortCredits(credits, 300).let { if (bn) com.videostudio.app.ai.Bangla.credits(it) else it }
+        if (r.long && s.aiLabel && s.aiLabelText.isNotBlank()) notes += if (bn) com.videostudio.app.ai.Bangla.aiLabel(s.aiLabelText) else s.aiLabelText.trim()
         if (notes.isNotEmpty()) parts += notes.joinToString("\n")
         if (hashtags.isNotBlank()) parts += hashtags
         var text = parts.joinToString("\n\n")

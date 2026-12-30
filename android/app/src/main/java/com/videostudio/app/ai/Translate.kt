@@ -27,6 +27,12 @@ object Translate {
     /** The five always come first, then the owner's other picks (titles and descriptions only). */
     fun withFive(picked: List<String>): List<String> = (FIVE + picked).distinct().filter { it in LANGUAGES }
 
+    /** 3.58: a video that speaks Bangla gets English in Bangla's place, so it still reaches five more languages. */
+    fun five(language: String): List<String> = if (language == Bangla.NAME) FIVE.map { if (it == Bangla.CODE) "en" else it } else FIVE
+    fun forVideo(language: String, picked: List<String>): List<String> =
+        if (language == Bangla.NAME && picked.isNotEmpty()) (five(language) + picked).distinct().filter { it != Bangla.CODE } else picked
+    fun nameOf(code: String): String = if (code == "en") "English" else LANGUAGES[code] ?: code
+
     /**
      * 3.36: natural Microsoft voices for the dubs (never the phone's robotic voice), male first. Gemini's voice, when
      * the owner uses it, speaks every one of these languages itself and goes first.
@@ -37,13 +43,14 @@ object Translate {
         "es" to listOf("es-MX-JorgeNeural", "es-ES-AlvaroNeural", "es-US-AlonsoNeural"),
         "fr" to listOf("fr-FR-RemyMultilingualNeural", "fr-FR-HenriNeural"),
         "pt" to listOf("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"),
+        "en" to listOf("en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-AvaMultilingualNeural"),
         "ar" to listOf("ar-SA-HamedNeural"), "id" to listOf("id-ID-ArdiNeural"), "de" to listOf("de-DE-FlorianMultilingualNeural", "de-DE-ConradNeural"),
     )
 
     /** Female voices first when the video's own voice is a woman's, so the dub sounds like the same speaker. */
     fun dubVoices(code: String, female: Boolean): List<String> {
         val all = DUB_VOICES[code].orEmpty()
-        val women = setOf("Swara", "Nabanita", "Thalita", "Vivienne", "Seraphina", "Tanishaa", "Dalia", "Elvira")
+        val women = setOf("Swara", "Nabanita", "Thalita", "Vivienne", "Seraphina", "Tanishaa", "Dalia", "Elvira", "Ava")
         return if (female) all.sortedBy { v -> if (women.any { it in v }) 0 else 1 } else all.sortedBy { v -> if (women.any { it in v }) 1 else 0 }
     }
 
@@ -61,7 +68,7 @@ object Translate {
     }
 
     fun prompt(title: String, description: String, lines: List<String>, langs: List<String>): String = """
-Translate this short video's title, description and narration lines into: ${langs.joinToString { "${LANGUAGES[it] ?: it} ($it)" }}.
+Translate this short video's title, description and narration lines into: ${langs.joinToString { "${nameOf(it)} ($it)" }}.
 Rules: natural, native-sounding wording a creator in that country would use; keep names of people, companies, apps and
 products exactly as written; keep numbers exact; keep hashtags in English; keep each line short; the same number of
 lines, in the same order.

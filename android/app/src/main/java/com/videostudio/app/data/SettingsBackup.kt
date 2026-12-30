@@ -85,6 +85,8 @@ object SettingsBackup {
             n++
         }
         e.commit()
+        // 3.58: a backup from before the Bangla update must not bring English back.
+        if (n > 0 && !o.has(Migrations.BANGLA_FLAG)) Migrations.toBangla(prefs(context))
         return n
     }
 

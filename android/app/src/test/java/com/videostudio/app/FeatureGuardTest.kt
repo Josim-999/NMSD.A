@@ -699,4 +699,20 @@ class FeatureGuardTest {
         assertTrue(File("src/main/java/com/videostudio/app/ai/WebResearch.kt").readText().contains("TopicFocus.best(newsAll, topic)"))
         assertTrue(File("src/main/java/com/videostudio/app/ai/Stock.kt").readText().contains("MediaFinder.minRelevance(query)"))
     }
+
+    @Test fun videosInBangla() {
+        // 3.58, owner: "speaking, captions and everything should be in Bengali; everything else same like before".
+        val src = File("src/main/java/com/videostudio/app")
+        for (f in listOf("AnekBangla-ExtraBold.ttf", "BalooDa2-ExtraBold.ttf", "HindSiliguri-Bold.ttf")) assertTrue(f, File("src/main/assets/fonts/$f").length() > 50_000)
+        val pl = File(src, "work/Pipeline.kt").readText()
+        assertTrue(pl.contains("banglaGemini(script, dir)") && pl.contains("BanglaVoice.speak(script, id, rate"))
+        assertTrue(File(src, "data/Settings.kt").readText().contains("str(\"language\", \"Bangla\")"))
+        assertTrue(File(src, "data/SettingsBackup.kt").readText().contains("Migrations.toBangla(prefs(context))"))
+        // English stays selectable, first in no list any more but never gone.
+        assertTrue("English" in com.videostudio.app.voice.Voices.languages && "Bangla" in com.videostudio.app.voice.Voices.languages)
+        // Every fixed label of the inside views has its Bangla word.
+        val labels = Regex("callout\\([^\"\n]*\"([^\"]+)\"").findAll(File(src, "render/Explainer3D.kt").readText()).map { it.groupValues[1] }.toSet()
+        assertTrue(labels.size > 40)
+        assertEquals(emptyList<String>(), labels.filter { it !in com.videostudio.app.ai.Bangla.LABELS })
+    }
 }

@@ -1,5 +1,6 @@
 package com.videostudio.app.render
 
+import com.videostudio.app.ai.Bangla
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -39,6 +40,10 @@ open class Explainer3D {
     protected val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     protected val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 30f }
     protected val path = Path()
+    /** 3.58: the Bengali letters when the video is in Bangla: labels are then shown in Bangla. */
+    protected var bangla: Typeface? = null
+    open fun speakBangla(face: Typeface) { bangla = face; text.typeface = face }
+    protected fun tr(s: String): String = if (bangla != null) Bangla.label(s) else s
 
     protected var ox = 0f; protected var oy = 0f; protected var k0 = 1f
     protected var cyw = 1f; protected var syw = 0f; protected var cp = 1f; protected var sp = 0f
@@ -186,15 +191,22 @@ open class Explainer3D {
     protected fun callout(x: Float, y: Float, z: Float, text: String, col: Int, at: Float, side: Int, dy: Float = -70f) { callouts += Callout(x, y, z, text, col, at, side, dy) }
 
     protected fun drawCallouts(c: Canvas, t: Float, show: Boolean) {
+        val edge = if (bangla != null) 190f else 40f // the closest camera (1.32x, plus the punch-in) must not cut a Bangla label at the edge
+        val placed = ArrayList<RectF>() // Bangla labels sit closer to the middle: one never covers another
         if (show) for (o in callouts) {
             val f = ((t - o.at) / 0.28f).coerceIn(0f, 1f)
             if (f <= 0f) continue
             val e = 1 - (1 - f).pow(3)
             val a = p(o.x, o.y, o.z)
             text.textSize = 30f
-            val tw = text.measureText(o.text)
-            val bx = (a[0] + o.side * 150f).coerceIn(40f + (if (o.side < 0) tw + 46f else 0f), 1040f - (if (o.side > 0) tw + 46f else 0f))
-            val by = (a[1] + o.dy).coerceIn(1000f, 1660f)
+            val tw = text.measureText(tr(o.text))
+            val bx = (a[0] + o.side * 150f).coerceIn(edge + (if (o.side < 0) tw + 46f else 0f), 1080f - edge - (if (o.side > 0) tw + 46f else 0f))
+            var by = (a[1] + o.dy).coerceIn(1000f, 1660f)
+            if (bangla != null) {
+                val l = if (o.side < 0) bx - tw - 46f else bx
+                repeat(4) { placed.firstOrNull { it.left < l + tw + 46f && it.right > l && kotlin.math.abs(it.centerY() - by) < 60f }?.let { by = it.centerY() + 62f } }
+                placed += RectF(l, by - 26f, l + tw + 46f, by + 26f)
+            }
             // leader line with a dot on the part
             stroke.color = Color.WHITE; stroke.alpha = (230 * e).toInt(); stroke.strokeWidth = 4f
             c.drawLine(a[0], a[1], a[0] + (bx - a[0]) * e, a[1] + (by - a[1]) * e, stroke)
@@ -209,7 +221,7 @@ open class Explainer3D {
             fill.color = Color.WHITE; fill.alpha = (240 * pe).toInt(); c.drawRoundRect(r, 26f, 26f, fill)
             fill.color = o.col; fill.alpha = (255 * pe).toInt(); c.drawCircle(r.left + 22f, by, 8f, fill)
             text.color = Color.rgb(15, 23, 42); text.alpha = (255 * pe).toInt(); text.textAlign = Paint.Align.LEFT
-            c.drawText(o.text, r.left + 36f, by + 11f, text)
+            c.drawText(tr(o.text), r.left + 36f, by + 11f, text)
             c.restore()
         }
         callouts.clear()

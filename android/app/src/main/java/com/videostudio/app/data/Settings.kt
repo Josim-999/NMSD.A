@@ -101,7 +101,7 @@ class Settings(context: Context) {
     // ---- Voice, look and publishing defaults ----
 
     var voice: String
-        get() = str("voice", "en-US-AndrewNeural")
+        get() = str("voice", "bn-BD-PradeepNeural")
         set(v) = put("voice", v)
 
     var voiceRate: String
@@ -109,7 +109,7 @@ class Settings(context: Context) {
         set(v) = put("voice_rate", v)
 
     var language: String
-        get() = str("language", "English")
+        get() = str("language", "Bangla")
         set(v) = put("language", v)
 
     var seriesName: String

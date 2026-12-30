@@ -94,7 +94,7 @@ android {
         targetSdk = 35
         // Always higher than the last build (1.2 was 3), see autoVersionCode above.
         versionCode = maxOf(4, autoVersionCode)
-        versionName = "3.57"
+        versionName = "3.58"
         if (sideBySide) applicationIdSuffix = ".two"
         resValue("string", "launcher_name", if (sideBySide) "Video Studio 2" else "Video Studio")
     }

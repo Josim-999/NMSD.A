@@ -108,3 +108,9 @@
 - One topic per video (3.57, owner's order; "the AI works, don't touch it"): ai/TopicFocus filters WebResearch to the topic and cuts side
   stories from the finished script, word matching only, outside the locked engine. Picture searches match whole words
   (MediaFinder.relevance) and Pexels photos are checked too. Keep V357Test + FeatureGuard.oneVideoOneTopic passing.
+- Videos in Bangla (3.58, owner's order: "only the language should be changed"): ai/Bangla.kt holds everything Bangla (prompt language note, script
+  check, digits, labels, hints, brand names); default language Bangla + Pradeep once (Migrations.toBangla, also after an old backup is restored), English still selectable
+  and unchanged. The locked prompt differs only in the language value, word count and words per second (V358Test proves it). Voice order: Gemini (free
+  keys, paid) → BanglaVoice (Edge, one take per sentence, joined on MP3 frame borders) → one whole take; never the phone's voice. Every new on-screen
+  word goes through tr() with a Bangla.LABELS entry. The free cloud gets Bangla only when its branch is ≥ 3.58. Look at build/frames_bn after render
+  changes. Keep V358Test + BanglaFramesTest + FeatureGuard.videosInBangla passing.

@@ -215,6 +215,8 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         publishAt: java.time.Instant? = null,
         /** 3.30: title and description in other languages (code -> title to description); viewers see their own. */
         localizations: Map<String, Pair<String, String>> = emptyMap(),
+        /** 3.58: the language the video speaks. */
+        language: String = "en",
         progress: (Float) -> Unit,
     ): UploadResult {
         if (!video.exists()) throw UploadError("Render the video first.")
@@ -229,6 +231,7 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
                     .put("categoryId", "27")
                     // 3.36: always say the voice is English, so YouTube labels it "Original" and its own dubbing works.
                     .put("defaultLanguage", "en").put("defaultAudioLanguage", "en")
+                    .apply { if (language != "en") put("defaultLanguage", language).put("defaultAudioLanguage", language) } // 3.58: Bangla videos say so
             )
             .apply {
                 if (localizations.isNotEmpty()) put("localizations", JSONObject().apply {
@@ -354,7 +357,7 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
      * 3.36: adds translated titles and descriptions to a video that is already up (one read + one update, 51 units).
      * The rest of the video's details are sent back unchanged. Null when it worked, else the reason.
      */
-    fun setLocalizations(videoId: String, localizations: Map<String, Pair<String, String>>): String? = runCatching {
+    fun setLocalizations(videoId: String, localizations: Map<String, Pair<String, String>>, language: String = "en"): String? = runCatching {
         val token = accessToken()
         val current = http.newCall(Request.Builder().url("$apiUrl/videos?part=snippet,localizations&id=$videoId").header("Authorization", "Bearer $token").get().build())
             .execute().use { r ->
@@ -366,6 +369,7 @@ a{display:inline-block;margin-top:28px;padding:16px 28px;border-radius:30px;back
         val snippet = JSONObject().put("title", sn.optString("title")).put("description", sn.optString("description"))
             .put("categoryId", sn.optString("categoryId", "27").ifBlank { "27" })
             .put("defaultLanguage", "en").put("defaultAudioLanguage", "en")
+                    .apply { if (language != "en") put("defaultLanguage", language).put("defaultAudioLanguage", language) } // 3.58: Bangla videos say so
         sn.optJSONArray("tags")?.let { snippet.put("tags", it) }
         val locs = current.optJSONObject("localizations") ?: JSONObject()
         localizations.forEach { (code, td) -> locs.put(code, JSONObject().put("title", td.first.take(100)).put("description", td.second.take(5000))) }

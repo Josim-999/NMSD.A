@@ -1,6 +1,7 @@
 package com.videostudio.app.render
 
 import android.graphics.Color
+import com.videostudio.app.ai.Bangla
 import com.videostudio.app.data.Scene
 import com.videostudio.app.voice.Word
 import java.util.Locale
@@ -86,6 +87,12 @@ class Timeline(scenes: List<Scene>, words: List<Word>, audioSeconds: Double) {
             val from = full.length
             full.append(s.say.trim()).append(' ')
             from until full.length
+        }.toMutableList()
+        // 3.58: Bangla letters can be written in two ways; both sides are compared in one spelling (same length of steps).
+        val bn = Bangla.has(full.toString())
+        if (bn) {
+            full.setLength(0); var at = 0
+            for (k in ranges.indices) { full.append(Bangla.nfc(scenes[k].say.trim())).append(' '); ranges[k] = at until full.length; at = full.length }
         }
         val lower = full.toString().lowercase(Locale.ROOT)
 
@@ -93,15 +100,18 @@ class Timeline(scenes: List<Scene>, words: List<Word>, audioSeconds: Double) {
         var cursor = 0
         var scene = 0
         for (w in words) {
-            val needle = w.text.lowercase(Locale.ROOT).trim()
+            var shown = w.text
+            val needle = (if (bn) Bangla.nfc(w.text) else w.text).lowercase(Locale.ROOT).trim()
             var at = if (needle.isEmpty()) -1 else lower.indexOf(needle, cursor)
             if (at < 0 || at - cursor > 60) at = -1
             if (at >= 0) {
                 cursor = at + needle.length
                 val idx = ranges.indexOfFirst { at in it }
                 if (idx >= 0) scene = maxOf(scene, idx)
+                // 3.58: the voice leaves out "।" and "?"; with them a Bangla caption ends where the sentence ends.
+                if (bn) full.getOrNull(cursor)?.takeIf { it in "।?!," }?.let { shown = w.text.trimEnd() + it }
             }
-            timed.add(TimedWord(w.text, w.start, w.end, scene))
+            timed.add(TimedWord(shown, w.start, w.end, scene))
         }
         this.words = timed
         duration = maxOf(audioSeconds, timed.lastOrNull()?.end ?: 0.0) + 0.6
@@ -137,7 +147,7 @@ class Timeline(scenes: List<Scene>, words: List<Word>, audioSeconds: Double) {
             val prev = current.lastOrNull()
             if (prev != null) {
                 val keep = current.size < 3 && prev.scene == t.scene && t.start - prev.end <= 0.45 &&
-                    !prev.text.endsWith(".") && !prev.text.endsWith("?") && !prev.text.endsWith("!") && !prev.text.endsWith(",")
+                    !prev.text.endsWith(".") && !prev.text.endsWith("?") && !prev.text.endsWith("!") && !prev.text.endsWith(",") && !prev.text.endsWith("।")
                 if (!keep) flush()
             }
             current.add(t)

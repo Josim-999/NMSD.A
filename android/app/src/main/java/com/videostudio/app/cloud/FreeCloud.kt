@@ -89,6 +89,22 @@ object FreeCloud {
 
     fun active(context: Context) = jobs(context).isNotEmpty()
 
+    /** The app version the cloud worker builds, read from its branch at most once an hour. */
+    internal const val WORKER_VERSION_URL = "https://raw.githubusercontent.com/Josim-999/NMSD.A/ccr-48b99180-tgx8af/android/app/build.gradle.kts"
+    @Volatile private var cloudVersion = 0L to false
+    private fun cloudSpeaksBangla(): Boolean {
+        if (System.currentTimeMillis() - cloudVersion.first < 3_600_000) return cloudVersion.second
+        val ok = runCatching {
+            http.newCall(Request.Builder().url(WORKER_VERSION_URL).build()).execute().use { r -> r.isSuccessful && speaksBangla(r.body?.string().orEmpty()) }
+        }.getOrDefault(false)
+        cloudVersion = System.currentTimeMillis() to ok
+        return ok
+    }
+    internal fun speaksBangla(gradle: String): Boolean {
+        val v = Regex("versionName\\s*=\\s*\"(\\d+)\\.(\\d+)").find(gradle) ?: return false
+        return v.groupValues[1].toInt() * 1000 + v.groupValues[2].toInt() >= 3058
+    }
+
     // ---- sending ----
     /** Sends this video to the free cloud (once per video); never slows down or fails the phone's own job. */
     fun submitInBackground(context: Context, projectId: String) {
@@ -96,6 +112,11 @@ object FreeCloud {
         if (!a.settings.freeCloudOn) return
         if (jobs(context).any { it.projectId == projectId && System.currentTimeMillis() - it.sentAt < GIVE_UP_MS }) return
         thread(name = "free-cloud-send") {
+            // 3.58: the cloud runs the app version of its own branch; one older than 3.58 has no Bangla letters or rules.
+            if (a.store.get(projectId)?.let { com.videostudio.app.ai.Bangla.isOn(it) } == true && !cloudSpeaksBangla()) {
+                a.settings.freeCloudLast = "Free cloud: Bangla videos are made on this phone until the cloud has version 3.58."
+                return@thread
+            }
             runCatching { submit(context, projectId) }.onFailure { a.settings.freeCloudLast = "Free cloud: ${it.message?.take(120)}" }
         }
     }

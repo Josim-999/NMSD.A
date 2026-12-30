@@ -1,5 +1,6 @@
 package com.videostudio.app.render
 
+import com.videostudio.app.ai.Bangla
 import android.graphics.Canvas
 import com.videostudio.app.data.Scene
 import java.util.Locale
@@ -128,6 +129,9 @@ class Scene3D {
     /** 3.34: which person (outfit, hair, skin) a character scene shows, so a video's people differ. */
     var person = 0
     private val story: Story3D by lazy { Story3D() }
+    /** 3.58: labels, stamps and 3D words in Bengali letters. */
+    private var bangla = false
+    fun speakBangla(face: Typeface) { bangla = true; inside.speakBangla(face); story.speakBangla(face); textPaint.typeface = face }
     /** 3.34: the studio sky behind every built-in shot: inside views keep their own, the rest vary with the scene's stage. */
     fun studioSky(c: Canvas, r: android.graphics.RectF, shot: Int, lt: Double) {
         val k = shot % SHOTS.size
@@ -860,7 +864,7 @@ class Scene3D {
 
     /** Real-looking 3D text: stacked shaded layers for the depth, a lit gradient face and a bright rim; turns by [yaw]. */
     private fun extruded(c: Canvas, text: String, cx: Float, cy: Float, height: Float, yaw: Float, intro: Float, a1: Int, a2: Int) {
-        val word = text.take(9)
+        val word = if (bangla) Bangla.digits(text) else text.take(9)
         textPaint.textSize = if (word.length <= 2) height * 1.4f else height
         val w = textPaint.measureText(word).coerceAtLeast(1f)
         val maxW = height * 4.2f
@@ -1251,10 +1255,10 @@ class Scene3D {
             val arr = IntArray(scenes.size); var prev = -1; val used = HashSet<Int>()
             val seed = scenes.joinToString { it.say }.hashCode()
             // The subjects the whole video is about (its full script), for scenes that name none of their own.
-            val topic = matches(scenes.joinToString(" ") { listOf(it.say, it.text, it.highlight, it.query).joinToString(" ") })
+            val topic = matches(scenes.joinToString(" ") { Bangla.forMatching(listOf(it.say, it.text, it.highlight, it.query).joinToString(" ")) })
             scenes.forEachIndexed { i, sc ->
                 val type = sc.type.lowercase(Locale.ROOT)
-                val words = listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" ")
+                val words = Bangla.forMatching(listOf(sc.say, sc.text, sc.highlight, sc.query, sc.value).joinToString(" "))
                 val judge = sc.items.size >= 2 && type in setOf("question", "outro")
                 val first = pickFresh(type, words, i, prev, used, seed, hasLogo = hasLogo(i), judge = judge)
                 // 3.25, owner: never the same animation twice in one video. Already used -> the next most relevant unused one.

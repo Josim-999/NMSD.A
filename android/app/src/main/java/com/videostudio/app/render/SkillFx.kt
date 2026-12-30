@@ -58,6 +58,7 @@ object SkillFx {
         val w = raw.lowercase(Locale.ROOT).trim { !it.isLetterOrDigit() && it != '%' }
         if (w.isEmpty()) return null
         if (w.endsWith("%")) return Burst.CONFETTI
+        if (com.videostudio.app.ai.Bangla.has(raw)) { val en = com.videostudio.app.ai.Bangla.hints(raw); return CUE_WORDS.firstOrNull { c -> en.any { it in c.second } }?.first }
         return CUE_WORDS.firstOrNull { w in it.second }?.first
     }
 

@@ -48,7 +48,7 @@ $factSheet
 $draftJson
 </draft>
 ${if (issues.isEmpty()) "" else "The automatic checker also flagged: " + issues.joinToString(" ")}
-Length: ${words.first}-${words.last} spoken words in total across all "say" fields.
+${Bangla.editNote(draftJson)}Length: ${words.first}-${words.last} spoken words in total across all "say" fields.
 Return the complete improved script as one JSON object in exactly the same schema as the draft, nothing else.
 """.trim()
         return run(ClaudeStudio.EDITOR_SYSTEM, prompt, json = true, search = false, temperature = 0.35, thinking = "low")

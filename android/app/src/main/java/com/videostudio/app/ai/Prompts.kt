@@ -11,6 +11,11 @@ object Prompts {
     const val MAX_SEC = 60
     const val MIN_WORDS = 140   // about 52 s at the narrator's pace
     const val MAX_WORDS = 160   // about 59 s
+    /** 3.58: measured on the free Bangla voices, read line by line: Bangla words are longer, about 2.5 a second. */
+    const val BANGLA_WORDS_PER_SECOND = 2.5
+    val BANGLA_WORDS = 125..145
+    fun wordsPerSecond(language: String) = if (language == Bangla.NAME) BANGLA_WORDS_PER_SECOND else WORDS_PER_SECOND
+    fun wordRange(lengthSec: Int, language: String): IntRange = if (language == Bangla.NAME) BANGLA_WORDS else wordRange(lengthSec)
 
     /** The word range for a chosen length (always inside 50-60 s). */
     fun wordRange(lengthSec: Int): IntRange {
@@ -56,7 +61,7 @@ Do not invent anything; leave out any fact you could not find a source for.
         lite: Boolean = false,
     ): String {
         if (lite) return scriptLite(p, seriesName, seriesPromise, extraHashtags, feedback, current, take)
-        val range = wordRange(p.lengthSec)
+        val range = wordRange(p.lengthSec, p.language)
         val research = if (p.researchNotes.isNotBlank())
             "The research is below. Use only facts listed in it for numbers and claims.\n<research>\n${p.researchNotes}\n</research>"
         else
@@ -71,8 +76,8 @@ You are a scriptwriter with years of short-form video behind you. Write the scri
 
 Topic: ${p.topic}
 Audience: ${p.audience.ifBlank { "work it out from the topic" }}
-Language of the spoken lines and on-screen text: ${p.language}
-Target length: the finished video MUST be between $MIN_SEC and $MAX_SEC seconds (aim for ${p.lengthSec.coerceIn(MIN_SEC, MAX_SEC)} s). Write between ${range.first} and ${range.last} words in total across all "say" lines, in about ${range.first / 11} to ${range.last / 9} scenes (the voice reads about 2.7 words a second). Count the words before you answer: fewer than ${range.first} is a failed script.
+Language of the spoken lines and on-screen text: ${Bangla.promptLanguage(p)}
+Target length: the finished video MUST be between $MIN_SEC and $MAX_SEC seconds (aim for ${p.lengthSec.coerceIn(MIN_SEC, MAX_SEC)} s). Write between ${range.first} and ${range.last} words in total across all "say" lines, in about ${range.first / 11} to ${range.last / 9} scenes (the voice reads about ${wordsPerSecond(p.language)} words a second). Count the words before you answer: fewer than ${range.first} is a failed script.
 $series
 $rewrite
 $research
@@ -216,7 +221,7 @@ Hashtags the channel always likes (use if they fit): $extraHashtags
         p: Project, seriesName: String, seriesPromise: String, extraHashtags: String,
         feedback: String, current: String, take: String, researchRoom: Int,
     ): String {
-        val range = wordRange(p.lengthSec)
+        val range = wordRange(p.lengthSec, p.language)
         val notes = p.researchNotes.take(researchRoom)
         val research = if (notes.isNotBlank()) "Facts you may use (numbers and claims ONLY from here):\n<research>\n$notes\n</research>"
             else "No research: use only well-known true facts; skip exact numbers you are unsure of."
@@ -227,7 +232,7 @@ Hashtags the channel always likes (use if they fit): $extraHashtags
         return """
 You write viral, 100% factual vertical Shorts scripts (YouTube Shorts, TikTok, Reels).
 Topic: ${p.topic}
-Audience: ${p.audience.ifBlank { "work it out from the topic" }}. Language: ${p.language}. $series
+Audience: ${p.audience.ifBlank { "work it out from the topic" }}. Language: ${Bangla.promptLanguage(p)}. $series
 LENGTH (strict): all "say" lines together = ${range.first}-${range.last} words (${MIN_SEC}-${MAX_SEC} s). Use 14-18 scenes of 8-12 words each. Count before you reply: under ${range.first}, add a scene with one more specific fact; over ${range.last}, cut the weakest scene.$avoid${if (take.isNotBlank()) "\nCreator's own take, work it in: \"$take\"" else ""}
 $rewrite
 $research

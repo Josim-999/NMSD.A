@@ -32,13 +32,14 @@ object ScriptCheck {
     /** Numbers written in digits ("73%", "2019", "1,200") in what is said and shown. */
     fun numbers(scenes: List<Scene>): List<String> = scenes.flatMap { sc ->
         listOf(sc.say, sc.value, sc.label, sc.text) + sc.items
-    }.flatMap { Regex("\\d[\\d,.]*%?").findAll(it).map { m -> m.value.trimEnd('.', ',') }.toList() }
+    }.flatMap { Regex("\\d[\\d,.]*%?").findAll(Bangla.ascii(it)).map { m -> m.value.trimEnd('.', ',') }.toList() }
         .filter { n -> n.count { it.isDigit() } >= 2 || n.endsWith("%") }.distinct()
 
     fun check(
         scenes: List<Scene>, lengthSec: Int, wordsPerSecond: Double = Prompts.WORDS_PER_SECOND,
-        research: String = "", sources: List<String> = emptyList(),
+        research: String = "", sources: List<String> = emptyList(), language: String = "",
     ): Result {
+        if (language == Bangla.NAME) return Bangla.check(scenes, lengthSec, research, sources) // 3.58: the same playbook for Bangla
         if (scenes.isEmpty()) return Result(0, listOf("The script is empty."))
         val issues = ArrayList<String>()
         var score = 100

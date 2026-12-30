@@ -1,5 +1,6 @@
 package com.videostudio.app.render
 
+import com.videostudio.app.ai.Bangla
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -25,6 +26,7 @@ import kotlin.math.sin
 class Story3D : Explainer3D() {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private val m = Matrix()
+    override fun speakBangla(face: android.graphics.Typeface) { super.speakBangla(face); ink.typeface = face }
 
     /**
      * Draws story prop [kind] (see [NAMES]) [lt] seconds in. [words] is the scene's line, [nums] its numbers in order,
@@ -67,11 +69,11 @@ class Story3D : Explainer3D() {
 
     private fun pill(c: Canvas, x: Float, y: Float, txt: String, bg: Int, fg: Int = Color.WHITE, size: Float = 64f, pop: Float = 1f) {
         if (pop <= 0f) return
-        ink.textSize = size; val w = ink.measureText(txt) + size * 0.9f; val h = size * 1.35f
+        ink.textSize = size; val w = ink.measureText(tr(txt)) + size * 0.9f; val h = size * 1.35f
         c.save(); c.scale(pop, pop, x, y)
         fill.shader = null; fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(x - w / 2 + 4, y - h / 2 + 8, x + w / 2 + 4, y + h / 2 + 8), h / 2, h / 2, fill)
         fill.color = bg; c.drawRoundRect(RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2), h / 2, h / 2, fill)
-        ink.color = fg; c.drawText(txt, x, y + size * 0.36f, ink)
+        ink.color = fg; c.drawText(tr(txt), x, y + size * 0.36f, ink)
         c.restore()
     }
 
@@ -80,9 +82,10 @@ class Story3D : Explainer3D() {
         val s = 1.70158f; val q = f - 1; return 1 + q * q * ((s + 1) * q + s)
     }
 
-    private fun money(v: Double, sym: String): String = if (v == Math.floor(v) && abs(v) < 1e7) "$sym${v.toLong()}" else "$sym${String.format(Locale.US, "%.2f", v)}"
+    private fun money(v: Double, sym: String): String = if (bangla != null) Bangla.money(v, sym) else if (v == Math.floor(v) && abs(v) < 1e7) "$sym${v.toLong()}" else "$sym${String.format(Locale.US, "%.2f", v)}"
 
     private fun currency(words: String) = when {
+        words.contains("৳") || words.contains("টাকা") -> "৳"
         words.contains("€") || Regex("(?i)\\beuros?\\b").containsMatchIn(words) -> "€"
         words.contains("£") || Regex("(?i)\\bpounds?\\b").containsMatchIn(words) -> "£"
         words.contains("₹") || Regex("(?i)\\brupees?\\b").containsMatchIn(words) -> "₹"
@@ -127,15 +130,15 @@ class Story3D : Explainer3D() {
         fill.color = Color.rgb(170, 165, 160); c.drawCircle(tx - 95f, ty, 10f, fill)
         val oldTxt = old?.let { money(it, sym) } ?: if (pct != null) "SALE" else "$sym$$"
         if (new == null || new == old || t < 1.6f) {
-            ink.textSize = if (oldTxt.length > 6) 62f else 84f; ink.color = Color.rgb(20, 24, 40); c.drawText(oldTxt, tx + 45f, ty + 28f, ink)
-            if (pct != null && old == null) { ink.textSize = 48f; ink.color = Color.rgb(230, 40, 60); c.drawText("-${pct.roundToInt()}%", tx + 45f, ty + 62f, ink) }
+            ink.textSize = if (oldTxt.length > 6) 62f else 84f; ink.color = Color.rgb(20, 24, 40); c.drawText(tr(oldTxt), tx + 45f, ty + 28f, ink)
+            if (pct != null && old == null) { ink.textSize = 48f; ink.color = Color.rgb(230, 40, 60); c.drawText(tr("-${pct.roundToInt()}%"), tx + 45f, ty + 62f, ink) }
         } else {
-            ink.textSize = 44f; ink.color = Color.rgb(140, 140, 150); c.drawText(oldTxt, tx + 45f, ty - 18f, ink)
-            stroke.color = Color.rgb(230, 40, 60); stroke.strokeWidth = 6f; val sw = ink.measureText(oldTxt) / 2
+            ink.textSize = 44f; ink.color = Color.rgb(140, 140, 150); c.drawText(tr(oldTxt), tx + 45f, ty - 18f, ink)
+            stroke.color = Color.rgb(230, 40, 60); stroke.strokeWidth = 6f; val sw = ink.measureText(tr(oldTxt)) / 2
             c.drawLine(tx + 45f - sw - 6f, ty - 30f, tx + 45f + sw + 6f, ty - 30f + 0f, stroke)
             val pop = popAt(t, 1.6f)
             c.save(); c.scale(pop, pop, tx + 45f, ty + 40f)
-            ink.textSize = 74f; ink.color = Color.rgb(230, 40, 60); c.drawText(money(new, sym), tx + 45f, ty + 52f, ink); c.restore()
+            ink.textSize = 74f; ink.color = Color.rgb(230, 40, 60); c.drawText(tr(money(new, sym)), tx + 45f, ty + 52f, ink); c.restore()
         }
         c.restore()
         ripple(c, 0f, 0.71f, 0f, t, 1.6f)
@@ -160,8 +163,8 @@ class Story3D : Explainer3D() {
         val v = target * ((t - 0.4f) / 1.1f).coerceIn(0f, 1f).toDouble()
         face(c, floatArrayOf(0.08f, 2.3f, 0.32f), floatArrayOf(1.12f, 2.3f, 0.32f), floatArrayOf(1.12f, 1.82f, 0.32f), floatArrayOf(0.08f, 1.82f, 0.32f), 520f, 240f) { cv ->
             fill.color = Color.rgb(8, 30, 18); cv.drawRect(0f, 0f, 520f, 240f, fill)
-            ink.color = Color.rgb(90, 255, 150); ink.textSize = 60f; cv.drawText("TOTAL", 260f, 80f, ink)
-            ink.textSize = 92f; cv.drawText(String.format(Locale.US, "%s%,.2f", sym, if (t > 1.5f) target else v), 260f, 195f, ink)
+            ink.color = Color.rgb(90, 255, 150); ink.textSize = 60f; cv.drawText(tr("TOTAL"), 260f, 80f, ink)
+            ink.textSize = 92f; cv.drawText(tr(if (bangla != null) Bangla.money(kotlin.math.floor((if (t > 1.5f) target else v).toDouble()), sym) else String.format(Locale.US, "%s%,.2f", sym, if (t > 1.5f) target else v)), 260f, 195f, ink)
         }
         if (drawer > 0.5f) for (k in 0 until 6) { val f = ((t - 1.5f - k * 0.06f) / 0.8f).coerceIn(0f, 1f); if (f in 0.01f..0.99f) dot(-0.8f + k * 0.3f, 0.6f + 1.3f * sin(f * 3.14f), -1.2f, 0.06f, GOLD) }
         flush(c)
@@ -190,9 +193,9 @@ class Story3D : Explainer3D() {
             if (t >= 1.05f) {
                 val pp = popAt(t, 1.05f, 0.2f)
                 cv.save(); cv.rotate(-12f, 300f, 220f); cv.scale(pp, pp, 300f, 220f)
-                ink.textSize = if (word.length > 7) 84f else 110f; val w = ink.measureText(word) + 60f
+                ink.textSize = if (word.length > 7) 84f else 110f; val w = ink.measureText(tr(word)) + 60f
                 stroke.color = col; stroke.strokeWidth = 12f; cv.drawRoundRect(RectF(300f - w / 2, 150f, 300f + w / 2, 290f), 16f, 16f, stroke)
-                ink.color = col; cv.drawText(word, 300f, 258f, ink); cv.restore()
+                ink.color = col; cv.drawText(tr(word), 300f, 258f, ink); cv.restore()
             }
         }
         // the rubber stamp: comes down hard (the key moment), lifts away
@@ -222,24 +225,24 @@ class Story3D : Explainer3D() {
         tube(0f, 0.2f, 0f, 0f, 0.9f, 0f, 0.07f, Color.rgb(110, 115, 130))
         box(0f, 0.9f, 0f, 2.9f, 2.5f, 0.12f, Color.rgb(250, 250, 252))
         flush(c)
-        val who = label.trim().uppercase(Locale.ROOT).take(12).ifEmpty { "YOU" }
+        val who = (if (bangla != null) Bangla.cut(label.trim(), 12) else label.trim().uppercase(Locale.ROOT).take(12)).ifEmpty { "YOU" }
         val move = ((t - 1.0f) / 1.3f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
         val pos = 5f - 4f * move // the highlighted row climbs from 6th to 1st
         face(c, floatArrayOf(-1.4f, 3.35f, -0.07f), floatArrayOf(1.4f, 3.35f, -0.07f), floatArrayOf(1.4f, 0.95f, -0.07f), floatArrayOf(-1.4f, 0.95f, -0.07f), 700f, 600f) { cv ->
             fill.color = Color.rgb(230, 40, 50); cv.drawRect(0f, 0f, 700f, 96f, fill)
-            ink.color = Color.WHITE; ink.textSize = 54f; cv.drawText(listTitle(words), 350f, 66f, ink)
+            ink.color = Color.WHITE; ink.textSize = 54f; cv.drawText(tr(listTitle(words)), 350f, 66f, ink)
             for (i in 0 until 6) {
                 val slot = if (i.toFloat() >= pos) i + 1f else i.toFloat()
                 if (i == 5) continue
                 val y = 120f + slot.coerceAtMost(5f) * 78f
                 fill.color = Color.rgb(236, 238, 242); cv.drawRoundRect(RectF(40f, y, 660f, y + 62f), 14f, 14f, fill)
-                ink.textSize = 40f; ink.color = Color.rgb(120, 125, 140); cv.drawText("${(slot + 1).toInt()}", 80f, y + 46f, ink)
+                ink.textSize = 40f; ink.color = Color.rgb(120, 125, 140); cv.drawText(tr("${(slot + 1).toInt()}"), 80f, y + 46f, ink)
                 fill.color = Color.rgb(200, 204, 212); cv.drawRoundRect(RectF(130f, y + 20f, 420f - i * 30f, y + 42f), 11f, 11f, fill)
             }
             val y = 120f + pos * 78f
             fill.color = a1; cv.drawRoundRect(RectF(30f, y - 6f, 670f, y + 68f), 18f, 18f, fill)
-            ink.color = Color.WHITE; ink.textSize = 46f; cv.drawText("${(pos + 1).roundToInt()}", 80f, y + 48f, ink)
-            ink.textAlign = Paint.Align.LEFT; cv.drawText(who, 130f, y + 48f, ink); ink.textAlign = Paint.Align.CENTER
+            ink.color = Color.WHITE; ink.textSize = 46f; cv.drawText(tr("${(pos + 1).roundToInt()}"), 80f, y + 48f, ink)
+            ink.textAlign = Paint.Align.LEFT; cv.drawText(tr(who), 130f, y + 48f, ink); ink.textAlign = Paint.Align.CENTER
             if (move in 0.01f..0.99f) { fill.color = Color.WHITE; for (k in 0 until 3) cv.drawCircle(620f, y + 80f + k * 26f, 6f, fill) }
         }
         ripple(c, 0f, 0.02f, 0f, t, 2.3f)
@@ -262,9 +265,9 @@ class Story3D : Explainer3D() {
             fill.color = Color.rgb(252, 252, 250); cv.drawRect(0f, 0f, 500f, 500f, fill)
             fill.color = Color.rgb(230, 45, 50); cv.drawRect(0f, 0f, 500f, 130f, fill)
             ink.color = Color.WHITE; ink.textSize = 80f
-            cv.drawText(if (unitName != null) unitName else MONTHS[Math.floorMod((if (month >= 0) month else 0) + idx, 12)], 250f, 95f, ink)
+            cv.drawText(tr(if (unitName != null) unitName else MONTHS[Math.floorMod((if (month >= 0) month else 0) + idx, 12)]), 250f, 95f, ink)
             ink.color = Color.rgb(25, 28, 40); ink.textSize = 250f
-            cv.drawText(if (unitName != null) "$idx" else "${1 + Math.floorMod(idx * 7, 28)}", 250f, 400f, ink)
+            cv.drawText(tr(if (unitName != null) "$idx" else "${1 + Math.floorMod(idx * 7, 28)}"), 250f, 400f, ink)
         }
         face(c, floatArrayOf(-1.0f, 2.35f, 0.07f), floatArrayOf(1.0f, 2.35f, 0.07f), floatArrayOf(1.0f, 0.35f, 0.07f), floatArrayOf(-1.0f, 0.35f, 0.07f), 500f, 500f) { page(it, shown) }
         // the page before flies off, curling up and away
@@ -329,7 +332,7 @@ class Story3D : Explainer3D() {
     }
 
     private fun shop(c: Canvas, t: Float, words: String, label: String, a1: Int, nums: List<Double>) {
-        val name = label.trim().uppercase(Locale.ROOT).take(14).ifEmpty { "STORE" }
+        val name = (if (bangla != null) Bangla.cut(label.trim(), 14) else label.trim().uppercase(Locale.ROOT).take(14)).ifEmpty { "STORE" }
         box(0f, 0f, 0f, 4.6f, 0.08f, 2.6f, Color.rgb(170, 175, 185)) // pavement
         box(0f, 0.08f, 0.6f, 3.8f, 2.6f, 0.6f, Color.rgb(90, 170, 220)) // facade
         val door = ((t - 1.2f) / 0.4f).coerceIn(0f, 1f) * (1 - ((t - 2.6f) / 0.4f).coerceIn(0f, 1f))
@@ -348,13 +351,13 @@ class Story3D : Explainer3D() {
             val sale = nums.firstOrNull()
             cv.save(); cv.rotate(8f * sin(t * 2f), 560f, 40f)
             fill.color = Color.rgb(230, 40, 50); cv.drawRect(470f, 60f, 660f, 200f, fill)
-            ink.color = Color.WHITE; ink.textSize = 50f; cv.drawText("SALE", 565f, 115f, ink)
-            if (sale != null) { ink.textSize = 54f; cv.drawText(if (Regex("%|percent").containsMatchIn(words)) "${sale.toInt()}%" else money(sale, currency(words)), 565f, 180f, ink) }
+            ink.color = Color.WHITE; ink.textSize = 50f; cv.drawText(tr("SALE"), 565f, 115f, ink)
+            if (sale != null) { ink.textSize = 54f; cv.drawText(tr(if (Regex("%|percent").containsMatchIn(words)) "${sale.toInt()}%" else money(sale, currency(words))), 565f, 180f, ink) }
             cv.restore()
         }
         face(c, floatArrayOf(-1.9f, 2.65f, 0.28f), floatArrayOf(1.9f, 2.65f, 0.28f), floatArrayOf(1.9f, 2.15f, 0.28f), floatArrayOf(-1.9f, 2.15f, 0.28f), 900f, 120f) { cv ->
             fill.color = Color.rgb(250, 250, 252); cv.drawRect(0f, 0f, 900f, 120f, fill)
-            ink.color = a1; ink.textSize = if (name.length > 10) 70f else 88f; cv.drawText(name, 450f, 90f, ink)
+            ink.color = a1; ink.textSize = if (name.length > 10) 70f else 88f; cv.drawText(tr(name), 450f, 90f, ink)
         }
         ripple(c, 1.2f, 0.09f, 0.1f, t, 1.2f)
     }

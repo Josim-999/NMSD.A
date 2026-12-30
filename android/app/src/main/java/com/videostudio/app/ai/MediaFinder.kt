@@ -620,7 +620,7 @@ class MediaFinder(
         }
 
         /** Loose matching key: lowercase letters and digits only. */
-        fun key(s: String): String =
+        fun key(s: String): String = if (Bangla.has(s)) Bangla.nfc(s).filter { it.isLetterOrDigit() || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt() } else
             Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("[^a-z0-9]"), "")
 
         private val STOP = setOf("the", "and", "for", "with", "from", "into", "your", "you", "this", "that", "how", "why", "what", "photo", "image", "picture")

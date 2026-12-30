@@ -17,6 +17,7 @@ object ContentGate {
         "their", "his", "her", "our", "your", "my", "as", "from", "into", "than", "because", "so", "very", "when", "while", "if",
         "has", "have", "had", "can", "will", "would", "could", "should", "may", "might", "must", "about", "such", "also", "then",
         "where", "whether", "although", "though", "since", "until", "unless", "via", "per", "like", "just", "only", "both", "each",
+        "এবং", "ও", "বা", "অথবা", "কিংবা", "কিন্তু", "কারণ", "যদি", "যেন", "যখন", "অথচ", "এর",
     )
 
     /** Endings that leave the viewer hanging ("And that is exactly why."). */
@@ -32,11 +33,11 @@ object ContentGate {
         "secret", "secrets", "nobody", "everyone", "actually", "change", "changing", "changes", "forever", "future", "world", "life",
     )
 
-    fun words(s: String) = s.split(Regex("[^\\p{L}\\p{N}'%]+")).filter { it.isNotBlank() }
+    fun words(s: String) = s.split(Regex("[^\\p{L}\\p{M}\\p{N}\\u200C\\u200D'%]+")).filter { it.isNotBlank() }
 
     /** Topic words that identify the subject ("Gemini", "agents", "cybersecurity"), singular-ish. */
-    fun topicWords(topic: String): List<String> = words(topic).map { it.lowercase(Locale.ROOT) }
-        .filter { (it.length >= 4 || it.uppercase(Locale.ROOT) == it) && it !in GENERIC }.map { it.removeSuffix("s") }.distinct()
+    fun topicWords(topic: String): List<String> = Bangla.topicWords(topic) + words(topic).map { it.lowercase(Locale.ROOT) }
+        .filter { !Bangla.has(it) && (it.length >= 4 || it.uppercase(Locale.ROOT) == it) && it !in GENERIC }.map { it.removeSuffix("s") }.distinct()
 
     private fun norm(s: String) = words(s.lowercase(Locale.ROOT)).joinToString(" ")
 
@@ -44,7 +45,9 @@ object ContentGate {
     fun topicStems(p: Project): List<String> = (topicWords(p.topic) + topicWords(p.title)).map { if (it.length > 6) it.take(6) else it }.distinct()
 
     private fun mentions(s: Scene, stems: List<String>): Boolean {
-        val t = (s.say + " " + s.text + " " + s.brand + " " + s.items.joinToString(" ")).lowercase(Locale.ROOT)
+        // 3.58: a topic typed in English is found in a Bangla scene by its English search, article and brand.
+        val en = if (Bangla.has(s.say)) " " + s.query + " " + s.wiki + " " + Bangla.brandsIn(s.say).joinToString(" ") { it.second } else ""
+        val t = (s.say + " " + s.text + " " + s.brand + " " + s.items.joinToString(" ") + en).lowercase(Locale.ROOT).let(Bangla::nfc)
         return stems.any { t.contains(it) }
     }
 
@@ -100,7 +103,7 @@ object ContentGate {
      * the AI. Returns how many scenes changed.
      */
     fun tidy(p: Project): Int {
-        var changed = 0
+        var changed = if (Bangla.prepare(p)) 1 else 0
         for (s in p.scenes) {
             val before = Triple(s.say, s.text, s.items)
             s.say = finish(s.say, question = s.type == "question" && s.text.trimEnd().endsWith("?"))
@@ -120,7 +123,7 @@ object ContentGate {
      */
     fun dropUnsourced(p: Project): Int {
         val evidence = (p.researchNotes + " " + p.sources.joinToString(" ") { it.claim + " " + it.url }).replace(",", "")
-        fun bad(s: Scene) = ScriptCheck.numbers(listOf(s)).any { evidence.isBlank() || !evidence.contains(it.replace(",", "").removeSuffix("%")) }
+        fun bad(s: Scene) = if (Bangla.isOn(p)) Bangla.unsourced(listOf(s), evidence).isNotEmpty() else ScriptCheck.numbers(listOf(s)).any { evidence.isBlank() || !evidence.contains(it.replace(",", "").removeSuffix("%")) }
         val scenes = p.scenes
         val out = scenes.indices.filter { bad(scenes[it]) }
         if (out.isEmpty() || out.any { it == 0 || it == scenes.lastIndex || (scenes[it].type == "question" && scenes[it].items.size >= 2) }) return 0
@@ -133,16 +136,16 @@ object ContentGate {
     private fun finish(line: String, question: Boolean): String {
         val t = line.trim()
         // The mark may sit inside closing quotes or brackets: that line is finished already.
-        if (t.isEmpty() || t.trimEnd('"', '\'', '”', '’', ')').lastOrNull() in setOf('.', '!', '?', '…')) return t
+        if (t.isEmpty() || t.trimEnd('"', '\'', '”', '’', ')').lastOrNull() in setOf('.', '!', '?', '…', '।')) return t
         val core = t.trimEnd(',', ';', ':', '-', '–', '—', ' ')
         val last = words(core).lastOrNull()?.lowercase(Locale.ROOT) ?: return t
         if (last in DANGLING || DANGLING_END.containsMatchIn(core)) return t
-        return core + if (question) "?" else "."
+        return core + if (question) "?" else if (Bangla.line(core)) "।" else "."
     }
 
     private fun card(text: String): String {
         var t = text.trim()
-        if (t.isEmpty() || t.last() in ".!?") return text
+        if (t.isEmpty() || t.last() in ".!?।") return text
         if (words(t).size > 9) t.split(Regex("[,;:—–]\\s+")).first().trim().takeIf { it != t && words(it).size in 3..9 }?.let { t = it }
         t = t.trimEnd(':', ',', ';', ' ')
         while (words(t).size > 2 && words(t).last().lowercase(Locale.ROOT) in CUT_END) t = t.substringBeforeLast(' ').trimEnd(':', ',', ';', ' ')
@@ -161,7 +164,7 @@ object ContentGate {
             val shown = listOf(s.text) + s.items
             for (t in shown.filter { it.isNotBlank() }) {
                 // A full question or sentence ("What AI tools do you pay for?") is complete, whatever its last word.
-                if (t.trimEnd().endsWith("?") || t.trimEnd().endsWith("!") || t.trimEnd().endsWith(".")) continue
+                if (t.trimEnd().endsWith("?") || t.trimEnd().endsWith("!") || t.trimEnd().endsWith(".") || t.trimEnd().endsWith("।")) continue
                 val last = words(t).lastOrNull()?.lowercase(Locale.ROOT)?.trim('\'') ?: continue
                 if (last in DANGLING || t.trimEnd().endsWith(":") || t.trimEnd().endsWith(",")) issues += "Scene ${i + 1}: on-screen text is cut off (\"$t\"). Use a complete 2-6 word phrase."
             }
@@ -171,7 +174,7 @@ object ContentGate {
 
         // 2. The last line is a complete sentence, not a dangling clause.
         val end = scenes.last().say.trim()
-        if (end.isNotEmpty() && (!end.endsWith(".") && !end.endsWith("!") && !end.endsWith("?") || DANGLING_END.containsMatchIn(end.trimEnd('.', '!', '?', ' '))))
+        if (end.isNotEmpty() && (!end.endsWith(".") && !end.endsWith("!") && !end.endsWith("?") && !end.endsWith("।") || DANGLING_END.containsMatchIn(end.trimEnd('.', '!', '?', ' '))))
             issues += "The last line is cut off (\"${end.takeLast(60)}\"). End with a complete sentence that leads back into the hook."
 
         // 3. No repeated lines or cards.
@@ -191,9 +194,12 @@ object ContentGate {
         if (nums.isNotEmpty()) {
             val evidence = (p.researchNotes + " " + p.sources.joinToString(" ") { it.claim + " " + it.url }).replace(",", "")
             if (evidence.isBlank()) issues += "Numbers without any research or source (${nums.take(4).joinToString()})."
-            else nums.filter { n -> !evidence.contains(n.replace(",", "").removeSuffix("%")) }.takeIf { it.isNotEmpty() }
+            else (if (Bangla.isOn(p)) Bangla.unsourced(scenes, evidence) else nums.filter { n -> !evidence.contains(n.replace(",", "").removeSuffix("%")) }).takeIf { it.isNotEmpty() }
                 ?.let { issues += "Numbers not found in the research or sources: ${it.take(4).joinToString()}. Use only sourced numbers." }
         }
+
+        // 6. 3.58: a Bangla video speaks Bangla in every line.
+        Bangla.foreignLines(p).takeIf { it.isNotEmpty() }?.let { bad -> issues += "Scene ${bad.take(4).joinToString { "${it + 1}" }}: the spoken line is not in Bangla. Write it in natural spoken Bangla (Bengali script)." }
         return issues.distinct()
     }
 }
