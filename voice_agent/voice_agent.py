@@ -45,6 +45,7 @@ from zoneinfo import ZoneInfo
 # ----------------------------------------------------------------------------
 
 ROOT = Path(__file__).resolve().parent
+ENV_FILE = Path(os.getenv("ENV_FILE", str(ROOT / ".env")))
 VENV = ROOT / ".venv"
 PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 PACKAGES = [
@@ -109,12 +110,11 @@ def install():
         subprocess.check_call([sys.executable, "-m", "venv", str(VENV)])
         subprocess.check_call([str(PY), "-m", "pip", "install", "-q", *PACKAGES])
         stamp.write_text(wanted)
-    env = ROOT / ".env"
-    if not env.exists():
+    if not ENV_FILE.exists():
         password = secrets.token_urlsafe(9)
-        env.write_text(ENV_TEMPLATE.replace("DASHBOARD_PASSWORD=", f"DASHBOARD_PASSWORD={password}", 1))
+        ENV_FILE.write_text(ENV_TEMPLATE.replace("DASHBOARD_PASSWORD=", f"DASHBOARD_PASSWORD={password}", 1))
         if os.name != "nt":
-            env.chmod(0o600)
+            ENV_FILE.chmod(0o600)
 
 
 if __name__ == "__main__" and Path(sys.prefix).resolve() != VENV.resolve():
@@ -143,7 +143,7 @@ from pydantic import BaseModel
 # Settings, read from .env
 # ----------------------------------------------------------------------------
 PORT = int(os.getenv("PORT", "8000"))
-load_dotenv(ROOT / ".env")
+load_dotenv(ENV_FILE)
 
 
 def _s(name, default=""):
@@ -166,18 +166,45 @@ DATA_DIR = Path(_s("DATA_DIR", str(ROOT / "data")))
 MODELS_DIR = Path(_s("MODELS_DIR", str(ROOT / "models")))
 DASHBOARD_PASSWORD = _s("DASHBOARD_PASSWORD")
 
-LLM_PROVIDER = _s("LLM_PROVIDER", "gemini").lower()
-_base, _model, LLM_NEEDS_KEY = LLM_PRESETS.get(LLM_PROVIDER, LLM_PRESETS["custom"])
-LLM_BASE_URL = _s("LLM_BASE_URL", _base).rstrip("/") if LLM_PROVIDER in ("custom", "ollama") else _base
-LLM_MODEL = _s("LLM_MODEL", _model)
-LLM_API_KEY = _s("LLM_API_KEY")
-
-TWILIO_ACCOUNT_SID = _s("TWILIO_ACCOUNT_SID")
-TWILIO_AUTH_TOKEN = _s("TWILIO_AUTH_TOKEN")
-TWILIO_FROM_NUMBER = _s("TWILIO_FROM_NUMBER")
 TWILIO_API_BASE = _s("TWILIO_API_BASE", "https://api.twilio.com").rstrip("/")
-DETECT_VOICEMAIL = _b("DETECT_VOICEMAIL", "true")
-PUBLIC_URL = _s("PUBLIC_URL").rstrip("/")
+TUNNEL_URL = ""  # set while a Cloudflare tunnel is open
+
+
+def load_api_settings():
+    """Read the settings that the API setup page can change while the app runs."""
+    global LLM_PROVIDER, LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, LLM_NEEDS_KEY
+    global TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, DETECT_VOICEMAIL, PUBLIC_URL
+    LLM_PROVIDER = _s("LLM_PROVIDER", "gemini").lower()
+    base, model, LLM_NEEDS_KEY = LLM_PRESETS.get(LLM_PROVIDER, LLM_PRESETS["custom"])
+    LLM_BASE_URL = _s("LLM_BASE_URL", base).rstrip("/") if LLM_PROVIDER in ("custom", "ollama") else base
+    LLM_MODEL = _s("LLM_MODEL", model)
+    LLM_API_KEY = _s("LLM_API_KEY")
+    TWILIO_ACCOUNT_SID = _s("TWILIO_ACCOUNT_SID")
+    TWILIO_AUTH_TOKEN = _s("TWILIO_AUTH_TOKEN")
+    TWILIO_FROM_NUMBER = _s("TWILIO_FROM_NUMBER")
+    DETECT_VOICEMAIL = _b("DETECT_VOICEMAIL", "true")
+    PUBLIC_URL = _s("PUBLIC_URL").rstrip("/") or TUNNEL_URL
+
+
+load_api_settings()
+
+
+def save_settings(values):
+    """Write settings to .env, keeping its comments, and use them from now on."""
+    lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
+    for name, value in values.items():
+        line = f"{name}={value}"
+        found = [i for i, old in enumerate(lines) if old.split("=", 1)[0].strip() == name]
+        if found:
+            lines[found[-1]] = line  # the last one wins when the file is read
+        else:
+            lines.append(line)
+    temp = ENV_FILE.with_name(ENV_FILE.name + ".tmp")
+    temp.touch(mode=0o600)
+    temp.write_text("\n".join(lines) + "\n")
+    temp.replace(ENV_FILE)
+    os.environ.update(values)
+    load_api_settings()
 
 VOICE = _s("VOICE", "jenny").lower()
 VOICE_SPEED = float(_s("VOICE_SPEED", "1.0"))
@@ -193,20 +220,19 @@ RETRY_HOURS = float(_s("HOURS_BETWEEN_ATTEMPTS", "24"))
 
 def llm_problem():
     if LLM_PROVIDER not in LLM_PRESETS:
-        return f"LLM_PROVIDER={LLM_PROVIDER} in .env is not supported. Use one of: {', '.join(LLM_PRESETS)}."
+        return f"The AI service {LLM_PROVIDER} is not supported. Choose another on the API setup tab."
     if not LLM_BASE_URL or not LLM_MODEL:
-        return "Set LLM_BASE_URL and LLM_MODEL in .env."
+        return "Enter the AI address and model on the API setup tab."
     if LLM_NEEDS_KEY and not LLM_API_KEY:
-        return f"Add your free {LLM_PROVIDER} key as LLM_API_KEY in .env."
+        return "Add your free Gemini key on the API setup tab."
     return None
 
 
 def phone_problem():
-    missing = [n for n in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER") if not globals()[n]]
-    if missing:
-        return "Add " + ", ".join(missing) + " in .env."
+    if not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER):
+        return "Add your Twilio details on the API setup tab."
     if not PUBLIC_URL.startswith("https://"):
-        return "No public https address. Install cloudflared or set PUBLIC_URL in .env."
+        return "No public https address. Install cloudflared or enter an address on the API setup tab."
     return None
 
 
@@ -956,11 +982,11 @@ class PhoneError(Exception):
     pass
 
 
-async def _post(path, data):
-    url = f"{TWILIO_API_BASE}/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/{path}"
+async def _twilio(method, path, **kw):
+    url = f"{TWILIO_API_BASE}/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}{path}"
     try:
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.post(url, data=data, auth=(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN))
+            r = await c.request(method, url, auth=(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN), **kw)
     except httpx.HTTPError as e:
         raise PhoneError(f"Cannot reach Twilio: {e!r}") from e
     if r.status_code >= 300:
@@ -985,11 +1011,24 @@ async def dial(phone, call_id, token):
     if DETECT_VOICEMAIL:
         data |= {"MachineDetection": "Enable", "AsyncAmd": "true",
                  "AsyncAmdStatusCallback": f"{PUBLIC_URL}/twilio/machine/{call_id}"}
-    return (await _post("Calls.json", data))["sid"]
+    return (await _twilio("POST", "/Calls.json", data=data))["sid"]
 
 
 async def hang_up(sid):
-    await _post(f"Calls/{sid}.json", {"Status": "completed"})
+    await _twilio("POST", f"/Calls/{sid}.json", data={"Status": "completed"})
+
+
+async def check_twilio():
+    """Check the login and the number without calling anyone. Returns a message for the user."""
+    account = await _twilio("GET", ".json")
+    numbers = await _twilio("GET", "/IncomingPhoneNumbers.json", params={"PhoneNumber": TWILIO_FROM_NUMBER})
+    if not numbers.get("incoming_phone_numbers"):
+        raise PhoneError(f"The login works, but {TWILIO_FROM_NUMBER} is not a number in this Twilio account.")
+    if not numbers["incoming_phone_numbers"][0].get("capabilities", {}).get("voice", True):
+        raise PhoneError(f"The login works, but {TWILIO_FROM_NUMBER} cannot make voice calls.")
+    if account.get("type") == "Trial":
+        return "Twilio works. This is a trial account, so it can only call numbers you verified in Twilio."
+    return "Twilio works."
 
 
 def signature_ok(path, form, signature):
@@ -1078,14 +1117,14 @@ DASHBOARD_HTML = r"""<!doctype html>
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1d2321;--dim:#5d6763;--line:#dcdfda;--go:#0b6b4f;--bad:#a8321f;--soft:#e6f0ec}
 @media(prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--ink:#e9eeeb;--dim:#9caaa4;--line:#333c38;--go:#4fbf98;--bad:#f0866f;--soft:#22332d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{max-width:1080px;margin:auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 16px}h2{font-size:18px;margin:0 0 12px}
 nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px}
 nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--dim);padding:10px 14px}
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--go);font-weight:600}
 section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
 label{display:block;font-weight:600;font-size:14px;margin-bottom:12px}label small{font-weight:400;color:var(--dim);display:block}
-input,textarea{width:100%;font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-top:4px}
+input,textarea,select{width:100%;font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-top:4px}
 textarea{min-height:90px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 16px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:8px 14px}
 button.main{background:var(--go);border-color:var(--go);color:var(--card);font-weight:600}button.stop{color:var(--bad);border-color:var(--bad)}
@@ -1094,7 +1133,7 @@ button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:3px solid 
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
 th{color:var(--dim);font-size:13px;border:0}.dim{color:var(--dim);font-size:14px}.note{background:var(--soft);border-radius:8px;padding:12px 14px;margin-bottom:16px}
 .note:empty{display:none}#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;white-space:pre-line}#msg:empty{display:none}
-.agent{color:var(--go)}.line{margin:6px 0}details summary{cursor:pointer}
+a{color:var(--go)}.status{font-weight:600;margin:0 0 12px}.status.ok{color:var(--go)}.status.no,.result.no{color:var(--bad)}.setup section{max-width:640px}.agent{color:var(--go)}.line{margin:6px 0}details summary{cursor:pointer}
 </style></head><body><main>
 <h1>Voice sales agent</h1>
 <nav role="tablist" id="tabs"></nav>
@@ -1111,6 +1150,28 @@ th{color:var(--dim);font-size:13px;border:0}.dim{color:var(--dim);font-size:14px
 <div class="grid"><label>Goal of the call<input name="goal"></label>
 <label>Your contact details<input name="contact"></label></div>
 <button class="main">Save</button></form></section></div>
+
+<div data-tab="API setup" hidden>
+<form class="setup" data-test="ai"><section><h2>AI brain</h2><p class="status" id="ai-status"></p>
+<label>AI service<select name="LLM_PROVIDER">
+<option value="gemini">Google Gemini (free key)</option>
+<option value="ollama">Ollama on this computer (free, no key)</option>
+<option value="custom">Other OpenAI-compatible service</option></select></label>
+<p class="dim" data-for="gemini">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
+<p class="dim" data-for="ollama">Install <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, then run: ollama pull qwen3:4b</p>
+<label data-for="gemini custom">API key<input name="LLM_API_KEY" type="password" autocomplete="new-password"></label>
+<label data-for="ollama custom">Address <small>Ends in /v1. For Ollama, leave empty unless it runs on another computer.</small><input name="LLM_BASE_URL" type="url"></label>
+<label>Model <small>Leave empty for the recommended one.</small><input name="LLM_MODEL"></label>
+<div class="row"><button class="main">Save</button><button type="button" class="test">Test AI</button><span class="result" role="status"></span></div></section></form>
+<form class="setup" data-test="phone"><section><h2>Phone line (Twilio)</h2><p class="status" id="phone-status"></p>
+<p class="dim">Find these in the <a href="https://console.twilio.com" target="_blank" rel="noopener">Twilio console</a>. Twilio charges for calls. Browser test calls work without it.</p>
+<label>Account SID<input name="TWILIO_ACCOUNT_SID" autocomplete="off"></label>
+<label>Auth token<input name="TWILIO_AUTH_TOKEN" type="password" autocomplete="new-password"></label>
+<label>Your Twilio number<input name="TWILIO_FROM_NUMBER" type="tel" placeholder="+12025550123"></label>
+<label>When voicemail answers<select name="DETECT_VOICEMAIL"><option value="true">Hang up (Twilio charges a little for detection)</option><option value="false">Let her talk</option></select></label>
+<label>Public address <small id="tunnel"></small><input name="PUBLIC_URL" type="url" placeholder="Automatic"></label>
+<div class="row"><button class="main">Save</button><button type="button" class="test">Test Twilio</button><span class="result" role="status"></span></div>
+<p class="dim">The test checks your login and number. It does not call anyone.</p></section></form></div>
 
 <div data-tab="Test call" hidden>
 <section><h2>Talk to her in your browser</h2>
@@ -1184,6 +1245,28 @@ $('#pick').onclick=()=>$('#csv').click();
 $('#csv').onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value='';const r=await api('POST','/api/contacts/import',t);say([`Imported ${r.added} clients.`,...r.errors.slice(0,5)].join('\n'))});
 $('#go').onclick=act(async()=>{if(confirm('Start calling every client who is ready, one after another?'))await api('POST','/api/campaign/start')});
 $('#halt').onclick=act(()=>api('POST','/api/campaign/stop'));
+
+// ---- API setup ----
+const forms=[...document.querySelectorAll('.setup')];
+function showFields(){const p=$('[name=LLM_PROVIDER]').value;for(const n of document.querySelectorAll('[data-for]'))n.hidden=!n.dataset.for.split(' ').includes(p);
+  $('[name=LLM_MODEL]').placeholder=models[p]||'Model name'}
+let models={};
+async function loadSetup(only=forms){  // the other form may hold unsaved text
+  const s=await api('GET','/api/setup');models=s.default_models;
+  for(const f of only)for(const i of f.elements)if(i.name)i.value=s.values[i.name]??'';
+  for(const[n,end]of Object.entries(s.saved))$(`[name=${n}]`).placeholder=end?`Saved, ends in ${end}. Leave empty to keep it.`:'';
+  for(const[id,problem]of[['ai',s.ai_problem],['phone',s.phone_problem]]){const p=$(`#${id}-status`);p.textContent=problem||'Ready';p.className='status '+(problem?'no':'ok')}
+  $('#tunnel').textContent=s.public_url?`In use: ${s.public_url}`:s.cloudflared?'Leave empty and one is opened for you after you save.':'Install cloudflared on this computer and leave this empty, or enter your own https address.';
+  showFields()}
+$('[name=LLM_PROVIDER]').onchange=()=>{$('[name=LLM_MODEL]').value='';$('[name=LLM_BASE_URL]').value='';showFields()};
+for(const f of forms){
+  const out=f.querySelector('.result'),buttons=f.querySelectorAll('button');
+  const busy=async(text,job)=>{out.className='result';out.textContent=text;buttons.forEach(b=>b.disabled=true);
+    try{out.textContent=await job()}catch(x){out.className='result no';out.textContent=x.message}finally{buttons.forEach(b=>b.disabled=false)}};
+  const save=async()=>{await api('PUT','/api/setup',Object.fromEntries(new FormData(f)));await loadSetup([f]);refresh().catch(()=>{})};
+  f.onsubmit=e=>{e.preventDefault();busy('Saving...',async()=>{await save();return 'Saved'})};
+  f.querySelector('.test').onclick=()=>f.reportValidity()&&busy('Testing...',async()=>{await save();return(await api('POST','/api/setup/test/'+f.dataset.test)).message})}
+loadSetup().catch(x=>say(x.message));
 
 // ---- browser test call: 16 kHz 16-bit audio both ways ----
 const worklet=`registerProcessor('mic',class extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){const c=i[0][0];if(c){for(const x of c)this.b.push(Math.max(-1,Math.min(1,x))*32767);if(this.b.length>=640){const a=Int16Array.from(this.b);this.b=[];this.port.postMessage(a.buffer,[a.buffer])}}return true}})`;
@@ -1365,6 +1448,84 @@ def block_contact(cid: int):
 def save_business(values: dict):
     S.store.save_business(values)
     return {"ok": True}
+
+
+# ---- API setup page ----
+SECRETS = ("LLM_API_KEY", "TWILIO_AUTH_TOKEN")
+API_SETTINGS = ("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN",
+                "TWILIO_FROM_NUMBER", "DETECT_VOICEMAIL", "PUBLIC_URL")
+
+
+@app.get("/api/setup", dependencies=auth)
+def get_setup():
+    """Current settings. Secrets never leave the server: only their last 4 characters do."""
+    values = {n: _s(n) for n in API_SETTINGS if n not in SECRETS}
+    values |= {"LLM_PROVIDER": LLM_PROVIDER, "DETECT_VOICEMAIL": str(DETECT_VOICEMAIL).lower()}
+    return {"values": values, "saved": {n: _s(n)[-4:] for n in SECRETS},
+            "default_models": {name: preset[1] for name, preset in LLM_PRESETS.items()},
+            "ai_problem": llm_problem(), "phone_problem": phone_problem(), "public_url": PUBLIC_URL,
+            "cloudflared": bool(shutil.which("cloudflared"))}
+
+
+def _checked_settings(values):
+    """Validate what the page sent. An empty secret means: keep the saved one."""
+    v = {n: str(values[n]).strip() for n in API_SETTINGS if n in values}
+    for n in SECRETS:
+        if not v.get(n):
+            v.pop(n, None)
+    if "TWILIO_FROM_NUMBER" in v:
+        v["TWILIO_FROM_NUMBER"] = re.sub(r"[\s().-]", "", v["TWILIO_FROM_NUMBER"])
+    for value in v.values():
+        if not re.fullmatch(r"[\w.:/+@%=?&~-]*", value, re.ASCII):
+            raise ValueError("One of the values has a space or symbol that does not belong there. Copy it again.")
+    if v.get("LLM_PROVIDER", "gemini") not in LLM_PRESETS:
+        raise ValueError("Choose an AI service from the list")
+    if v.get("LLM_BASE_URL") and not re.match(r"https?://[^/]", v["LLM_BASE_URL"]):
+        raise ValueError("The AI address must start with http:// or https://")
+    if v.get("TWILIO_ACCOUNT_SID") and not re.fullmatch(r"AC[0-9a-fA-F]{32}", v["TWILIO_ACCOUNT_SID"]):
+        raise ValueError("The Account SID starts with AC and has 34 characters")
+    if v.get("TWILIO_FROM_NUMBER") and not re.fullmatch(r"\+[1-9]\d{6,14}", v["TWILIO_FROM_NUMBER"]):
+        raise ValueError("Write your Twilio number with + and the country code, such as +12025550123")
+    if v.get("PUBLIC_URL") and not re.fullmatch(r"https://[^/?]+/?", v["PUBLIC_URL"]):
+        raise ValueError("The public address must look like https://example.com")
+    # A key belongs to one service: never send it to another.
+    moved = v.get("LLM_PROVIDER", LLM_PROVIDER) != LLM_PROVIDER or v.get("LLM_BASE_URL", _s("LLM_BASE_URL")) != _s("LLM_BASE_URL")
+    if moved and "LLM_API_KEY" not in v:
+        v["LLM_API_KEY"] = ""
+    return v
+
+
+@app.put("/api/setup", dependencies=auth)
+async def save_setup(values: dict):
+    async with dial_lock:
+        if S.store.active_calls(STALE_CALL) or S.campaign and not S.campaign.done():
+            raise HTTPException(409, "Wait until the calls have ended, then save again")
+        try:
+            save_settings(_checked_settings(values))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        except OSError as e:
+            raise HTTPException(500, f"Could not write {ENV_FILE}: {e}") from None
+    await asyncio.to_thread(ensure_tunnel)
+    return {"ok": True}
+
+
+@app.post("/api/setup/test/{service}", dependencies=auth)
+async def test_setup(service: str):
+    """Try the saved settings for real. Nobody is called."""
+    try:
+        if service == "ai":
+            began = time.monotonic()
+            await S.llm.complete([{"role": "user", "content": "Reply with the word OK."}])
+            return {"message": f"{LLM_MODEL} works. It answered in {time.monotonic() - began:.1f} seconds."}
+        if service == "phone":
+            if not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER):
+                raise PhoneError(phone_problem())
+            message = await check_twilio()
+            return {"message": f"{message} {phone_problem() or ''}".strip()}
+    except (LLMError, PhoneError) as e:
+        raise HTTPException(502, str(e)) from None
+    raise HTTPException(404, "Unknown service")
 
 
 # ---- calling ----
@@ -1578,14 +1739,30 @@ def open_tunnel():
     return p, found[0] if found else ""
 
 
+tunnel = None
+tunnel_lock = threading.Lock()
+
+
+def ensure_tunnel():
+    """Open a tunnel if phone calls need one and no address is set."""
+    global tunnel, TUNNEL_URL
+    with tunnel_lock:
+        if not TWILIO_ACCOUNT_SID or (PUBLIC_URL and PUBLIC_URL != TUNNEL_URL):
+            return
+        if tunnel and tunnel.poll() is None and TUNNEL_URL:
+            return
+        if tunnel:
+            tunnel.terminate()
+        tunnel, TUNNEL_URL = open_tunnel()
+        load_api_settings()
+
+
 def main():
-    global PUBLIC_URL
     if not DASHBOARD_PASSWORD:
         sys.exit("Set DASHBOARD_PASSWORD in .env")
     download_models()
-    tunnel = None
-    if TWILIO_ACCOUNT_SID and not PUBLIC_URL:
-        tunnel, PUBLIC_URL = open_tunnel()
+    ensure_tunnel()
+    if TWILIO_ACCOUNT_SID:
         print(f"Public address: {PUBLIC_URL}" if PUBLIC_URL else
               "No public address: install cloudflared to make phone calls (see README).")
     address = f"http://localhost:{PORT}"

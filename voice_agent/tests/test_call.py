@@ -88,9 +88,17 @@ def world(tmp_path_factory):
         seen["hangups"].append(sid)
         return {"sid": sid}
 
+    @fake.get("/2010-04-01/Accounts/AC1.json")
+    async def account():
+        return {"type": "Trial"}
+
+    @fake.get("/2010-04-01/Accounts/AC1/IncomingPhoneNumbers.json")
+    async def numbers(PhoneNumber: str):
+        return {"incoming_phone_numbers": [{"capabilities": {"voice": True}}] if PhoneNumber == "+12025550123" else []}
+
     fp, ap = free_port(), free_port()
     serve(fake, fp)
-    env = {**os.environ, "DATA_DIR": str(tmp_path_factory.mktemp("d")), "DASHBOARD_PASSWORD": "pw", "VOICE": "jenny",
+    env = {**os.environ, "DATA_DIR": str(tmp_path_factory.mktemp("d")), "ENV_FILE": str(tmp_path_factory.mktemp("e") / ".env"), "DASHBOARD_PASSWORD": "pw", "VOICE": "jenny",
            "LLM_PROVIDER": "custom", "LLM_BASE_URL": f"http://127.0.0.1:{fp}/v1", "LLM_MODEL": "fake", "LLM_API_KEY": "",
            "TWILIO_ACCOUNT_SID": "AC1", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM_NUMBER": "+12025550123",
            "TWILIO_API_BASE": f"http://127.0.0.1:{fp}", "PUBLIC_URL": PUBLIC, "CALL_HOUR_START": "0",
@@ -372,3 +380,18 @@ def test_first_word_is_not_clipped():
     for n in range(10):
         texts = asyncio.run(heard(n))
         assert len(texts) == 2 and all(va.wants_no_calls(t) for t in texts), texts
+
+
+def test_api_setup_page(world):
+    api, seen, engine, port = world
+    test = lambda what: api.post(f"/api/setup/test/{what}")  # noqa: E731
+    assert "works" in test("ai").json()["message"]
+    assert "trial" in test("phone").json()["message"]
+    api.put("/api/setup", json={"TWILIO_FROM_NUMBER": "+1 (202) 555-0199", "TWILIO_AUTH_TOKEN": ""}).raise_for_status()
+    assert "+12025550199 is not a number" in test("phone").json()["detail"]
+    api.put("/api/setup", json={"TWILIO_FROM_NUMBER": "+12025550123", "TWILIO_AUTH_TOKEN": "tok"}).raise_for_status()
+    assert "tok" not in json.dumps(api.get("/api/setup").json()["values"])
+    for bad in ({"LLM_MODEL": "a\nDASHBOARD_PASSWORD=x"}, {"TWILIO_ACCOUNT_SID": "123"}, {"PUBLIC_URL": "http://x.test"},
+                {"LLM_PROVIDER": "nope"}, {"LLM_BASE_URL": "ftp://x"}):
+        assert api.put("/api/setup", json=bad).status_code == 400, bad
+    assert httpx.get(f"http://127.0.0.1:{port}/api/setup", trust_env=False).status_code == 401

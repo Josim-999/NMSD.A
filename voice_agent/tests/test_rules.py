@@ -103,4 +103,20 @@ def test_twilio_signature(monkeypatch):
 
 def test_removed_provider_is_explained(monkeypatch):
     monkeypatch.setattr(va, "LLM_PROVIDER", "groq")  # an .env file from an older version
-    assert "gemini" in va.llm_problem()
+    assert "groq is not supported" in va.llm_problem() and "API setup" in va.llm_problem()
+
+
+def test_settings_file(monkeypatch, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("# keep me\nDASHBOARD_PASSWORD=pw\nLLM_API_KEY=old\n")
+    monkeypatch.setattr(va, "ENV_FILE", env)
+    for name in ("LLM_PROVIDER", "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL"):
+        monkeypatch.setenv(name, "")
+    va.load_api_settings()
+    va.save_settings(va._checked_settings({"LLM_API_KEY": "secret-1"}))
+    assert env.read_text() == "# keep me\nDASHBOARD_PASSWORD=pw\nLLM_API_KEY=secret-1\n"
+    assert va.LLM_API_KEY == "secret-1" and va.llm_problem() is None
+    if sys.platform != "win32":
+        assert env.stat().st_mode & 0o077 == 0
+    assert "LLM_API_KEY" not in va._checked_settings({"LLM_API_KEY": "", "LLM_PROVIDER": "gemini"})  # keeps it
+    assert va._checked_settings({"LLM_PROVIDER": "ollama"})["LLM_API_KEY"] == ""  # never sent elsewhere

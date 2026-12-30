@@ -10,9 +10,9 @@ from a dashboard in your browser.
 2. Put `voice_agent.py` in its own folder and run `python voice_agent.py` there (`python3` on Mac and Linux).
    The first run installs what it needs, downloads about 550 MB of voice models and creates the settings file
    `.env`. It then prints your dashboard address and password.
-3. Get a free key at <https://aistudio.google.com/apikey>. Open `.env` in this folder, paste it after `LLM_API_KEY=`,
-   save, and start the program again.
-4. In the dashboard, fill in **My business**, then open **Test call** and talk to her. This is free.
+3. Get a free key at <https://aistudio.google.com/apikey>. In the dashboard, open **API setup**, paste it,
+   and press **Test AI**.
+4. Fill in **My business**, then open **Test call** and talk to her. This is free.
 
 Plan for 4 GB of free memory and a reasonably modern computer.
 
@@ -22,7 +22,7 @@ Plan for 4 GB of free memory and a reasonably modern computer.
 2. In Twilio, open **Voice > Settings > Geo permissions** and allow the countries you will call.
 3. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
    It gives Twilio a free way to reach your computer. No account is needed.
-4. Fill in the three `TWILIO_` lines in `.env` and restart.
+4. In the dashboard, open **API setup**, fill in the Twilio details and press **Test Twilio**.
 5. Add yourself as a client and call your own phone first.
 
 Your computer must stay on during calls.
@@ -33,7 +33,7 @@ Your computer must stay on during calls.
 |---|---|---|
 | Her voice (Piper), her hearing (Parakeet), turn-taking (Silero) | Your computer | Free, no limits |
 | Her brain | Google Gemini free plan | Free, with daily limits |
-| Her brain, alternative | Your computer, with [Ollama](https://ollama.com) (`LLM_PROVIDER=ollama`, `ollama pull qwen3:4b`) | Free, no limits, slower without a graphics card |
+| Her brain, alternative | Your computer, with [Ollama](https://ollama.com) (choose it on **API setup**) | Free, no limits, slower without a graphics card |
 | Phone line | Twilio | Paid per minute, by country |
 
 Each thing she says uses one LLM request, plus one per call for the summary: roughly 10 per call.
